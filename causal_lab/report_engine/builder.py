@@ -165,7 +165,7 @@ def build_report(state, lang: str, now: datetime | None = None) -> Report:
         truth = session_data.virtual_truth(state)
         treatment_period, staggered = session_data.treatment_setup(state, df)
         if state.get("uploaded_df") is None:
-            add(Paragraph(L("report.data.virtual")))
+            add(Paragraph(L("report.data.drawn" if (truth or {}).get("drawn") else "report.data.virtual")))
         elif state.get("uploaded_file_id") == "card_krueger_1994":
             add(Paragraph(L("report.data.card_krueger")))
             references("card_krueger_1994")
@@ -179,7 +179,8 @@ def build_report(state, lang: str, now: datetime | None = None) -> Report:
             [L("threat.staggered_adoption"), yes_no(staggered)],
         ]))
         cfg = state.get("virtual_cfg") if truth is not None else None
-        if cfg is not None:
+        # A drawn world has no threat settings: the drawing replaces them.
+        if cfg is not None and not truth.get("drawn"):
             add(Heading(L("virtual.threats"), 2))
             add(Table([L("report.col.item"), L("report.col.value")],
                       [[L("virtual.true_att"), _num(cfg.true_att)], [L("virtual.noise"), _num(cfg.noise_sd, 2)],

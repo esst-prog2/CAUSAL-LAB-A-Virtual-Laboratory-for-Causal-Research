@@ -31,7 +31,9 @@ class MonteCarloSummary:
 
 
 def run_monte_carlo(config: VirtualWorldConfig, n_reps: int = 200, ci_level: float = 0.95,
-                     base_seed: int = 0) -> MonteCarloSummary:
+                     base_seed: int = 0, generator=generate) -> MonteCarloSummary:
+    """`generator(config) -> (df, truth)` draws one world; the default is the
+    parametric Virtual World, a hand-drawn world passes its own."""
     # The interval the app reports: Student t with one degree of freedom less than the units.
     crit = float(stats.t.ppf(0.5 + ci_level / 2, max(config.n_units - 1, 1)))
 
@@ -42,7 +44,7 @@ def run_monte_carlo(config: VirtualWorldConfig, n_reps: int = 200, ci_level: flo
 
     for r in range(n_reps):
         rep_config = replace(config, seed=base_seed + r)
-        df, truth = generate(rep_config)
+        df, truth = generator(rep_config)
         result: DiDResult = estimate_did(df)
         estimates.append(result.att)
         # The realized ATT differs across replications when treatment
