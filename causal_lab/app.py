@@ -40,9 +40,11 @@ from report_engine.builder import build_report
 from report_engine.render import FORMATS, render_report, to_markdown
 from robustness_engine.robustness import run_robustness_battery
 from robustness_engine.stress_test import run_stress_test
-from simulation_engine.dgp import VirtualWorldConfig, generate
+from simulation_engine.dgp import THREAT_LEVEL_FIELDS, VirtualWorldConfig, generate
+from simulation_engine.drawn_world import PRESETS, Drawing, expected_did, generate_drawn, preset_drawing
 from simulation_engine.monte_carlo import run_monte_carlo
 from ui.data_sources_page import render as render_data_sources_page
+from ui.draw_trends import draw_trends
 from ui.demo_page import pretest_headline, render as render_demo_page
 from ui.methods_page import render as render_methods_page
 from ui import question_panel, style
@@ -207,6 +209,103 @@ def use_card_krueger() -> None:
     st.session_state.virtual_df = None
     st.session_state.virtual_truth = None
     st.session_state.virtual_cfg = None
+
+
+def render_parametric_world(cfg: VirtualWorldConfig) -> None:
+    """Virtual Lab: a world set by its parameters and its causal threats."""
+    st.subheader(L("virtual.threats"))
+
+    def threat(container, key: str, value: str) -> str:
+        return bound(container.select_slider, f"world_{key}", value, L(f"threat.{key}"), LEVELS,
+                     format_func=lambda v: L(f"intensity.{v}"))
+
+    c1, c2, c3 = st.columns(3)
+    cfg.confounding = threat(c1, "confounding", cfg.confounding)
+    cfg.spillovers = threat(c2, "spillovers", cfg.spillovers)
+    cfg.serial_correlation = threat(c3, "serial_correlation", cfg.serial_correlation)
+    c1, c2, c3 = st.columns(3)
+    cfg.treatment_heterogeneity = threat(c1, "treatment_heterogeneity", cfg.treatment_heterogeneity)
+    cfg.differential_trend = threat(c2, "differential_trend", cfg.differential_trend)
+    cfg.anticipation = threat(c3, "anticipation", cfg.anticipation)
+    c1, c2, c3 = st.columns(3)
+    cfg.dynamic_effects = threat(c1, "dynamic_effects", cfg.dynamic_effects)
+    cfg.staggered_adoption = bound(c2.checkbox, "world_staggered", cfg.staggered_adoption, L("threat.staggered_adoption"))
+    cfg.seed = int(bound(c3.number_input, "world_seed", cfg.seed or 42, L("common.seed"), min_value=0, step=1))
+
+    st.session_state.vw_config = cfg
+
+    if st.button(L("virtual.generate"), icon=":material/play_arrow:", type="primary"):
+        df, truth = generate(cfg)
+        st.session_state.virtual_df = df
+        st.session_state.virtual_truth = truth
+        st.session_state.virtual_cfg = replace(cfg)
+        st.session_state.uploaded_df = None
+        st.success(F("virtual.generated", units=cfg.n_units, periods=cfg.n_periods, rows=len(df),
+                     att=truth["true_att"]))
+
+
+def render_drawn_world(cfg: VirtualWorldConfig) -> None:
+    """Virtual Lab, teaching mode: the student draws the average trends of both
+    groups and the treated group's counterfactual; the panel follows the drawing
+    and its true effect is the gap drawn (simulation_engine.drawn_world)."""
+    state = st.session_state
+    st.subheader(L("drawn.title"))
+    st.caption(L("drawn.intro"))
+    n, tp = cfg.n_periods, cfg.treatment_period
+
+    def replace_drawing(drawing: Drawing) -> None:
+        # A new version: the component's last stroke, made on the old drawing, is then ignored.
+        state.drawn_curves = drawing
+        state.drawn_version = state.get("drawn_version", 0) + 1
+
+    c1, c2 = st.columns([3, 1], vertical_alignment="bottom")
+    preset = c1.selectbox(L("drawn.preset"), PRESETS, key="drawn_preset", format_func=lambda p: L(f"drawn.preset.{p}"))
+    if c2.button(L("drawn.load"), icon=":material/auto_graph:", width="stretch"):
+        replace_drawing(preset_drawing(preset, n, tp))
+    st.caption(L(f"drawn.lesson.{preset}"))
+    drawing = state.get("drawn_curves")
+    if drawing is None or len(drawing.control) != n:
+        replace_drawing(preset_drawing("parallel", n, tp))
+        drawing = state.drawn_curves
+
+    active = st.segmented_control(L("drawn.curve"), ["treated", "counterfactual", "control"], key="drawn_active",
+                                  default="treated", required=True, format_func=lambda c: L(f"drawn.curve.{c}"))
+    truth = state.get("virtual_truth") or {}
+    observed = None
+    if (truth.get("drawn") and state.get("uploaded_df") is None and state.get("virtual_df") is not None
+            and truth["drawing"]["control"] == list(drawing.control) and truth["drawing"]["treated"] == list(drawing.treated)):
+        means = state.virtual_df.groupby(["treated_unit", "period"])["Y"].mean()
+        observed = {"control": means.loc[0].round(3).tolist(), "treated": means.loc[1].round(3).tolist()}
+    labels = {name: L(f"drawn.curve.{name}") for name in ("treated", "counterfactual", "control")}
+    labels.update({k: L(f"drawn.{k}") for k in ("assumed", "effect", "observed", "true_att", "expected_did",
+                                                 "bias", "undo", "aria")},
+                  period=L("common.period"), treatment=L("common.treatment"), locale=state.get("lang", "en"))
+    drawing = draw_trends(drawing, treatment_period=tp, active=active, labels=labels, key="drawn_canvas",
+                          version=state.get("drawn_version", 0), observed=observed)
+    state.drawn_curves = drawing
+
+    expected = expected_did(drawing, tp)
+    signed = {k: f"{(0.0 if abs(v) < 0.0005 else v):+.3f}" for k, v in expected.items()}
+    parallel = abs(expected["bias"]) < 0.0005
+    (st.success if parallel else st.warning)(
+        F("drawn.verdict", true_att=signed["true_att"], did=signed["expected_did"], bias=signed["bias"])
+        + " " + L("drawn.parallel_ok" if parallel else "drawn.parallel_broken"))
+
+    state.vw_config = cfg
+    if st.button(L("virtual.generate"), icon=":material/play_arrow:", type="primary"):
+        # No threat is set in a drawn world: whatever breaks the design is in the drawing.
+        drawn_cfg = replace(cfg, true_att=expected["true_att"], staggered_adoption=False,
+                            **{name: "none" for name in THREAT_LEVEL_FIELDS})
+        df, truth = generate_drawn(drawing, drawn_cfg)
+        state.virtual_df = df
+        state.virtual_truth = truth
+        state.virtual_cfg = drawn_cfg
+        state.uploaded_df = None
+        # Rerun so the chart shows the data's group means at once; the message survives it.
+        state.drawn_flash = F("drawn.generated", units=cfg.n_units, periods=n, rows=len(df), att=truth["true_att"])
+        st.rerun()
+    if state.get("drawn_flash"):
+        st.success(state.pop("drawn_flash"))
 
 
 def page_title(page_id: str) -> None:
@@ -551,6 +650,11 @@ elif page == "virtual_lab":
     page_title("virtual_lab")
     st.caption(L("virtual.intro"))
 
+    # Two ways to build a world: set its parameters and threats, or draw its
+    # average trends by hand (teaching mode, simulation_engine.drawn_world).
+    mode = st.segmented_control(L("virtual.mode"), ["parameters", "draw"], key="world_mode", default="parameters",
+                                format_func=lambda m: L(f"virtual.mode.{m}"), required=True)
+    drawing_mode = mode == "draw"
     cfg = st.session_state.vw_config
     c1, c2, c3 = st.columns(3)
     cfg.n_units = bound(c1.number_input, "world_n_units", cfg.n_units, L("virtual.n_units"), 20, 2000, step=10)
@@ -561,38 +665,16 @@ elif page == "virtual_lab":
 
     c1, c2, c3 = st.columns(3)
     cfg.share_treated = bound(c1.slider, "world_share_treated", cfg.share_treated, L("virtual.share_treated"), 0.05, 0.9)
-    cfg.true_att = bound(c2.number_input, "world_true_att", cfg.true_att, L("virtual.true_att"), step=0.1)
+    if drawing_mode:
+        cfg.seed = int(bound(c2.number_input, "world_seed", cfg.seed or 42, L("common.seed"), min_value=0, step=1))
+    else:
+        cfg.true_att = bound(c2.number_input, "world_true_att", cfg.true_att, L("virtual.true_att"), step=0.1)
     cfg.noise_sd = bound(c3.number_input, "world_noise", cfg.noise_sd, L("virtual.noise"), 0.1, 5.0)
 
-    st.subheader(L("virtual.threats"))
-
-    def threat(container, key: str, value: str) -> str:
-        return bound(container.select_slider, f"world_{key}", value, L(f"threat.{key}"), LEVELS,
-                     format_func=lambda v: L(f"intensity.{v}"))
-
-    c1, c2, c3 = st.columns(3)
-    cfg.confounding = threat(c1, "confounding", cfg.confounding)
-    cfg.spillovers = threat(c2, "spillovers", cfg.spillovers)
-    cfg.serial_correlation = threat(c3, "serial_correlation", cfg.serial_correlation)
-    c1, c2, c3 = st.columns(3)
-    cfg.treatment_heterogeneity = threat(c1, "treatment_heterogeneity", cfg.treatment_heterogeneity)
-    cfg.differential_trend = threat(c2, "differential_trend", cfg.differential_trend)
-    cfg.anticipation = threat(c3, "anticipation", cfg.anticipation)
-    c1, c2, c3 = st.columns(3)
-    cfg.dynamic_effects = threat(c1, "dynamic_effects", cfg.dynamic_effects)
-    cfg.staggered_adoption = bound(c2.checkbox, "world_staggered", cfg.staggered_adoption, L("threat.staggered_adoption"))
-    cfg.seed = int(bound(c3.number_input, "world_seed", cfg.seed or 42, L("common.seed"), min_value=0, step=1))
-
-    st.session_state.vw_config = cfg
-
-    if st.button(L("virtual.generate"), icon=":material/play_arrow:", type="primary"):
-        df, truth = generate(cfg)
-        st.session_state.virtual_df = df
-        st.session_state.virtual_truth = truth
-        st.session_state.virtual_cfg = replace(cfg)
-        st.session_state.uploaded_df = None
-        st.success(F("virtual.generated", units=cfg.n_units, periods=cfg.n_periods, rows=len(df),
-                     att=truth["true_att"]))
+    if drawing_mode:
+        render_drawn_world(cfg)
+    else:
+        render_parametric_world(cfg)
 
     st.divider()
     st.subheader(L("virtual.upload_title"))
@@ -647,7 +729,15 @@ elif page == "virtual_lab":
         n_reps = st.select_slider(L("mc.replications"), [100, 500, 1000, 5000], value=500)
         if st.button(L("mc.run"), icon=":material/casino:"):
             with st.spinner(L("mc.running")):
-                summary = run_monte_carlo(cfg, n_reps=n_reps, base_seed=int(cfg.seed or 0))
+                truth = st.session_state.virtual_truth or {}
+                if truth.get("drawn"):
+                    # A drawn world replicates its own drawing, with the settings it was generated with.
+                    drawn = Drawing(**truth["drawing"])
+                    mc_cfg = st.session_state.virtual_cfg
+                    summary = run_monte_carlo(mc_cfg, n_reps=n_reps, base_seed=int(mc_cfg.seed or 0),
+                                              generator=lambda c: generate_drawn(drawn, c))
+                else:
+                    summary = run_monte_carlo(cfg, n_reps=n_reps, base_seed=int(cfg.seed or 0))
             c1, c2, c3, c4 = st.columns(4)
             c1.metric(L("mc.bias"), f"{summary.bias:+.4f}")
             c2.metric(L("mc.rmse"), f"{summary.rmse:.4f}")
