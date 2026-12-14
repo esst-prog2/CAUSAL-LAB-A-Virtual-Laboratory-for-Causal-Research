@@ -34,7 +34,9 @@ from code_generator.generator import CodeGenParams, generate_all
 from estimators.did import estimate_did
 from estimators.event_study import estimate_event_study
 from estimators.honest_did import breakdown_m, sensitivity
+from estimators.bacon import bacon_decomposition
 from estimators.staggered_did import SMALL_COHORT, estimate_staggered_did
+from estimators.sun_abraham import estimate_sun_abraham
 from report_engine.builder import build_report
 from report_engine.render import FORMATS, render_report, to_markdown
 from robustness_engine.robustness import run_robustness_battery
@@ -166,6 +168,43 @@ def cached_honest(df: pd.DataFrame, treatment_period: int):
 @st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
 def cached_staggered_did(df: pd.DataFrame):
     return estimate_staggered_did(df)
+
+
+@st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
+def cached_sun_abraham(df: pd.DataFrame):
+    return estimate_sun_abraham(df)
+
+
+@st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
+def cached_bacon(df: pd.DataFrame):
+    return bacon_decomposition(df)
+
+
+def bacon_section(df: pd.DataFrame) -> None:
+    """Goodman-Bacon decomposition of the TWFE coefficient (course lecture 13)."""
+    st.markdown(f"**{L('bacon.title')}**")
+    try:
+        bd = cached_bacon(df)
+    except LocalizedError as exc:
+        st.error(error_text(exc))
+        return
+    table = bd.by_kind.assign(kind=[L(f"bacon.kind.{k}") for k in bd.by_kind["kind"]])
+    st.dataframe(table.rename(columns={"kind": L("bacon.col.kind"), "weight": L("bacon.col.weight"),
+                                       "estimate": L("bacon.col.estimate")}).round(4),
+                 width="stretch", hide_index=True)
+    fig = go.Figure()
+    for kind, symbol in zip(("treated_vs_never", "earlier_vs_later", "later_vs_earlier"),
+                            ("circle", "triangle-up", "x")):
+        part = bd.comparisons[bd.comparisons["kind"] == kind]
+        if len(part):
+            fig.add_trace(go.Scatter(x=part["weight"], y=part["estimate"], mode="markers",
+                                     marker=dict(symbol=symbol, size=10), name=L(f"bacon.kind.{kind}")))
+    fig.add_hline(y=bd.twfe, line_dash="dot", line_color="gray", annotation_text=L("staggered.twfe"))
+    fig.update_layout(title=L("bacon.plot_title"), xaxis_title=L("bacon.col.weight"),
+                      yaxis_title=L("bacon.col.estimate"), height=380)
+    st.plotly_chart(fig, width="stretch")
+    forbidden = float(bd.by_kind.loc[bd.by_kind["kind"] == "later_vs_earlier", "weight"].sum())
+    st.caption(F("bacon.caption", twfe=bd.twfe, n=len(bd.comparisons), forbidden=forbidden, gap=bd.identity_gap))
 
 
 @st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
@@ -845,6 +884,13 @@ elif page == "estimation":
                 c3.metric(L("common.ci95"), f"[{cs.ci_low:.3f}, {cs.ci_high:.3f}]")
                 rows = [{L("staggered.col.estimator"): L("staggered.twfe"), "ATT": cached_did(df).att},
                         {L("staggered.col.estimator"): L("staggered.cs"), "ATT": cs.att}]
+                try:
+                    sa = cached_sun_abraham(df)
+                except LocalizedError as exc:
+                    sa = None
+                    st.caption(error_text(exc))
+                if sa is not None:
+                    rows.append({L("staggered.col.estimator"): F("staggered.sa_row", se=sa.se), "ATT": sa.att})
                 if truth is not None:
                     rows.append({L("staggered.col.estimator"): L("common.true_att"), "ATT": truth["true_att"]})
                 st.dataframe(pd.DataFrame(rows).round(4), width="stretch", hide_index=True)
@@ -862,11 +908,20 @@ elif page == "estimation":
                     x=es_cs["rel_period"], y=es_cs["estimate"],
                     error_y=dict(type="data", array=es_cs["ci_high"] - es_cs["estimate"], visible=True),
                     mode="markers+lines", name=L("staggered.cs")))
+                if sa is not None:
+                    es_sa = sa.event_study
+                    fig.add_trace(go.Scatter(
+                        x=es_sa["rel_period"] + 0.15, y=es_sa["estimate"],
+                        error_y=dict(type="data", array=es_sa["ci_high"] - es_sa["estimate"], visible=True),
+                        mode="markers+lines", line=dict(dash="dash"), name=L("staggered.sa")))
                 fig.add_hline(y=0, line_dash="dot", line_color="gray")
                 fig.add_vline(x=-0.5, line_dash="dash", line_color=style.MARKER, annotation_text=L("common.treatment"))
                 fig.update_layout(title=L("staggered.event_title"), xaxis_title=L("event_study.x_axis"),
                                   yaxis_title=L("event_study.y_axis"), height=400)
                 st.plotly_chart(fig, width="stretch")
+                if sa is not None:
+                    st.caption(F("staggered.sa_caption", clusters=sa.n_clusters))
+            bacon_section(df)
 
 # --------------------------------------------------------------------------
 # GUIDED DEMO (simulation study and Card & Krueger replication)

@@ -30,7 +30,9 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 12 | TWFE, event study, joint pre-trend F, pre-test fallacy, Rambachan-Roth | done | `estimators/did.py`, `event_study.py`, `honest_did.py` |
 | 12 | Conditional / doubly robust DiD, equivalence test of pre-trends, bracketing, power, triple differences, continuous treatment | absent | |
 | 13 | Callaway & Sant'Anna | done | `estimators/staggered_did.py` |
-| 13 | Goodman-Bacon decomposition (cited, not computed), Sun & Abraham, de Chaisemartin & D'Haultfoeuille, imputation, LP-DiD | absent | |
+| 13 | Goodman-Bacon decomposition | **done 2026-12-14** | `estimators/bacon.py`, `tests/test_course_staggered.py` |
+| 13 | Sun & Abraham interaction-weighted estimator | **done 2026-12-14** | `estimators/sun_abraham.py` (equal to R fixest sunab) |
+| 13 | de Chaisemartin & D'Haultfoeuille, imputation (Borusyak et al.), LP-DiD | absent | |
 | 14 | Synthetic control, placebo-in-space inference, RMSPE | done | `estimators/synthetic_control.py` |
 | 14 | Conformal inference, prediction intervals | absent | |
 | 15 | Generalized synthetic control, matrix completion, synthetic DiD | absent | |

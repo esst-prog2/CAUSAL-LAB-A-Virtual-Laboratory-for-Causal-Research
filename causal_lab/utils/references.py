@@ -405,7 +405,7 @@ assert len(REFERENCES) == len(_ENTRIES), "duplicate reference key"
 METHOD_REFERENCES: dict[str, tuple[str, ...]] = {
     "did": ("angrist_pischke_2009:ch. 5", "bertrand_duflo_mullainathan_2004"),
     "event_study": ("angrist_pischke_2009:ch. 5",),
-    "staggered": ("callaway_santanna_2021", "goodman_bacon_2021", "dechaisemartin_dhaultfoeuille_2020",
+    "staggered": ("callaway_santanna_2021", "sun_abraham_2021", "goodman_bacon_2021", "dechaisemartin_dhaultfoeuille_2020",
                   "welch_1947", "satterthwaite_1946"),
     "stress_test": ("cameron_gelbach_miller_2008", "mackinnon_webb_2017", "durbin_watson_1950",
                     "wooldridge_2010:ch. 10"),
