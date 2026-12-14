@@ -1739,5 +1739,6 @@
   "virtual.card_krueger_loaded": "Loaded Card & Krueger (1994): {rows} store-wave observations (FTE employment, NJ treated after the April 1992 minimum-wage increase).",
   "err.pred_bad_ci": "The causal estimate {estimate:g} must lie inside its 95% confidence interval [{lo:g}, {hi:g}]; check the values entered.",
   "home.cite_title": "How to cite",
-  "event_study.joint_test": "Joint test that every pre-treatment coefficient is zero: F({q}, {g}) = {f:.2f}, p = {p:.3f} (cluster-robust Wald test). Not rejecting it is not evidence that trends are parallel after treatment."
+  "event_study.joint_test": "Joint test that every pre-treatment coefficient is zero: F({q}, {g}) = {f:.2f}, p = {p:.3f} (cluster-robust Wald test). Not rejecting it is not evidence that trends are parallel after treatment.",
+  "event_study.equivalence": "Equivalence test (the null reversed: pre-trends are large): every pre-treatment coefficient is shown to lie within ±{c:.4f} at the 5% level, and no smaller bound can be shown (intersection-union of one-sided t-tests; Hartman & Hidalgo 2018, Bilinski & Hatfield 2026). That bound is {share:.0%} of the DiD estimate: trends are parallel only up to differences of that size, which you must judge small enough before trusting the estimate."
 }

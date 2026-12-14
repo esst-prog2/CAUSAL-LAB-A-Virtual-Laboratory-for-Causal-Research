@@ -216,6 +216,12 @@ def build_report(state, lang: str, now: datetime | None = None) -> Report:
                   [[str(int(r.rel_period)), _num(r.estimate), _num(r.se), f"[{_num(r.ci_low, 3)}, {_num(r.ci_high, 3)}]"]
                    for r in es.coefficients.itertuples()]))
         add(Paragraph(L("event_study.caption"), emphasis=True))
+        if es.pretrend_p == es.pretrend_p:
+            add(Paragraph(F("event_study.joint_test", f=es.pretrend_f, q=es.pretrend_df[0], g=es.pretrend_df[1],
+                            p=es.pretrend_p)))
+        if es.equivalence_bound == es.equivalence_bound and did is not None and did.att != 0:
+            add(Paragraph(F("event_study.equivalence", c=es.equivalence_bound,
+                            share=es.equivalence_bound / abs(did.att))))
         references(*METHOD_REFERENCES["event_study"])
 
         if staggered:

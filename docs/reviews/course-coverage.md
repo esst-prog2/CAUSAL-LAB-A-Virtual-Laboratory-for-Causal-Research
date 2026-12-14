@@ -29,7 +29,8 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 11, 23 | Manski bounds (no assumption, MTR, MTS, MTR + MTS) and Lee bounds, Imbens-Manski intervals | **done 2026-12-14** | `estimators/bounds.py`, `tests/test_course_bounds.py`; Manski on the matching page, Lee on the RCT page when outcomes are missing |
 | 11 | Balke-Pearl IV bounds | absent | |
 | 12 | TWFE, event study, joint pre-trend F, pre-test fallacy, Rambachan-Roth | done | `estimators/did.py`, `event_study.py`, `honest_did.py` |
-| 12 | Conditional / doubly robust DiD, equivalence test of pre-trends, bracketing, power, triple differences, continuous treatment | absent | |
+| 12 | Equivalence test of pre-trends (smallest bound shown at 5%) | **done 2026-12-14** | `estimators/event_study.py`, `tests/test_course_equivalence.py` |
+| 12 | Conditional / doubly robust DiD, bracketing, power, triple differences, continuous treatment | absent | |
 | 13 | Callaway & Sant'Anna | done | `estimators/staggered_did.py` |
 | 13 | Goodman-Bacon decomposition | **done 2026-12-14** | `estimators/bacon.py`, `tests/test_course_staggered.py` |
 | 13 | Sun & Abraham interaction-weighted estimator | **done 2026-12-14** | `estimators/sun_abraham.py` (equal to R fixest sunab) |

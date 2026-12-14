@@ -868,6 +868,10 @@ elif page == "estimation":
             if pd.notna(es.pretrend_p):
                 st.caption(F("event_study.joint_test", f=es.pretrend_f, q=es.pretrend_df[0], g=es.pretrend_df[1],
                              p=es.pretrend_p))
+            if pd.notna(es.equivalence_bound):
+                att_ref = abs(cached_did(df).att)
+                st.caption(F("event_study.equivalence", c=es.equivalence_bound,
+                             share=es.equivalence_bound / att_ref if att_ref > 0 else float("nan")))
             references_caption("event_study")
             honest_section(df, treatment_period, staggered)
 

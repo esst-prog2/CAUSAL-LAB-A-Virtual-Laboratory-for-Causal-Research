@@ -1739,5 +1739,6 @@
   "virtual.card_krueger_loaded": "Card & Krueger (1994) chargé : {rows} observations magasin-vague (emploi en ETP, NJ traité après la hausse du salaire minimum d'avril 1992).",
   "err.pred_bad_ci": "L'estimation causale {estimate:g} doit se trouver dans son intervalle de confiance à 95 % [{lo:g}, {hi:g}] ; vérifiez les valeurs saisies.",
   "home.cite_title": "Comment citer",
-  "event_study.joint_test": "Test joint que tous les coefficients avant traitement sont nuls : F({q}, {g}) = {f:.2f}, p = {p:.3f} (test de Wald robuste aux clusters). Ne pas le rejeter ne prouve pas que les tendances sont parallèles après le traitement."
+  "event_study.joint_test": "Test joint que tous les coefficients avant traitement sont nuls : F({q}, {g}) = {f:.2f}, p = {p:.3f} (test de Wald robuste aux clusters). Ne pas le rejeter ne prouve pas que les tendances sont parallèles après le traitement.",
+  "event_study.equivalence": "Test d'équivalence (l'hypothèse nulle inversée : les pré-tendances sont grandes) : chaque coefficient avant traitement est démontré compris dans ±{c:.4f} au seuil de 5 %, et aucune borne plus petite ne peut l'être (intersection-union de tests t unilatéraux ; Hartman & Hidalgo 2018, Bilinski & Hatfield 2026). Cette borne vaut {share:.0%} de l'estimation DiD : les tendances ne sont parallèles qu'à des écarts de cette taille près, qu'il faut juger assez petits avant de croire l'estimation."
 }
