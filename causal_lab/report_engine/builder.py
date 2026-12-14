@@ -16,6 +16,7 @@ from datetime import datetime
 from causal_engine.question_analysis import ELEMENTS
 from causal_engine.recommendation import NEEDS_INFO, recommended
 from code_generator.generator import CodeGenParams, generate_all
+from estimators.conditional_did import conditional_did, time_invariant_covariates
 from estimators.did import estimate_did
 from estimators.event_study import estimate_event_study
 from estimators.staggered_did import SMALL_COHORT, estimate_staggered_did
@@ -209,6 +210,23 @@ def build_report(state, lang: str, now: datetime | None = None) -> Report:
             references(*METHOD_REFERENCES["did"])
             if staggered:
                 add(Paragraph(L("estimation.staggered_warning"), emphasis=True))
+            covariates = [] if staggered else time_invariant_covariates(df)
+            if covariates:
+                try:
+                    cdid = conditional_did(df, treatment_period, covariates)
+                except LocalizedError as exc:
+                    add(Paragraph(R(exc.msg), emphasis=True))
+                    cdid = None
+                if cdid is not None:
+                    add(Heading(L("cdid.title"), 2))
+                    add(Paragraph(L("cdid.intro")))
+                    add(Table([L("tbl.col.estimand"), L("tbl.col.estimator"), L("tbl.col.estimate"), L("tbl.col.se"),
+                               L("common.ci95"), L("tbl.col.p"), "N"],
+                              [[L(f"tbl.estimand.{e['estimand']}"), R(e["estimator"]), _num(e["estimate"]),
+                                _num(e["se"]), f"[{_num(e['ci_low'], 3)}, {_num(e['ci_high'], 3)}]",
+                                _num(e["p_value"]), str(e["n"])] for e in cdid["rows"]]))
+                    add(Paragraph(F("cdid.caption", n=cdid["n_units"], treated=cdid["n_treated"])))
+                    references(*METHOD_REFERENCES["conditional_did"])
 
         es = estimate_event_study(df, fixed_treatment_period=None if staggered else treatment_period)
         add(Heading(L("event_study.title"), 2))

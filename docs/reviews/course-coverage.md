@@ -31,7 +31,9 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 11 | Balke-Pearl IV bounds | absent | |
 | 12 | TWFE, event study, joint pre-trend F, pre-test fallacy, Rambachan-Roth | done | `estimators/did.py`, `event_study.py`, `honest_did.py` |
 | 12 | Equivalence test of pre-trends (smallest bound shown at 5%) | **done 2026-12-14** | `estimators/event_study.py`, `tests/test_course_equivalence.py` |
-| 12 | Conditional / doubly robust DiD, bracketing, power, triple differences, continuous treatment | absent | |
+| 12 | Conditional parallel trends: regression with X × Post, outcome regression, IPW (Abadie 2005), doubly robust (Sant'Anna & Zhao 2020) | **done 2026-12-14** | `estimators/conditional_did.py`, `tests/test_course_conditional_did.py`; DiD tab and report |
+| 12 | Triple differences (worked example with its own simulated data) | **done 2026-12-14** | `estimators/triple_diff.py`, `tests/test_course_triple_diff.py`; DiD tab |
+| 12 | Bracketing, power, continuous treatment | absent | |
 | 13 | Callaway & Sant'Anna | done | `estimators/staggered_did.py` |
 | 13 | Goodman-Bacon decomposition | **done 2026-12-14** | `estimators/bacon.py`, `tests/test_course_staggered.py` |
 | 13 | Sun & Abraham interaction-weighted estimator | **done 2026-12-14** | `estimators/sun_abraham.py` (equal to R fixest sunab) |
@@ -56,6 +58,45 @@ and Lee bounds; equivalence test of pre-trends; Holm and Benjamini-Hochberg;
 power and MDE.
 
 ## Validation notes
+
+### Triple differences (lecture 12), 2026-12-14
+
+Equal to R fixest 0.14.2 (feols, clustered by state) on three worlds, the two
+simple DiDs and the triple difference, estimates and SEs to 1e-10; equal to the
+lecture's saturated regression Y ~ G * S * Post on the panel. On 500 worlds per
+row (40 states, half treated, true effect 1):
+
+| State drift, group drift | DiD across states | DiD within treated states | Triple difference |
+|---|---|---|---|
+| 0, 0 | bias -0.004, 94.2% | 0.000, 95.0% | 0.000, 94.8% |
+| 0.1, 0 | +0.496, 0.4% | 0.000, 95.0% | 0.000, 94.8% |
+| 0, 0.1 | -0.004, 94.2% | +0.500, 0% | 0.000, 94.8% |
+| 0.1, -0.1 | +0.496, 0.4% | -0.500, 0% | 0.000, 94.8% |
+
+The triple difference is less precise (SD 0.126 against 0.09-0.10): it spends
+data on removing both drifts.
+
+### Conditional DiD (lecture 12), 2026-12-14
+
+The panel is reduced to each unit's mean outcome before and after the
+treatment date. Outcome regression, normalized IPW and the doubly robust
+estimator equal R DRDID 1.3.0 (reg_did_panel, std_ipw_did_panel, drdid_panel)
+on three worlds, estimates and standard errors to 1e-10 (DRDID 1.3 divides the
+influence function's squares by n, so does Causal Lab). Without covariates the
+estimate equals TWFE; with X x Post it equals TWFE with that term (1e-10).
+
+500 DiD worlds per row (100 units, 20 periods, true ATT -0.5; the confounder X1
+drives selection and the untreated trend), nominal 95%:
+
+| Confounding | Unconditional bias / coverage | X x Post | Outcome regression | IPW | Doubly robust |
+|---|---|---|---|---|---|
+| none | 0.000 / 94.2% | 94.6% | 94.4% | 94.2% | 94.2% |
+| high | +0.097 / 84.0% | 94.4% | 94.2% | 94.2% | 94.6% |
+| severe | +0.235 / 45.6% | 95.6% | 94.4% | 93.4% | 94.2% |
+
+Double robustness, 20,000 units, true effect 1: with a trend in x², outcome
+regression 1.51, IPW 1.02, doubly robust 1.02; with a misspecified logit, IPW
+1.43, outcome regression 1.00, doubly robust 1.00.
 
 ### Overlap weights, entropy balancing, CEM (lecture 7), 2026-12-14
 

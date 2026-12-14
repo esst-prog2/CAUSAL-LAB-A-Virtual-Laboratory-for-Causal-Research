@@ -35,6 +35,9 @@ from estimators.did import estimate_did
 from estimators.event_study import estimate_event_study
 from estimators.honest_did import breakdown_m, sensitivity
 from estimators.bacon import bacon_decomposition
+from estimators.conditional_did import conditional_did, time_invariant_covariates
+from estimators.triple_diff import triple_difference
+from simulation_engine.method_worlds import DDDWorldConfig, ddd_world
 from estimators.staggered_did import SMALL_COHORT, estimate_staggered_did
 from estimators.sun_abraham import estimate_sun_abraham
 from report_engine.builder import build_report
@@ -179,6 +182,58 @@ def cached_sun_abraham(df: pd.DataFrame):
 @st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
 def cached_bacon(df: pd.DataFrame):
     return bacon_decomposition(df)
+
+
+@st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
+def cached_conditional_did(df: pd.DataFrame, treatment_period: int, covariates: tuple[str, ...]):
+    return conditional_did(df, treatment_period, list(covariates))
+
+
+def conditional_did_section(df: pd.DataFrame, treatment_period: int, staggered: bool, truth: dict | None) -> None:
+    """DiD under parallel trends conditional on covariates (course lecture 12)."""
+    st.subheader(L("cdid.title"), anchor=False)
+    st.caption(L("cdid.intro"))
+    if staggered:
+        st.info(L("cdid.staggered_na"))
+        return
+    candidates = time_invariant_covariates(df)
+    if not candidates:
+        st.info(L("cdid.none"))
+        return
+    chosen = st.multiselect(L("cdid.covariates"), candidates, default=candidates, key="cdid_covariates")
+    if not chosen:
+        return
+    try:
+        out = cached_conditional_did(df, treatment_period, tuple(chosen))
+    except LocalizedError as exc:
+        st.error(error_text(exc))
+        return
+    st.dataframe(estimates_frame(out["rows"], L), width="stretch", hide_index=True)
+    if truth is not None:
+        st.caption(F("staggered.true_att", value=truth["true_att"]))
+    st.caption(F("cdid.caption", n=out["n_units"], treated=out["n_treated"]))
+    references_caption("conditional_did")
+
+
+@st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
+def cached_ddd_example(effect: float, state_trend: float, group_trend: float, seed: int):
+    df, truth = ddd_world(DDDWorldConfig(effect=effect, state_trend=state_trend, group_trend=group_trend, seed=seed))
+    return triple_difference(df, truth["treatment_period"])
+
+
+def ddd_section() -> None:
+    """Triple differences on their own simulated data (course lecture 12)."""
+    with st.expander(L("ddd.title")):
+        st.caption(L("ddd.intro"))
+        c1, c2, c3, c4 = st.columns(4)
+        effect = c1.number_input(L("ddd.effect"), -5.0, 5.0, 1.0, 0.1, key="ddd_effect")
+        state_trend = c2.number_input(L("ddd.state_trend"), -1.0, 1.0, 0.1, 0.01, key="ddd_state_trend")
+        group_trend = c3.number_input(L("ddd.group_trend"), -1.0, 1.0, 0.1, 0.01, key="ddd_group_trend")
+        seed = int(c4.number_input(L("ddd.seed"), 0, 10 ** 6, 42, 1, key="ddd_seed"))
+        out = cached_ddd_example(effect, state_trend, group_trend, seed)
+        st.dataframe(estimates_frame(out["rows"], L), width="stretch", hide_index=True)
+        st.caption(F("ddd.caption", df=out["n_states"] - 1))
+        references_caption("triple_diff")
 
 
 def bacon_section(df: pd.DataFrame) -> None:
@@ -845,6 +900,8 @@ elif page == "estimation":
                 st.code(F("estimation.summary", att=result.att, se=result.se, t=result.t_stat,
                           p=result.p_value, lo=result.ci_low, hi=result.ci_high), language="text")
                 references_caption("did")
+                conditional_did_section(df, treatment_period, staggered, truth)
+                ddd_section()
 
         with tab2:
             # Staggered adoption: each unit's own adoption period is

@@ -295,3 +295,51 @@ def its_world(cfg: ITSWorldConfig) -> tuple[pd.DataFrame, dict]:
     df = pd.DataFrame({"period": np.arange(n), "Y": y0 + effect})
     return df, dict(true_effect=float(effect[k >= 0].mean()), estimand=Msg("estimand.its"),
                     roles=dict(outcome="Y", period="period", treatment_period=cfg.n_pre))
+
+# --------------------------------------------------------------------------
+# Triple differences (course lecture 12)
+# --------------------------------------------------------------------------
+@dataclass
+class DDDWorldConfig:
+    n_states: int = 40
+    share_treated_states: float = 0.5
+    units_per_cell: int = 5             # individuals per state and subgroup
+    n_periods: int = 10
+    treatment_period: int = 5
+    effect: float = 1.0                 # on the targeted subgroup G in treated states
+    state_trend: float = 0.0            # per-period drift of the treated states, G and B alike
+    group_trend: float = 0.0            # per-period drift of G relative to B, in every state
+    state_shock_sd: float = 0.2         # state x period shocks, shared by G and B
+    noise_sd: float = 1.0
+    seed: int = 42
+
+
+def ddd_world(cfg: DDDWorldConfig) -> tuple[pd.DataFrame, dict]:
+    """A policy in the treated states S reaches subgroup G only. The state
+    drift biases the DiD across states, the group drift the DiD within the
+    treated states; the triple difference removes both."""
+    if cfg.n_states < 4 or not 0 < cfg.share_treated_states < 1 or cfg.units_per_cell < 1             or not 1 <= cfg.treatment_period < cfg.n_periods:
+        raise LocalizedError("err.ddd_world")
+    rng = np.random.default_rng(cfg.seed)
+    n_treated = min(cfg.n_states - 2, max(2, int(round(cfg.n_states * cfg.share_treated_states))))
+    treated_state = np.zeros(cfg.n_states, dtype=int)
+    treated_state[rng.choice(cfg.n_states, n_treated, replace=False)] = 1
+    state_fe = rng.normal(0, 1, cfg.n_states)
+    shocks = rng.normal(0, cfg.state_shock_sd, (cfg.n_states, cfg.n_periods))
+    time_fe = np.cumsum(rng.normal(0.05, 0.1, cfg.n_periods))
+    rows = []
+    unit = 0
+    centred = np.arange(cfg.n_periods) - cfg.treatment_period
+    post = (np.arange(cfg.n_periods) >= cfg.treatment_period).astype(int)
+    for s in range(cfg.n_states):
+        for g in (0, 1):
+            for _ in range(cfg.units_per_cell):
+                y0 = (state_fe[s] + rng.normal(0, 1) + 0.5 * g + time_fe + shocks[s]
+                      + cfg.state_trend * treated_state[s] * centred + cfg.group_trend * g * centred
+                      + rng.normal(0, cfg.noise_sd, cfg.n_periods))
+                d = treated_state[s] * g * post
+                rows.append(pd.DataFrame({"unit": unit, "period": np.arange(cfg.n_periods), "state": s, "G": g,
+                                          "S": treated_state[s], "D": d, "Y": y0 + cfg.effect * d}))
+                unit += 1
+    df = pd.concat(rows, ignore_index=True)
+    return df, dict(true_effect=float(cfg.effect), treatment_period=cfg.treatment_period)
