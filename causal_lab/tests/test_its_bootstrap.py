@@ -80,4 +80,6 @@ def test_generated_python_script_prints_the_app_interval():
         run = subprocess.run([sys.executable, str(script)], capture_output=True, text=True, timeout=300)
     assert run.returncode == 0, run.stderr[-2000:]
     low, high = map(float, re.search(r"95% CI: \[(-?[\d.]+), (-?[\d.]+)\]", run.stdout).groups())
-    assert low == pytest.approx(result.ci_low, rel=1e-8) and high == pytest.approx(result.ci_high, rel=1e-8)
+    # Equal to the printed 10 decimals up to the REML optimizer's stopping point (about 1e-9 apart,
+    # depending on the SciPy version), and the CSV round trip.
+    assert low == pytest.approx(result.ci_low, abs=1e-7) and high == pytest.approx(result.ci_high, abs=1e-7)
