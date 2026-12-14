@@ -40,6 +40,7 @@ from scipy import stats
 
 from estimators.common import (MethodResult, estimate_row, format_summary, normal_inference,
                                require_binary, standardized_difference)
+from estimators.bounds import lee_bounds
 from utils.i18n import Msg
 
 IMBALANCE_THRESHOLD = 0.1
@@ -94,6 +95,12 @@ def estimate_rct(df: pd.DataFrame, outcome_col: str = "Y", treatment_col: str = 
                  covariate_cols: list[str] | None = None) -> MethodResult:
     covariate_cols = list(covariate_cols or [])
     require_binary(df[treatment_col], treatment_col)
+    # Missing outcomes (attrition): Lee (2009) bounds on the effect for the
+    # always-observed, from every unit whose treatment is known.
+    with_d = df[[outcome_col, treatment_col]].dropna(subset=[treatment_col])
+    lee = None
+    if with_d[outcome_col].isna().any():
+        lee = lee_bounds(with_d[outcome_col].to_numpy(float), with_d[treatment_col].to_numpy(int))
     data = df[[outcome_col, treatment_col] + covariate_cols].dropna()
     y = data[outcome_col].astype(float)
     d = data[treatment_col].astype(int).rename("D")
@@ -112,6 +119,8 @@ def estimate_rct(df: pd.DataFrame, outcome_col: str = "Y", treatment_col: str = 
     n = len(data)
     rows = [estimate_row("ate", Msg("est.diff_means_hc2"), diff_means, diff_se, n=n)]
     warnings: list[str] = []
+    if lee is not None:
+        warnings.append(Msg("warn.rct_attrition", missing=lee["n_missing"], p1=lee["p1"], p0=lee["p0"]))
     if covariate_cols:
         x = data[covariate_cols]
 
@@ -152,7 +161,7 @@ def estimate_rct(df: pd.DataFrame, outcome_col: str = "Y", treatment_col: str = 
             difference_in_means=diff_means, difference_in_means_se=diff_se,
             covariate_adjusted=bool(covariate_cols),
             n_treated=int((d == 1).sum()), n_control=int((d == 0).sum()),
-            balance=balance, fisher=fisher, estimates=rows,
+            balance=balance, fisher=fisher, estimates=rows, lee=lee,
         ),
         warnings=warnings,
     )
@@ -161,6 +170,9 @@ def estimate_rct(df: pd.DataFrame, outcome_col: str = "Y", treatment_col: str = 
         extra.append(Msg("summary.rct.lin", covariates=", ".join(covariate_cols)))
     if fisher is not None:
         extra.append(fisher_message(fisher))
+    if lee is not None:
+        extra.append(Msg("summary.rct.lee", low=lee["low"], high=lee["high"], ci_low=lee["ci_low"],
+                         ci_high=lee["ci_high"], missing=lee["n_missing"], q=lee["q"]))
     result.summary_text = format_summary(result, extra)
     return result
 

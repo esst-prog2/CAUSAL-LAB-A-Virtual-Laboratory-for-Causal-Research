@@ -35,19 +35,32 @@ class RCTWorldConfig:
     covariate_strength: float = 1.0     # how much X predicts Y
     share_treated: float = 0.5
     noise_sd: float = 1.0
+    attrition: float = 0.0              # share of untreated units whose outcome goes missing
     seed: int = 42
 
 
 def rct_world(cfg: RCTWorldConfig) -> tuple[pd.DataFrame, dict]:
+    """With attrition a > 0, a unit's outcome is observed without treatment
+    only if its Y(0) is above the a-quantile (with noise), and always with
+    treatment: monotone attrition, the setting of Lee (2009) bounds. The
+    effect identified by the bounds is then the one for the always-observed."""
+    if not 0 <= cfg.attrition < 1:
+        raise LocalizedError("err.rct_attrition", value=cfg.attrition)
     rng = np.random.default_rng(cfg.seed)
     x = rng.normal(size=(cfg.n, 3))
     d = (rng.random(cfg.n) < cfg.share_treated).astype(int)
     tau = cfg.ate + cfg.effect_heterogeneity * x[:, 0]
     y0 = cfg.covariate_strength * (x @ np.array([1.0, 0.5, -0.5])) + rng.normal(0, cfg.noise_sd, cfg.n)
     y = y0 + d * tau
+    truth = dict(true_effect=float(tau.mean()), estimand=Msg("estimand.ate"),
+                 roles=dict(outcome="Y", treatment="D", covariates=["X1", "X2", "X3"]))
+    if cfg.attrition > 0:
+        latent = y0 + rng.normal(0, 0.5 * np.std(y0), cfg.n)
+        observed_untreated = latent > np.quantile(latent, cfg.attrition)
+        y = np.where((d == 1) | observed_untreated, y, np.nan)
+        truth["true_effect_always_observed"] = float(tau[observed_untreated].mean())
     df = pd.DataFrame({"Y": y, "D": d, "X1": x[:, 0], "X2": x[:, 1], "X3": x[:, 2]})
-    return df, dict(true_effect=float(tau.mean()), estimand=Msg("estimand.ate"),
-                    roles=dict(outcome="Y", treatment="D", covariates=["X1", "X2", "X3"]))
+    return df, truth
 
 
 # --------------------------------------------------------------------------

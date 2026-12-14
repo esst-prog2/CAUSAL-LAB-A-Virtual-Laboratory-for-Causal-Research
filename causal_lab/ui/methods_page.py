@@ -56,7 +56,7 @@ METHODS: dict[str, MethodSpec] = {
     "rct": MethodSpec(mw.RCTWorldConfig, mw.rct_world,
                       (Param("n", 50, 20000, 50), Param("ate", -5.0, 5.0, 0.1),
                        Param("effect_heterogeneity", 0.0, 3.0, 0.1), Param("covariate_strength", 0.0, 3.0, 0.1),
-                       Param("share_treated", 0.1, 0.9, 0.05))),
+                       Param("share_treated", 0.1, 0.9, 0.05), Param("attrition", 0.0, 0.8, 0.05))),
     "matching": MethodSpec(mw.MatchingWorldConfig, mw.matching_world,
                            (Param("n", 100, 20000, 100), Param("att", -5.0, 5.0, 0.1),
                             Param("confounding_strength", 0.0, 3.0, 0.1),
@@ -217,6 +217,33 @@ def _estimates_table(result: MethodResult, L) -> None:
     st.markdown(f"**{L('tbl.title')}**")
     st.dataframe(estimates_frame(rows, L), width="stretch", hide_index=True)
     st.caption(L("tbl.caption"))
+
+
+def _bounds_section(result: MethodResult, truth: dict | None, L) -> None:
+    """Partial identification: Manski bounds (matching) or Lee bounds (RCT with
+    missing outcomes), each with its Imbens-Manski 95% interval."""
+    d = result.details
+    if d.get("manski"):
+        m = d["manski"]
+        st.markdown(f"**{L('bounds.manski_title')}**")
+        rows = []
+        for a, b in m["bounds"].items():
+            rows.append({L("bounds.col.assumption"): L(f"bounds.assumption.{a}"),
+                         L("bounds.col.lower"): "" if b["empty"] else f"{b['low']:.4f}",
+                         L("bounds.col.upper"): "" if b["empty"] else f"{b['high']:.4f}",
+                         L("bounds.col.ci"): L("bounds.empty") if b["empty"] else f"[{b['ci_low']:.3f}, {b['ci_high']:.3f}]"})
+        st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
+        st.caption(F("bounds.manski_caption", low=m["y_min"], high=m["y_max"]))
+    if d.get("lee"):
+        lee = d["lee"]
+        st.markdown(f"**{L('bounds.lee_title')}**")
+        c1, c2 = st.columns(2)
+        c1.metric(L("bounds.lee_bounds"), f"[{lee['low']:.4f}, {lee['high']:.4f}]")
+        c2.metric(L("bounds.col.ci"), f"[{lee['ci_low']:.3f}, {lee['ci_high']:.3f}]")
+        st.caption(F("bounds.lee_caption", missing=lee["n_missing"], p1=lee["p1"], p0=lee["p0"], q=lee["q"],
+                     trimmed=L(f"bounds.trimmed.{lee['trimmed']}")))
+        if truth and "true_effect_always_observed" in truth:
+            st.caption(F("bounds.lee_truth", value=truth["true_effect_always_observed"]))
 
 
 def _metrics(result: MethodResult, truth: dict | None, L) -> None:
@@ -471,6 +498,7 @@ def render(L) -> None:
     st.divider()
     _metrics(result, state["truth"] if state["source"] == "virtual" else None, L)
     _estimates_table(result, L)
+    _bounds_section(result, state["truth"] if state["source"] == "virtual" else None, L)
     _plots(method, result, state, L)
     with st.expander(L("methods.technical_summary")):
         st.code("\n".join(R(line) for line in result.summary_lines), language="text")

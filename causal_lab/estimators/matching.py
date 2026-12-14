@@ -39,6 +39,7 @@ from statsmodels.tools.sm_exceptions import PerfectSeparationError
 
 from estimators.common import (MethodResult, estimate_row, format_summary, normal_inference,
                                require_binary, standardized_difference)
+from estimators.bounds import manski_bounds
 from estimators.dml import aipw
 from utils.i18n import LocalizedError, Msg
 
@@ -241,7 +242,7 @@ def estimate_matching(df: pd.DataFrame, outcome_col: str = "Y", treatment_col: s
         n_obs=len(data),
         details=dict(
             ipw_att=ipw, ipw_se=ipw_se, ipw_bootstrap_used=len(boot),
-            naive_difference=naive, estimates=rows,
+            naive_difference=naive, estimates=rows, manski=manski_bounds(y, d),
             ate=dict(estimate=ate, se=ate_se), atc=dict(estimate=atc, se=atc_se),
             n_treated=n1, n_control=len(c_idx), n_controls_used=int(np.sum(k_used > 0)),
             # How many controls the comparison effectively rests on: a few controls

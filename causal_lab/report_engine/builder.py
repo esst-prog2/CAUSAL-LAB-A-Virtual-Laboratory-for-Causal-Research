@@ -286,6 +286,20 @@ def build_report(state, lang: str, now: datetime | None = None) -> Report:
                             _num(e["p_value"]), "" if e["n"] is None else str(e["n"])]
                            for e in result.details["estimates"]]))
                 add(Paragraph(L("tbl.caption")))
+            if result.details.get("manski"):
+                m = result.details["manski"]
+                add(Paragraph(L("bounds.manski_title"), emphasis=True))
+                add(Table([L("bounds.col.assumption"), L("bounds.col.lower"), L("bounds.col.upper"), L("bounds.col.ci")],
+                          [[L(f"bounds.assumption.{a}"), "" if b["empty"] else _num(b["low"]),
+                            "" if b["empty"] else _num(b["high"]),
+                            L("bounds.empty") if b["empty"] else f"[{_num(b['ci_low'], 3)}, {_num(b['ci_high'], 3)}]"]
+                           for a, b in m["bounds"].items()]))
+                add(Paragraph(F("bounds.manski_caption", low=m["y_min"], high=m["y_max"])))
+            if result.details.get("lee"):
+                lee = result.details["lee"]
+                add(Paragraph(L("bounds.lee_title"), emphasis=True))
+                add(Paragraph(F("bounds.lee_caption", missing=lee["n_missing"], p1=lee["p1"], p0=lee["p0"], q=lee["q"],
+                                trimmed=L(f"bounds.trimmed.{lee['trimmed']}"))))
             for line in result.summary_lines[1:]:
                 add(Paragraph(R(line)))
             for warning in result.warnings:

@@ -26,7 +26,8 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 9 | Control function, complier characteristics | absent | |
 | 10 | Overidentification test | done | Break My Design |
 | 10 | Tests of the LATE assumptions, judge IV, shift-share | absent | |
-| 11, 23 | Manski bounds, MTR/MTS, Balke-Pearl, Lee bounds | absent | |
+| 11, 23 | Manski bounds (no assumption, MTR, MTS, MTR + MTS) and Lee bounds, Imbens-Manski intervals | **done 2026-12-14** | `estimators/bounds.py`, `tests/test_course_bounds.py`; Manski on the matching page, Lee on the RCT page when outcomes are missing |
+| 11 | Balke-Pearl IV bounds | absent | |
 | 12 | TWFE, event study, joint pre-trend F, pre-test fallacy, Rambachan-Roth | done | `estimators/did.py`, `event_study.py`, `honest_did.py` |
 | 12 | Conditional / doubly robust DiD, equivalence test of pre-trends, bracketing, power, triple differences, continuous treatment | absent | |
 | 13 | Callaway & Sant'Anna | done | `estimators/staggered_did.py` |
