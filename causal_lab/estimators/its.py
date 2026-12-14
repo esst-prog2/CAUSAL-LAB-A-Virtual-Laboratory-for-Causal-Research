@@ -16,20 +16,33 @@ Estimand reported: the average effect over the observed post-periods,
 which is what the virtual world's true effect measures. The level and slope
 changes are reported beside it, never in its place.
 
-Inference: Newey-West (1987) HAC variance, Bartlett kernel, lag
-floor(4 (n/100)^(2/9)) (Newey & West 1994), with the n/(n - k) correction;
-Student t with n - 4 degrees of freedom. These are the conventions of Stata's
-`newey` and of R sandwich::NeweyWest(adjust = TRUE, prewhite = FALSE); the
-generated scripts reproduce the estimate and SE exactly (Python, R).
+Standard error: Newey-West (1987) HAC variance, Bartlett kernel, lag
+floor(4 (n/100)^(2/9)) (Newey & West 1994), with the n/(n - k) correction.
+These are the conventions of Stata's `newey` and of R
+sandwich::NeweyWest(adjust = TRUE, prewhite = FALSE); the generated scripts
+reproduce the estimate and SE exactly (Python, R).
 
-Measured on the ITS virtual world (1,000 to 2,000 series per setting,
-2026-12-14): the 95% Newey-West interval covers 82% with 36 points and AR(1)
-errors of 0.3, 87% with 90 points or with independent errors. HAC variances
-are biased down in short series, and the estimand extrapolates the pre-trend.
-Prais-Winsten (AR(1) feasible GLS) covers better on these AR(1) worlds (89%,
-92%), at the price of assuming the AR(1) form; it is reported beside the main
-estimate as a sensitivity analysis, not in its place. The app states this
-under-coverage with every result (note.its).
+Interval and p-value: a parametric bootstrap-t. The Newey-West t-statistic is
+not Student t in short series: HAC variances are biased down there, by the
+leverage of the points at both ends of a segmented trend as much as by the
+autocorrelation (with independent errors the t(n - 4) interval covered 87%).
+Its distribution is simulated instead: errors are drawn from an AR(1) fitted
+by restricted maximum likelihood (REML: in the simulations of Turner et al.
+2021 it gave the least biased autocorrelation of the methods compared, which
+all underestimated it), added to the OLS fit, and each draw is refitted and studentised
+with its own Newey-West SE. The 95% quantile of |t*| replaces the t(n - 4)
+critical value; the SE itself is unchanged. 999 draws, seed 0.
+
+Measured on the ITS virtual world (600 to 2,000 series per setting,
+2026-12-14), coverage of the 95% interval, t(n - 4) then bootstrap-t:
+36 points, AR(1) 0.3: 81% -> 93%; independent errors: 87% -> 94%;
+AR(1) 0.6: 72% -> 92%; 90 points: 89% -> 95%; 18 points: 80% -> 93%.
+With errors that are not AR(1) the calibration is approximate but never worse:
+AR(2) 0.3, 0.3: 72% -> 88%; MA(1) 0.6: 82% -> 95%; AR(2) 0.6, -0.3: 87% -> 98%;
+a variance that doubles at the intervention: 79% -> 91%. The interval is
+wider (2.4 -> 3.9 on the default world): that is the price of the coverage.
+The t(n - 4) interval is kept in the details for comparison, and Prais-Winsten
+(AR(1) feasible GLS) beside the main estimate as a sensitivity analysis.
 
 Identification: without a control series, anything else that changes at T0
 is attributed to the intervention, and the pre-trend must be the right
@@ -42,13 +55,15 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 import statsmodels.api as sm
-from scipy import stats
+from scipy import optimize, stats
 
 from estimators.common import MethodResult, format_summary
 from utils.i18n import LocalizedError, Msg
 
 MIN_PRE = 3        # an intercept and a slope, plus one degree of freedom
 MIN_POST = 2       # a level and a slope change
+BOOT_DRAWS = 999
+BOOT_SEED = 0
 
 
 def newey_west_lags(n: int) -> int:
@@ -86,6 +101,66 @@ def prais_winsten(y: np.ndarray, design: np.ndarray, max_iter: int = 50) -> tupl
     return np.asarray(fit.params), np.asarray(fit.cov_params()), rho
 
 
+def _ar1_transform(a: np.ndarray, rho: float) -> np.ndarray:
+    """Prais-Winsten transform: rows become independent with equal variance
+    when the errors are AR(1) with coefficient rho."""
+    a = np.asarray(a, float)
+    return np.concatenate([np.sqrt(1 - rho ** 2) * a[:1], a[1:] - rho * a[:-1]])
+
+
+def ar1_reml(y: np.ndarray, design: np.ndarray) -> tuple[np.ndarray, np.ndarray, float, float]:
+    """Regression with AR(1) errors by restricted maximum likelihood, rho
+    profiled on (-0.98, 0.98). Returns (coefficients, covariance, rho,
+    innovation variance)."""
+    n, k = design.shape
+
+    def fit(rho):
+        ys, xs = _ar1_transform(y, rho), _ar1_transform(design, rho)
+        b = np.linalg.lstsq(xs, ys, rcond=None)[0]
+        return b, xs, float(np.sum((ys - xs @ b) ** 2))
+
+    def neg_restricted_loglik(rho):
+        _, xs, rss = fit(rho)
+        # |R| of the AR(1) correlation matrix is 1 / (1 - rho^2) once the innovations have unit scale
+        return 0.5 * ((n - k) * np.log(rss / (n - k)) - np.log(1 - rho ** 2) + np.linalg.slogdet(xs.T @ xs)[1])
+
+    rho = float(optimize.minimize_scalar(neg_restricted_loglik, bounds=(-0.98, 0.98), method="bounded",
+                                         options={"xatol": 1e-8}).x)
+    b, xs, rss = fit(rho)
+    s2 = rss / (n - k)
+    return b, s2 * np.linalg.inv(xs.T @ xs), rho, s2
+
+
+def newey_west_variance(design: np.ndarray, resid: np.ndarray, grad: np.ndarray, lags: int) -> np.ndarray:
+    """Newey-West variance of grad'b, Bartlett kernel, with the n/(n - k)
+    correction, for each column of `resid` (n x draws); equals statsmodels'
+    HAC with use_correction=True."""
+    n, k = design.shape
+    u = (design @ np.linalg.solve(design.T @ design, grad))[:, None] * resid
+    v = np.sum(u * u, axis=0)
+    for lag in range(1, lags + 1):
+        v += 2 * (1 - lag / (lags + 1)) * np.sum(u[lag:] * u[:-lag], axis=0)
+    return v * n / (n - k)
+
+
+def bootstrap_t(design: np.ndarray, b: np.ndarray, grad: np.ndarray, lags: int, rho: float, s2: float,
+                t_obs: float, draws: int = BOOT_DRAWS, seed: int = BOOT_SEED) -> tuple[float, float]:
+    """Parametric bootstrap of the Newey-West t-statistic under AR(1) errors
+    (rho, innovation variance s2). Returns (95% quantile of |t*|, p-value of
+    |t_obs|)."""
+    rng = np.random.default_rng(seed)
+    n = len(design)
+    e = np.empty((n, draws))
+    e[0] = rng.normal(0, np.sqrt(s2 / (1 - rho ** 2)), draws)       # stationary start
+    shocks = rng.normal(0, np.sqrt(s2), (n, draws))
+    for t in range(1, n):
+        e[t] = rho * e[t - 1] + shocks[t]
+    ys = (design @ b)[:, None] + e
+    bs = np.linalg.lstsq(design, ys, rcond=None)[0]
+    t_star = np.abs(grad @ (bs - b[:, None])) / np.sqrt(newey_west_variance(design, ys - design @ bs, grad, lags))
+    return float(np.quantile(t_star, 0.95)), float((1 + np.sum(t_star >= abs(t_obs))) / (draws + 1))
+
+
 def estimate_its(df: pd.DataFrame, outcome_col: str = "Y", time_col: str = "period",
                  treatment_period: float | None = None) -> MethodResult:
     if treatment_period is None:
@@ -113,8 +188,13 @@ def estimate_its(df: pd.DataFrame, outcome_col: str = "Y", time_col: str = "peri
     grad = np.array([0.0, 0.0, 1.0, mean_k])
     theta = float(grad @ b)
     se = float(np.sqrt(grad @ v @ grad))
-    q = stats.t.ppf(0.975, dof)
-    p_value = float(2 * stats.t.sf(abs(theta / se), dof)) if se > 0 else float("nan")
+    q_t = stats.t.ppf(0.975, dof)
+    p_t = float(2 * stats.t.sf(abs(theta / se), dof)) if se > 0 else float("nan")
+    _, _, rho_reml, s2_reml = ar1_reml(y, design)
+    if se > 0:
+        q, p_value = bootstrap_t(design, b, grad, lags, rho_reml, s2_reml, theta / se)
+    else:                                            # a perfect fit: nothing to calibrate
+        q, p_value = q_t, p_t
 
     def _coef(j):
         s = float(np.sqrt(v[j, j]))
@@ -136,6 +216,9 @@ def estimate_its(df: pd.DataFrame, outcome_col: str = "Y", time_col: str = "peri
         details=dict(
             level_change=_coef(2), slope_change=_coef(3), pre_slope=_coef(1),
             mean_post_offset=mean_k, treatment_period=t0, n_pre=n_pre, n_post=n_post, lags=lags, dof=dof,
+            bootstrap=dict(draws=BOOT_DRAWS, seed=BOOT_SEED, critical_value=float(q), rho_reml=rho_reml),
+            t_interval=dict(ci_low=float(theta - q_t * se), ci_high=float(theta + q_t * se), p_value=p_t,
+                            critical_value=float(q_t)),
             durbin_watson=float(np.sum(np.diff(resid) ** 2) / np.sum(resid ** 2)),
             prais_winsten=dict(estimate=pw_theta, se=pw_se, ci_low=pw_theta - q_pw * pw_se,
                                ci_high=pw_theta + q_pw * pw_se, rho=rho),
@@ -147,6 +230,8 @@ def estimate_its(df: pd.DataFrame, outcome_col: str = "Y", time_col: str = "peri
         Msg("summary.its.level", value=b[2], se=result.details["level_change"]["se"]),
         Msg("summary.its.slope", value=b[3], se=result.details["slope_change"]["se"]),
         Msg("summary.its.hac", lags=lags, dof=dof),
+        Msg("summary.its.bootstrap", draws=BOOT_DRAWS, q=q, rho=rho_reml, q_t=q_t,
+            lo=theta - q_t * se, hi=theta + q_t * se),
         Msg("summary.its.prais_winsten", value=pw_theta, se=pw_se, rho=rho),
     ])
     return result

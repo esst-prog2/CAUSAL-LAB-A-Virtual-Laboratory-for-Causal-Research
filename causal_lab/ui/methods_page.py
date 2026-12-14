@@ -375,7 +375,10 @@ def _plots(method: str, result: MethodResult, state: dict, L) -> None:
         c1.metric(L("methods.its_level"), f"{lc['estimate']:.4f}", help=F("methods.its_se", se=lc["se"]))
         c2.metric(L("methods.its_slope"), f"{sc['estimate']:.4f}", help=F("methods.its_se", se=sc["se"]))
         c3.metric(L("methods.its_pw"), f"{pw['estimate']:.4f}", help=F("methods.its_se", se=pw["se"]))
+        bt = d["bootstrap"]
         st.caption(F("methods.its_caption", pre=d["n_pre"], post=d["n_post"], lags=d["lags"], dof=d["dof"],
+                     draws=bt["draws"], rho_b=bt["rho_reml"], q=bt["critical_value"],
+                     q_t=d["t_interval"]["critical_value"],
                      lo=pw["ci_low"], hi=pw["ci_high"], rho=pw["rho"], dw=d["durbin_watson"]))
         st.caption(R(d["notes"]))
 
@@ -455,7 +458,7 @@ def render(L) -> None:
 # --------------------------------------------------------------------------
 # Seconds per replication on the default worlds (IPW bootstrap skipped).
 MC_SECONDS = {"rct": 0.01, "matching": 0.02, "iv": 0.07, "rdd": 0.01, "synthetic_control": 0.16, "dml": 4.6,
-              "its": 0.01}
+              "its": 0.03}
 MC_DEFAULT_REPS = {"rct": 200, "matching": 200, "iv": 200, "rdd": 200, "synthetic_control": 100, "dml": 10,
                    "its": 500}
 STRESS_STYLE = {"PASS": ("✓", st.success), "WARNING": ("⚠", st.warning), "N/A": ("–", st.info)}
