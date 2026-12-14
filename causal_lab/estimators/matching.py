@@ -28,6 +28,11 @@ treatment is as good as random.
    diagnostic and for inverse probability weighting (Hajek weights
    p / (1 - p) on controls; bootstrap SE, valid for this smooth
    estimator).
+3. Overlap weights (ATO), entropy balancing (ATT) and coarsened exact
+   matching (ATT of the treated kept) complete the table (lecture 7; see
+   estimators/weighting.py). The first two have bootstrap SEs that
+   re-estimate the weights in each resample; CEM has the stratified
+   variance.
 """
 from __future__ import annotations
 
@@ -41,6 +46,7 @@ from estimators.common import (MethodResult, estimate_row, format_summary, norma
                                require_binary, standardized_difference)
 from estimators.bounds import manski_bounds
 from estimators.dml import aipw
+from estimators.weighting import ato as overlap_ato, cem_att, cem_weights, entropy_att, overlap_weights
 from utils.i18n import LocalizedError, Msg
 
 N_BOOTSTRAP = 200
@@ -178,6 +184,9 @@ def estimate_matching(df: pd.DataFrame, outcome_col: str = "Y", treatment_col: s
     # Propensity score: overlap diagnostic and IPW with bootstrap SE.
     ps = _propensity(data, treatment_col, covariate_cols)
     ipw, ipw_ate = _ipw_att(y, d, ps), _ipw_ate(y, d, ps)
+    ato = overlap_ato(y, d, ps)
+    ebal, ebal_w = entropy_att(y, d, x)
+    cem = cem_att(y, d, x)
     rng = np.random.default_rng(seed)
     boot = []
     for _ in range(N_BOOTSTRAP if n_bootstrap is None else n_bootstrap):
@@ -186,13 +195,20 @@ def estimate_matching(df: pd.DataFrame, outcome_col: str = "Y", treatment_col: s
             continue
         try:
             ps_b = _propensity(data.iloc[idx], treatment_col, covariate_cols)
-            boot.append((_ipw_att(y[idx], d[idx], ps_b), _ipw_ate(y[idx], d[idx], ps_b)))
+            yb, db = y[idx], d[idx]
+            boot.append((_ipw_att(yb, db, ps_b), _ipw_ate(yb, db, ps_b), overlap_ato(yb, db, ps_b),
+                         entropy_att(yb, db, x[idx])[0]))
         except (PerfectSeparationError, np.linalg.LinAlgError):   # degenerate resample
             continue
-    boot = np.array(boot, dtype=float).reshape(-1, 2)
+    boot = np.array(boot, dtype=float).reshape(-1, 4)
     has_boot = len(boot) > 1
-    ipw_se = float(np.std(boot[:, 0], ddof=1)) if has_boot else float("nan")
-    ipw_ate_se = float(np.std(boot[:, 1], ddof=1)) if has_boot else float("nan")
+
+    def boot_se(col):
+        values = boot[:, col][np.isfinite(boot[:, col])]
+        return float(np.std(values, ddof=1)) if len(values) > 1 else float("nan")
+
+    ipw_se, ipw_ate_se, ato_se, ebal_se = (boot_se(k) for k in range(4))
+    se_or_none = lambda s: s if np.isfinite(s) else None
     ra_ate, ra_ate_se = _regression_adjustment(y, d, x, x.mean(axis=0))
     ra_att, ra_att_se = _regression_adjustment(y, d, x, x[t_idx].mean(axis=0))
     dr = _parametric_aipw(y, d, x, ps)
@@ -206,7 +222,13 @@ def estimate_matching(df: pd.DataFrame, outcome_col: str = "Y", treatment_col: s
             estimate_row("att", Msg("est.regression_adjustment"), ra_att, ra_att_se, n=n),
             estimate_row("ate", Msg("est.regression_adjustment"), ra_ate, ra_ate_se, n=n),
             estimate_row("ate", Msg("est.aipw_parametric"), dr["estimate"], dr["se"], n=n),
-            estimate_row("none", Msg("est.naive_difference"), naive, n=n)]
+            estimate_row("ato", Msg("est.overlap_weights"), ato, se_or_none(ato_se), n=n)]
+    if ebal_w is not None:
+        rows.append(estimate_row("att", Msg("est.entropy_balancing"), ebal, se_or_none(ebal_se), n=n))
+    if cem["n_treated_kept"]:
+        rows.append(estimate_row("att_cem", Msg("est.cem"), cem["estimate"], se_or_none(cem["se"]),
+                                 n=cem["n_treated_kept"] + cem["n_control_kept"]))
+    rows.append(estimate_row("none", Msg("est.naive_difference"), naive, n=n))
 
     # Balance before / after matching. Both differences are divided by the same
     # standard deviation, that of the treated group (MatchIt's default for the
@@ -224,7 +246,24 @@ def estimate_matching(df: pd.DataFrame, outcome_col: str = "Y", treatment_col: s
         diff = values[t_idx].mean() - np.average(values[c_idx], weights=weights)
         return float(diff / sd) if sd > 0 else 0.0
 
-    balance = pd.DataFrame([dict(covariate=c, std_diff_before=smd(c), std_diff_after=smd(c, k_used[c_idx]))
+    def weighted_smd(c, w):
+        """Weighted treated minus weighted control mean, over the treated SD."""
+        values = data[c].to_numpy(float)
+        if w is None or np.sum(w[t_idx]) <= 0 or np.sum(w[c_idx]) <= 0:
+            return float("nan")
+        sd = float(np.std(values[t_idx], ddof=1)) if len(t_idx) > 1 else 0.0
+        diff = np.average(values[t_idx], weights=w[t_idx]) - np.average(values[c_idx], weights=w[c_idx])
+        return float(diff / sd) if sd > 0 else 0.0
+
+    w_overlap = overlap_weights(d, ps)
+    w_ebal = None
+    if ebal_w is not None:
+        w_ebal = np.zeros(len(y))
+        w_ebal[t_idx], w_ebal[c_idx] = 1.0, ebal_w
+    w_cem = cem_weights(d, cem["strata"], cem["kept_strata"]) if cem["n_treated_kept"] else None
+    balance = pd.DataFrame([dict(covariate=c, std_diff_before=smd(c), std_diff_after=smd(c, k_used[c_idx]),
+                                 std_diff_overlap=weighted_smd(c, w_overlap),
+                                 std_diff_entropy=weighted_smd(c, w_ebal), std_diff_cem=weighted_smd(c, w_cem))
                             for c in covariate_cols])
 
     warnings: list[Msg] = []
@@ -244,6 +283,8 @@ def estimate_matching(df: pd.DataFrame, outcome_col: str = "Y", treatment_col: s
             ipw_att=ipw, ipw_se=ipw_se, ipw_bootstrap_used=len(boot),
             naive_difference=naive, estimates=rows, manski=manski_bounds(y, d),
             ate=dict(estimate=ate, se=ate_se), atc=dict(estimate=atc, se=atc_se),
+            ato=dict(estimate=ato, se=ato_se), entropy=dict(estimate=ebal, se=ebal_se, converged=ebal_w is not None),
+            cem={k: v for k, v in cem.items() if k not in ("strata", "kept_strata")},
             n_treated=n1, n_control=len(c_idx), n_controls_used=int(np.sum(k_used > 0)),
             # How many controls the comparison effectively rests on: a few controls
             # matched many times, or a few with large IPW weights, mean a noisy ATT.

@@ -379,7 +379,10 @@ def _plots(method: str, result: MethodResult, state: dict, L) -> None:
                           xaxis_title=L("methods.propensity"), height=320, margin=dict(t=50, b=30))
         c1.plotly_chart(fig, width="stretch")
         c2.plotly_chart(_balance_chart(d["balance"], [("std_diff_before", L("methods.before_matching")),
-                                                      ("std_diff_after", L("methods.after_matching"))], L),
+                                                      ("std_diff_after", L("methods.after_matching")),
+                                                      ("std_diff_overlap", L("methods.after_overlap")),
+                                                      ("std_diff_entropy", L("methods.after_entropy")),
+                                                      ("std_diff_cem", L("methods.after_cem"))], L),
                         width="stretch")
         c1, c2, c3 = st.columns(3)
         c1.metric(L("methods.ipw_att"), f"{d['ipw_att']:.4f}", help=F("methods.bootstrap_se", se=d["ipw_se"], n=d["ipw_bootstrap_used"]))
@@ -387,6 +390,8 @@ def _plots(method: str, result: MethodResult, state: dict, L) -> None:
         c3.metric(L("methods.controls_used"), d["n_controls_used"])
         st.caption(F("methods.ess_caption", matched=d["ess_matched_controls"], ipw=d["ess_ipw_controls"],
                      n=d["n_control"]))
+        st.caption(F("methods.cem_caption", kept=d["cem"]["n_treated_kept"], treated=d["n_treated"],
+                     strata=d["cem"]["n_strata"], singletons=d["cem"]["n_singleton_strata"]))
         st.caption(R(d["notes"]))
     elif method == "iv":
         z = m["instruments"][0]

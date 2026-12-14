@@ -97,8 +97,9 @@ def matching_world(cfg: MatchingWorldConfig) -> tuple[pd.DataFrame, dict]:
     y0 = cfg.confounding_strength * (1.5 * x[:, 0] + x[:, 1] + 0.5 * x[:, 2]) + rng.normal(0, cfg.noise_sd, cfg.n)
     y = y0 + d * tau
     df = pd.DataFrame({"Y": y, "D": d, "X1": x[:, 0], "X2": x[:, 1], "X3": x[:, 2]})
+    overlap = _sigmoid(index) * (1 - _sigmoid(index))
     return df, dict(true_effect=float(tau[d == 1].mean()), estimand=Msg("estimand.att"),
-                    true_ate=float(tau.mean()),
+                    true_ate=float(tau.mean()), true_ato=float(np.sum(overlap * tau) / np.sum(overlap)),
                     roles=dict(outcome="Y", treatment="D", covariates=["X1", "X2", "X3"]))
 
 

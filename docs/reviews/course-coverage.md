@@ -19,7 +19,8 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 5 | Fisher exact test of the sharp null | **done 2026-12-14** | `estimators/rct.py`, `tests/test_course_fisher.py` |
 | 5 | SATE vs PATE stated | absent | |
 | 7 | Nearest-neighbour matching, IPW, balance, effective sample size | done | `estimators/matching.py` |
-| 7 | Exact / coarsened exact matching, overlap weights, covariate-balancing weights, calipers | absent | |
+| 7 | Coarsened exact matching (exact matching when covariates are discrete), overlap weights (ATO), entropy balancing; balance after each | **done 2026-12-14** | `estimators/weighting.py`, `tests/test_course_weighting.py`; rows of the matching table |
+| 7 | Calipers, GenMatch, M > 1 neighbours, equivalence test of balance | absent | |
 | 8 | DML partially linear model with cross-fitting | done | `estimators/dml.py` |
 | 8 | AIPW (Neyman-orthogonal score for the ATE), cross-fitted | **done 2026-12-14** | `estimators/dml.py`, `tests/test_course_aipw.py`; binary treatment only |
 | 9 | 2SLS, first-stage F, Anderson-Rubin, LATE | done | `estimators/iv.py` |
@@ -55,6 +56,38 @@ and Lee bounds; equivalence test of pre-trends; Holm and Benjamini-Hochberg;
 power and MDE.
 
 ## Validation notes
+
+### Overlap weights, entropy balancing, CEM (lecture 7), 2026-12-14
+
+Checks against identities and R:
+
+- overlap weights with the logit propensity balance every covariate mean
+  exactly (gap below 1e-16; Li, Morgan & Zaslavsky 2018);
+- entropy weights balance the means exactly and match a general-purpose
+  optimizer (SLSQP) of the same divergence;
+- CEM equals the exact matching formula of slide 8 with discrete covariates,
+  and R MatchIt 4.8.1 (`method = "cem"`, ATT, default Sturges cutpoints) on three
+  matching worlds: same strata, same treated and controls kept, same
+  estimate to 1e-12.
+
+Coverage on 400 matching worlds (default settings: n = 1,000, effect varying
+with X1), nominal 95%:
+
+| Estimator | Target | Bias | Empirical SD | Mean SE | Coverage |
+|---|---|---|---|---|---|
+| Overlap weights, bootstrap SE (200) | true ATO | -0.005 | 0.076 | 0.073 | 93.8% |
+| Entropy balancing, bootstrap SE (200) | true ATT | -0.005 | 0.080 | 0.082 | 96.0% |
+| CEM, stratified SE | ATT of the treated kept | +0.039 | 0.102 | 0.100 | 92.7% |
+
+The CEM bias is the one the lecture warns about (slide 11): within a bin the
+covariates still differ, and the outcome depends strongly on them here. Sturges
+bins on three continuous covariates drop about a third of the treated units.
+
+In one of the 400 worlds, entropy balancing first failed to converge although
+the balance problem was feasible (checked by linear programming): Armijo's
+backtracking rejected the last Newton steps because the decrease was below
+floating-point resolution. The search now tolerates that resolution; all 400
+converge.
 
 ### AIPW (lecture 8), 2026-12-14
 
