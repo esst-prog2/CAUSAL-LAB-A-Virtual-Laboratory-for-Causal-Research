@@ -36,6 +36,7 @@ class RCTWorldConfig:
     share_treated: float = 0.5
     noise_sd: float = 1.0
     attrition: float = 0.0              # share of untreated units whose outcome goes missing
+    other_outcomes: int = 0             # extra outcomes Y2, Y3, ...: the even-numbered ones have no effect
     seed: int = 42
 
 
@@ -60,6 +61,17 @@ def rct_world(cfg: RCTWorldConfig) -> tuple[pd.DataFrame, dict]:
         y = np.where((d == 1) | observed_untreated, y, np.nan)
         truth["true_effect_always_observed"] = float(tau[observed_untreated].mean())
     df = pd.DataFrame({"Y": y, "D": d, "X1": x[:, 0], "X2": x[:, 1], "X3": x[:, 2]})
+    if cfg.other_outcomes:
+        # Correlated with Y(0) through a shared factor; Y2, Y4, ... unaffected,
+        # Y3, Y5, ... moved by a third of the ATE.
+        shared = (y0 - y0.mean()) / y0.std()
+        effects = {}
+        for j in range(2, cfg.other_outcomes + 2):
+            effect = 0.0 if j % 2 == 0 else cfg.ate / 3
+            df[f"Y{j}"] = 0.6 * shared + rng.normal(0, 0.8, cfg.n) + d * effect
+            effects[f"Y{j}"] = effect
+        truth["roles"]["other_outcomes"] = list(effects)
+        truth["other_effects"] = effects
     return df, truth
 
 

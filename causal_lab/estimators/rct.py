@@ -41,6 +41,7 @@ from scipy import stats
 from estimators.common import (MethodResult, estimate_row, format_summary, normal_inference,
                                require_binary, standardized_difference)
 from estimators.bounds import lee_bounds
+from estimators.multiple_testing import family_table
 from utils.i18n import Msg
 
 IMBALANCE_THRESHOLD = 0.1
@@ -92,7 +93,8 @@ def _ols_effect(y, design: pd.DataFrame) -> tuple[float, float]:
 
 
 def estimate_rct(df: pd.DataFrame, outcome_col: str = "Y", treatment_col: str = "D",
-                 covariate_cols: list[str] | None = None) -> MethodResult:
+                 covariate_cols: list[str] | None = None,
+                 other_outcome_cols: list[str] | None = None) -> MethodResult:
     covariate_cols = list(covariate_cols or [])
     require_binary(df[treatment_col], treatment_col)
     # Missing outcomes (attrition): Lee (2009) bounds on the effect for the
@@ -162,6 +164,7 @@ def estimate_rct(df: pd.DataFrame, outcome_col: str = "Y", treatment_col: str = 
             covariate_adjusted=bool(covariate_cols),
             n_treated=int((d == 1).sum()), n_control=int((d == 0).sum()),
             balance=balance, fisher=fisher, estimates=rows, lee=lee,
+            sd_treated=float(treated[outcome_col].std(ddof=1)), sd_control=float(control[outcome_col].std(ddof=1)),
         ),
         warnings=warnings,
     )
@@ -170,6 +173,15 @@ def estimate_rct(df: pd.DataFrame, outcome_col: str = "Y", treatment_col: str = 
         extra.append(Msg("summary.rct.lin", covariates=", ".join(covariate_cols)))
     if fisher is not None:
         extra.append(fisher_message(fisher))
+    family = None
+    if other_outcome_cols:
+        names = [outcome_col] + list(other_outcome_cols)
+        fam = df[names + [treatment_col]].dropna()
+        family = family_table(fam[names].to_numpy(float), fam[treatment_col].to_numpy(int), names)
+        result.details["multiple_testing"] = family
+        extra.append(Msg("summary.rct.family", m=len(names), holm=sum(r["p_holm"] <= 0.05 for r in family),
+                         rw=sum(r["p_romano_wolf"] <= 0.05 for r in family), bh=sum(r["p_bh"] <= 0.05 for r in family),
+                         raw=sum(r["p_raw"] <= 0.05 for r in family)))
     if lee is not None:
         extra.append(Msg("summary.rct.lee", low=lee["low"], high=lee["high"], ci_low=lee["ci_low"],
                          ci_high=lee["ci_high"], missing=lee["n_missing"], q=lee["q"]))

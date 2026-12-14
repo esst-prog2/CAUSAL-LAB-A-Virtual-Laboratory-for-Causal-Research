@@ -25,6 +25,7 @@ import streamlit as st
 
 from estimators.common import Z_95, MethodResult
 from code_generator.methods import code_options, generate_method_code
+from estimators import power
 from estimators.rct import fisher_message
 from estimators.rdd import APP_INFERENCE, INFERENCES
 from estimators.registry import run_method, virtual_options
@@ -56,7 +57,8 @@ METHODS: dict[str, MethodSpec] = {
     "rct": MethodSpec(mw.RCTWorldConfig, mw.rct_world,
                       (Param("n", 50, 20000, 50), Param("ate", -5.0, 5.0, 0.1),
                        Param("effect_heterogeneity", 0.0, 3.0, 0.1), Param("covariate_strength", 0.0, 3.0, 0.1),
-                       Param("share_treated", 0.1, 0.9, 0.05), Param("attrition", 0.0, 0.8, 0.05))),
+                       Param("share_treated", 0.1, 0.9, 0.05), Param("attrition", 0.0, 0.8, 0.05),
+                       Param("other_outcomes", 0, 10, 1))),
     "matching": MethodSpec(mw.MatchingWorldConfig, mw.matching_world,
                            (Param("n", 100, 20000, 100), Param("att", -5.0, 5.0, 0.1),
                             Param("confounding_strength", 0.0, 3.0, 0.1),
@@ -244,6 +246,59 @@ def _bounds_section(result: MethodResult, truth: dict | None, L) -> None:
                      trimmed=L(f"bounds.trimmed.{lee['trimmed']}")))
         if truth and "true_effect_always_observed" in truth:
             st.caption(F("bounds.lee_truth", value=truth["true_effect_always_observed"]))
+
+
+MT_COLUMNS = ("p_raw", "p_bonferroni", "p_holm", "p_romano_wolf", "p_bh", "p_by")
+
+
+def family_frame(family: list[dict], L) -> pd.DataFrame:
+    """The multiple-outcome table, translated."""
+    return pd.DataFrame([{L("mt.col.outcome"): r["outcome"], L("tbl.col.estimate"): f"{r['estimate']:.4f}",
+                          L("tbl.col.se"): f"{r['se']:.4f}", **{L(f"mt.col.{c}"): f"{r[c]:.4f}" for c in MT_COLUMNS}}
+                         for r in family])
+
+
+def _power_section(result: MethodResult, L) -> None:
+    """Design calculator (course lectures 18-19): MDE of this sample and the
+    units needed for a chosen effect, under the design levers."""
+    d = result.details
+    if result.key != "rct" or "sd_treated" not in d:
+        return
+    with st.expander(L("power.title"), icon=":material/straighten:"):
+        n, p_obs = d["n_treated"] + d["n_control"], d["n_treated"] / (d["n_treated"] + d["n_control"])
+        c1, c2, c3 = st.columns(3)
+        sd1 = c1.number_input(L("power.sd1"), min_value=0.0, value=round(d["sd_treated"], 4), key="pw_sd1")
+        sd0 = c2.number_input(L("power.sd0"), min_value=0.0, value=round(d["sd_control"], 4), key="pw_sd0")
+        p = c3.number_input(L("power.p"), min_value=0.01, max_value=0.99, value=round(p_obs, 2), key="pw_p")
+        c1, c2, c3, c4 = st.columns(4)
+        r2 = c1.number_input(L("power.r2"), min_value=0.0, max_value=0.99, value=0.0, step=0.05, key="pw_r2")
+        m = c2.number_input(L("power.cluster"), min_value=1, value=1, key="pw_m")
+        icc = c3.number_input(L("power.icc"), min_value=0.0, max_value=1.0, value=0.0, step=0.01, key="pw_icc")
+        comp = c4.number_input(L("power.compliance"), min_value=0.01, max_value=1.0, value=1.0, step=0.05, key="pw_c")
+        target = st.number_input(L("power.target"), min_value=0.0001, value=round(0.2 * max(sd0, 1e-4), 4), key="pw_t")
+        try:
+            levers = dict(r2=r2, cluster_size=m, icc=icc, compliance=comp)
+            this_mde = power.mde(n, sd1, sd0, p, **levers)
+            needed = power.sample_size(target, sd1, sd0, p, **levers)
+            needed_neyman = power.sample_size(target, sd1, sd0, power.neyman_allocation(sd1, sd0), **levers)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        c1, c2, c3 = st.columns(3)
+        c1.metric(F("power.mde_label", n=n), f"{this_mde:.4f}")
+        c2.metric(F("power.needed_label", effect=target), f"{needed:,}")
+        c3.metric(F("power.neyman_label", p=power.neyman_allocation(sd1, sd0)), f"{needed_neyman:,}")
+        st.caption(L("power.caption"))
+
+
+def _family_section(result: MethodResult, L) -> None:
+    family = result.details.get("multiple_testing")
+    if not family:
+        return
+    st.markdown(f"**{L('mt.title')}**")
+    st.dataframe(family_frame(family, L), width="stretch", hide_index=True)
+    st.caption(F("mt.caption", m=len(family)))
+    references_caption("multiple_testing")
 
 
 def _metrics(result: MethodResult, truth: dict | None, L) -> None:
@@ -499,6 +554,8 @@ def render(L) -> None:
     _metrics(result, state["truth"] if state["source"] == "virtual" else None, L)
     _estimates_table(result, L)
     _bounds_section(result, state["truth"] if state["source"] == "virtual" else None, L)
+    _family_section(result, L)
+    _power_section(result, L)
     _plots(method, result, state, L)
     with st.expander(L("methods.technical_summary")):
         st.code("\n".join(R(line) for line in result.summary_lines), language="text")

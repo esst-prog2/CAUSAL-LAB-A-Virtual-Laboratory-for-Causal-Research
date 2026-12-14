@@ -40,11 +40,13 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 15 | Generalized synthetic control, matrix completion, synthetic DiD | absent | |
 | 16-17 | Sharp and fuzzy RD (rdrobust), CJM density test, bandwidth sensitivity | done | `estimators/rdd.py` |
 | 17 | Discrete running variable, kink design, boundary (geographic) RD | absent | |
-| 18-19 | Power and MDE, blocking, matched pairs, cluster-randomized designs, factorial designs | absent | |
+| 18-19 | Power, MDE and sample size; Neyman allocation; covariates or blocks (R²), clusters (ICC), noncompliance (LATE) | **done 2026-12-14** | `estimators/power.py`, `tests/test_course_power.py`; design panel on the RCT page |
+| 18-19 | Blocked and matched-pair estimators and their variance, factorial designs | absent | |
 | 20 | Moderation | partial | heterogeneity supplement of the demo study |
 | 20 | Mediation (ACME, sequential ignorability) | absent | |
 | 21 | Interference and spillovers | partial | named as a threat in the diagnosis, no estimator |
-| 22 | Holm, Romano-Wolf, Benjamini-Hochberg, summary indices | absent | Bonferroni inside two Break My Design checks only |
+| 22 | Bonferroni, Holm, Romano-Wolf (permutation), Benjamini-Hochberg, Benjamini-Yekutieli | **done 2026-12-14** | `estimators/multiple_testing.py`, `tests/test_course_multiple_testing.py`; RCT with other outcomes |
+| 22 | Summary indices (ICW, latent outcome) | absent | |
 | 23 | Attrition and missing data (bounds, MAR) | absent | |
 
 Order chosen for the additions (agent's proposal, to be confirmed): Fisher

@@ -301,6 +301,13 @@ def build_report(state, lang: str, now: datetime | None = None) -> Report:
                             L("bounds.empty") if b["empty"] else f"[{_num(b['ci_low'], 3)}, {_num(b['ci_high'], 3)}]"]
                            for a, b in m["bounds"].items()]))
                 add(Paragraph(F("bounds.manski_caption", low=m["y_min"], high=m["y_max"])))
+            if result.details.get("multiple_testing"):
+                fam = result.details["multiple_testing"]
+                cols = ("p_raw", "p_bonferroni", "p_holm", "p_romano_wolf", "p_bh", "p_by")
+                add(Paragraph(L("mt.title"), emphasis=True))
+                add(Table([L("mt.col.outcome"), L("tbl.col.estimate"), L("tbl.col.se")] + [L(f"mt.col.{c}") for c in cols],
+                          [[r["outcome"], _num(r["estimate"]), _num(r["se"])] + [_num(r[c]) for c in cols] for r in fam]))
+                add(Paragraph(F("mt.caption", m=len(fam))))
             if result.details.get("lee"):
                 lee = result.details["lee"]
                 add(Paragraph(L("bounds.lee_title"), emphasis=True))

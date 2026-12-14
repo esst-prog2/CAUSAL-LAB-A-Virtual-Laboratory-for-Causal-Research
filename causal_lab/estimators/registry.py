@@ -57,7 +57,8 @@ def run_method(method: str, df: pd.DataFrame, m: dict, options: dict, light: boo
     """Run `method` on `df` with the column mapping `m` and its options.
     `light` skips side results the Monte Carlo does not use (the IPW bootstrap)."""
     if method == "rct":
-        return estimate_rct(df, m["outcome"], m["treatment"], m.get("covariates"))
+        return estimate_rct(df, m["outcome"], m["treatment"], m.get("covariates"),
+                            other_outcome_cols=None if light else m.get("other_outcomes"))
     if method == "matching":
         return estimate_matching(df, m["outcome"], m["treatment"], m.get("covariates"),
                                  n_bootstrap=0 if light else None)
