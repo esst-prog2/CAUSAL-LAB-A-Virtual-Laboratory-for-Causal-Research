@@ -1,0 +1,49 @@
+# Course coverage: the Causal Inference lectures against Causal Lab
+
+The 24 lecture PDFs of the Causal Inference course (ELTE, kept outside the
+repository) were read on 2026-12-14: each lecture's notions were listed from
+its slide titles and searched in the code, and the doubtful hits were opened.
+This is a map of what the app does with each notion, not a check of every
+derivation. Updated as notions are added; the author works on it after the
+demo of 15 December 2026, for their own use.
+
+Status: **done** (implemented and tested), **partial**, **absent**.
+
+| Lecture | Notion | Status | Where |
+|---|---|---|---|
+| 1-2 | Potential outcomes | done | every virtual world draws Y0 and Y1 |
+| 1-2, 6 | DAGs, backdoor criterion, colliders, post-treatment bias, bias amplification | absent | |
+| 3 | HC (Huber-Eicker-White) variance, agnostic regression | done | `estimators/rct.py` (HC2) |
+| 4 | Cluster-robust SE, small-sample G - 1, wild cluster bootstrap | done | `estimators/did.py` |
+| 5 | Neyman variance, Lin covariate adjustment | done | `estimators/rct.py` |
+| 5 | Fisher exact test of the sharp null | **done 2026-12-14** | `estimators/rct.py`, `tests/test_course_fisher.py` |
+| 5 | SATE vs PATE stated | absent | |
+| 7 | Nearest-neighbour matching, IPW, balance, effective sample size | done | `estimators/matching.py` |
+| 7 | Exact / coarsened exact matching, overlap weights, covariate-balancing weights, calipers | absent | |
+| 8 | DML partially linear model with cross-fitting | done | `estimators/dml.py` |
+| 8 | AIPW (Neyman-orthogonal score for the ATE) | absent | |
+| 9 | 2SLS, first-stage F, Anderson-Rubin, LATE | done | `estimators/iv.py` |
+| 9 | Control function, complier characteristics | absent | |
+| 10 | Overidentification test | done | Break My Design |
+| 10 | Tests of the LATE assumptions, judge IV, shift-share | absent | |
+| 11, 23 | Manski bounds, MTR/MTS, Balke-Pearl, Lee bounds | absent | |
+| 12 | TWFE, event study, joint pre-trend F, pre-test fallacy, Rambachan-Roth | done | `estimators/did.py`, `event_study.py`, `honest_did.py` |
+| 12 | Conditional / doubly robust DiD, equivalence test of pre-trends, bracketing, power, triple differences, continuous treatment | absent | |
+| 13 | Callaway & Sant'Anna | done | `estimators/staggered_did.py` |
+| 13 | Goodman-Bacon decomposition (cited, not computed), Sun & Abraham, de Chaisemartin & D'Haultfoeuille, imputation, LP-DiD | absent | |
+| 14 | Synthetic control, placebo-in-space inference, RMSPE | done | `estimators/synthetic_control.py` |
+| 14 | Conformal inference, prediction intervals | absent | |
+| 15 | Generalized synthetic control, matrix completion, synthetic DiD | absent | |
+| 16-17 | Sharp and fuzzy RD (rdrobust), CJM density test, bandwidth sensitivity | done | `estimators/rdd.py` |
+| 17 | Discrete running variable, kink design, boundary (geographic) RD | absent | |
+| 18-19 | Power and MDE, blocking, matched pairs, cluster-randomized designs, factorial designs | absent | |
+| 20 | Moderation | partial | heterogeneity supplement of the demo study |
+| 20 | Mediation (ACME, sequential ignorability) | absent | |
+| 21 | Interference and spillovers | partial | named as a threat in the diagnosis, no estimator |
+| 22 | Holm, Romano-Wolf, Benjamini-Hochberg, summary indices | absent | Bonferroni inside two Break My Design checks only |
+| 23 | Attrition and missing data (bounds, MAR) | absent | |
+
+Order chosen for the additions (agent's proposal, to be confirmed): Fisher
+exact test; Goodman-Bacon decomposition and Sun & Abraham; AIPW in DML; Manski
+and Lee bounds; equivalence test of pre-trends; Holm and Benjamini-Hochberg;
+power and MDE.

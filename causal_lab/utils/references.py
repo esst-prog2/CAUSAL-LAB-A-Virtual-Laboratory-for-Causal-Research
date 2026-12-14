@@ -409,7 +409,7 @@ METHOD_REFERENCES: dict[str, tuple[str, ...]] = {
                   "welch_1947", "satterthwaite_1946"),
     "stress_test": ("cameron_gelbach_miller_2008", "mackinnon_webb_2017", "durbin_watson_1950",
                     "wooldridge_2010:ch. 10"),
-    "rct": ("lin_2013", "mackinnon_white_1985"),
+    "rct": ("lin_2013", "mackinnon_white_1985", "imbens_rubin_2015:ch. 5"),
     "matching": ("rosenbaum_rubin_1983", "abadie_imbens_2006", "abadie_imbens_2008", "abadie_imbens_2011",
                  "abadie_imbens_2016"),
     "iv": ("imbens_angrist_1994", "staiger_stock_1997", "lee_mccrary_moreira_porter_2022",

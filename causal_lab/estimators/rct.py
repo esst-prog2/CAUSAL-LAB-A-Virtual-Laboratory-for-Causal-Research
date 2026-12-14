@@ -13,17 +13,76 @@ Both use HC2 heteroskedasticity-robust standard errors.
 
 A balance table (standardized mean differences) checks whether the
 randomization actually produced comparable groups.
+
+Fisher's exact test of the sharp null H0: Y_i(1) = Y_i(0) for every unit.
+Under it all potential outcomes are known (each unit's observed outcome is
+both), so the statistic can be recomputed for every assignment the design
+could have drawn: all C(N, N1) ways of choosing N1 treated units under
+complete randomization (Imbens & Rubin 2015, ch. 5). The p-value is the share
+of assignments whose statistic is at least as extreme as the one observed,
+exact in finite samples. Two statistics: the difference in means, and the
+difference in mean ranks, which Imbens & Rubin show is often more powerful
+with outliers. Beyond MAX_EXACT assignments, FISHER_DRAWS random assignments
+(seed 0) estimate the p-value, (1 + count) / (1 + draws). The sharp null is a
+stronger statement than the weak null (ATE = 0) that the HC2 t-test checks:
+rejecting the weak null rejects the sharp one, not the other way round. The
+test assumes complete randomization with N1 fixed; it ignores the covariates.
 """
 from __future__ import annotations
 
+from itertools import combinations
+from math import comb
+
+import numpy as np
 import pandas as pd
 import statsmodels.api as sm
+from scipy import stats
 
 from estimators.common import (MethodResult, format_summary, normal_inference,
                                require_binary, standardized_difference)
 from utils.i18n import Msg
 
 IMBALANCE_THRESHOLD = 0.1
+MAX_EXACT = 200_000           # assignments enumerated exactly up to this count
+FISHER_DRAWS = 10_000
+FISHER_SEED = 0
+
+
+def _assignment_sums(values: np.ndarray, n_treated: int, exact: bool, rng: np.random.Generator) -> np.ndarray:
+    """Sum of `values` over the treated units, for every assignment (exact) or
+    for FISHER_DRAWS random ones."""
+    n = len(values)
+    if exact:
+        idx = np.fromiter((i for c in combinations(range(n), n_treated) for i in c), dtype=np.int64)
+        return values[idx.reshape(-1, n_treated)].sum(axis=1)
+    keys = rng.random((FISHER_DRAWS, n))
+    chosen = np.argpartition(keys, n_treated - 1, axis=1)[:, :n_treated]     # a uniform random subset per row
+    return values[chosen].sum(axis=1)
+
+
+def fisher_exact_test(y, d) -> dict:
+    """Randomization test of the sharp null of no effect for any unit, by the
+    difference in means and by the difference in mean ranks."""
+    y, d = np.asarray(y, float), np.asarray(d, int)
+    n, n1 = len(y), int(d.sum())
+    n0 = n - n1
+    n_assignments = comb(n, n1)
+    exact = n_assignments <= MAX_EXACT
+    out = dict(exact=exact, n_assignments=n_assignments, draws=None if exact else FISHER_DRAWS)
+    for name, values in (("means", y), ("ranks", stats.rankdata(y))):
+        total = values.sum()
+        diff = lambda s: s / n1 - (total - s) / n0
+        observed = float(diff(values[d == 1].sum()))
+        sims = diff(_assignment_sums(values, n1, exact, np.random.default_rng(FISHER_SEED)))
+        tol = 1e-12 * max(1.0, abs(observed))
+        two = np.sum(np.abs(sims) >= abs(observed) - tol)
+        one = np.sum(sims >= observed - tol) if observed >= 0 else np.sum(sims <= observed + tol)
+        if exact:
+            p_two, p_one = two / len(sims), one / len(sims)
+        else:                         # the observed assignment counts as one draw
+            p_two, p_one = (1 + two) / (1 + len(sims)), (1 + one) / (1 + len(sims))
+        out[name] = dict(statistic=observed, p_value=float(p_two), p_one_sided=float(p_one))
+    return out
 
 
 def _ols_effect(y, design: pd.DataFrame) -> tuple[float, float]:
@@ -63,6 +122,7 @@ def estimate_rct(df: pd.DataFrame, outcome_col: str = "Y", treatment_col: str = 
         estimate, se = diff_means, diff_se
 
     ci_low, ci_high, p_value = normal_inference(estimate, se)
+    fisher = fisher_exact_test(y, d) if min(int((d == 1).sum()), int((d == 0).sum())) >= 1 else None
     result = MethodResult(
         method="Randomized Controlled Trial", key="rct",
         estimand=Msg("estimand.ate"),
@@ -72,12 +132,22 @@ def estimate_rct(df: pd.DataFrame, outcome_col: str = "Y", treatment_col: str = 
             difference_in_means=diff_means, difference_in_means_se=diff_se,
             covariate_adjusted=bool(covariate_cols),
             n_treated=int((d == 1).sum()), n_control=int((d == 0).sum()),
-            balance=balance,
+            balance=balance, fisher=fisher,
         ),
         warnings=warnings,
     )
     extra = [Msg("summary.rct.diff", value=diff_means, se=diff_se)]
     if covariate_cols:
         extra.append(Msg("summary.rct.lin", covariates=", ".join(covariate_cols)))
+    if fisher is not None:
+        extra.append(fisher_message(fisher))
     result.summary_text = format_summary(result, extra)
     return result
+
+
+def fisher_message(fisher: dict) -> Msg:
+    """The summary line of a Fisher test result."""
+    common = dict(p=fisher["means"]["p_value"], p1=fisher["means"]["p_one_sided"], p_rank=fisher["ranks"]["p_value"])
+    if fisher["exact"]:
+        return Msg("summary.rct.fisher_exact", n=fisher["n_assignments"], **common)
+    return Msg("summary.rct.fisher_draws", draws=fisher["draws"], **common)

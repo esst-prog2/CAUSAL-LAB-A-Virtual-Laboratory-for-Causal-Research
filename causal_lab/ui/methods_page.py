@@ -25,6 +25,7 @@ import streamlit as st
 
 from estimators.common import Z_95, MethodResult
 from code_generator.methods import code_options, generate_method_code
+from estimators.rct import fisher_message
 from estimators.rdd import APP_INFERENCE, INFERENCES
 from estimators.registry import run_method, virtual_options
 from robustness_engine.method_stress import run_method_stress_test
@@ -260,6 +261,8 @@ def _plots(method: str, result: MethodResult, state: dict, L) -> None:
             st.dataframe(_translated_table(d["balance"].round(4), L), width="stretch")
         st.caption(F("methods.rct_caption", dim=d["difference_in_means"], se=d["difference_in_means_se"],
                      treated=d["n_treated"], control=d["n_control"]))
+        if d.get("fisher"):
+            st.caption(R(fisher_message(d["fisher"])) + ". " + L("methods.rct_fisher_note"))
     elif method == "matching":
         c1, c2 = st.columns(2)
         ps = d["propensity"]
