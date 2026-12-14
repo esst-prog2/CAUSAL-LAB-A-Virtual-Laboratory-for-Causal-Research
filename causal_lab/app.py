@@ -433,6 +433,8 @@ if page == "dashboard":
     for col, (key, target) in zip(cols, shortcuts, strict=True):
         col.button(L(key), icon=style.PAGE_ICONS[target], width="stretch", on_click=go_to, args=(target,))
 
+    style.citation(L("home.cite_title"), reproducibility.citation())
+
 # --------------------------------------------------------------------------
 # STEP 1-5: RESEARCH QUESTION WIZARD
 # --------------------------------------------------------------------------

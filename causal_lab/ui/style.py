@@ -1,7 +1,10 @@
 """
 Look of the app beyond the theme in .streamlit/config.toml: the sidebar's
-workflow sections, metric cards, the dashboard header and progress
-steps, and the colours of the charts. Colours are translucent where they
+workflow sections, metrics, the dashboard masthead, key finding, progress
+and citation, and the colours of the charts. The look is that of a
+university research centre: names and headings in a serif (Source Serif,
+bundled with Streamlit), thin rules drawn in the text colour, square
+corners, small-caps labels. Colours are translucent where they
 must read in the light and the dark theme alike, and every text colour
 meets WCAG AA (4.5:1) in both. Nothing is loaded from the network: icons
 are the Material Symbols font bundled with Streamlit.
@@ -69,12 +72,13 @@ _BASE_CSS = """
    colour as text is under 4.5:1 on the dark background). */
 [data-baseweb="tab-list"] [aria-selected="true"] p { color: inherit; font-weight: 600; }
 
-/* Metrics as cards */
+/* Metrics: a figure under a thin rule, as in a printed table of results */
 [data-testid="stMetric"] {
-  background: rgba(127, 140, 170, 0.07);
-  border: 1px solid rgba(127, 140, 170, 0.25);
-  border-radius: 0.8rem;
-  padding: 0.8rem 1rem;
+  border-top: 2px solid rgba(127, 140, 170, 0.45);
+  padding: 0.6rem 0.2rem 0.2rem;
+}
+[data-testid="stMetricLabel"] p {
+  font-size: 0.78rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.8;
 }
 [data-testid="stMetricValue"] { font-variant-numeric: tabular-nums; }
 
@@ -90,13 +94,13 @@ _BASE_CSS = """
 /* Type scale: page title, section, sub-section, each a clear step down
    (Streamlit's defaults, 44, 36 and 28 px, are too close to read as levels). */
 [data-testid="stMain"] [data-testid="stHeading"] h1 {
-  font-size: 2.2rem; font-weight: 750; letter-spacing: -0.01em; line-height: 1.15; padding-bottom: 0.2rem;
+  font-size: 2.3rem; font-weight: 600; letter-spacing: -0.005em; line-height: 1.15; padding-bottom: 0.2rem;
 }
 [data-testid="stMain"] [data-testid="stHeading"] h2 {
-  font-size: 1.5rem; font-weight: 700; line-height: 1.25; padding-top: 1.4rem; margin-top: 0.6rem;
+  font-size: 1.55rem; font-weight: 600; line-height: 1.25; padding-top: 1.4rem; margin-top: 0.6rem;
   border-top: 1px solid rgba(127, 140, 170, 0.28);
 }
-[data-testid="stMain"] [data-testid="stHeading"] h3 { font-size: 1.2rem; font-weight: 650; line-height: 1.3; }
+[data-testid="stMain"] [data-testid="stHeading"] h3 { font-size: 1.25rem; font-weight: 600; line-height: 1.3; }
 
 /* The sentence under a page title reads as its lead, not as a footnote. */
 [data-testid="stMain"] .stElementContainer:has([data-testid="stHeading"] h1)
@@ -108,23 +112,33 @@ _BASE_CSS = """
 [data-testid="stDataFrame"], [data-testid="stTable"] { font-variant-numeric: tabular-nums; }
 
 /* Wizard steps: a numbered rail, so the researcher sees where they are. */
-.cl-wstep { display: flex; align-items: center; gap: 0.75rem; margin: 1.6rem 0 0.2rem; }
-.cl-wstep .cl-n {
-  flex: none; width: 2rem; height: 2rem; border-radius: 999px; display: inline-flex;
-  align-items: center; justify-content: center; font-weight: 700; font-size: 0.95rem;
-  background: #3451B2; color: #FFFFFF; font-variant-numeric: tabular-nums;
+.cl-wstep {
+  display: flex; align-items: baseline; gap: 0.85rem; margin: 1.8rem 0 0.3rem;
+  padding-top: 0.7rem; border-top: 1px solid rgba(127, 140, 170, 0.35);
 }
-.cl-wstep h3 { margin: 0; padding: 0; font-size: 1.25rem; font-weight: 650; line-height: 1.3; }
+.cl-wstep .cl-n {
+  flex: none; font-family: "Source Serif", Georgia, serif; font-size: 1.7rem; font-weight: 600;
+  line-height: 1; font-variant-numeric: lining-nums tabular-nums; opacity: 0.85;
+}
+.cl-wstep h3 {
+  margin: 0; padding: 0; font-family: "Source Serif", Georgia, serif; font-size: 1.3rem; font-weight: 600; line-height: 1.3;
+}
 .cl-wstep .cl-of { margin-left: auto; font-size: 0.85rem; font-weight: 600; opacity: 0.75; font-variant-numeric: tabular-nums; }
 
 /* Method Guide: section titles one step under the design's name (h2) */
 .st-key-guide [data-testid="stMarkdownContainer"] h4 {
-  font-size: 1.15rem; font-weight: 700; margin: 1.5rem 0 0.4rem; padding: 0;
+  font-family: "Source Serif", Georgia, serif; font-size: 1.2rem; font-weight: 600; margin: 1.5rem 0 0.4rem; padding: 0;
 }
 
-/* Sidebar brand */
-.cl-brand { font-size: 1.15rem; font-weight: 700; letter-spacing: 0.04em; line-height: 1.2; }
-.cl-tagline { font-size: 0.95rem; font-weight: 600; line-height: 1.35; margin: 0.35rem 0 0.15rem; text-wrap: balance; }
+/* Sidebar brand: the name set in the serif, over a thin rule */
+.cl-brand {
+  font-family: "Source Serif", Georgia, serif; font-size: 1.35rem; font-weight: 600; letter-spacing: 0.08em;
+  line-height: 1.2; padding-bottom: 0.45rem; border-bottom: 1px solid currentColor;
+}
+.cl-tagline {
+  font-family: "Source Serif", Georgia, serif; font-style: italic; font-size: 1rem; font-weight: 400;
+  line-height: 1.4; margin: 0.5rem 0 0.15rem; text-wrap: balance;
+}
 
 /* Sidebar navigation: a list of links, not radio buttons.
    In Streamlit 1.64 each option is a div with data-selected, holding the
@@ -134,13 +148,13 @@ _BASE_CSS = """
 .st-key-nav [role="radiogroup"] { gap: 2px !important; row-gap: 2px !important; width: 100%; }
 .st-key-nav [role="radiogroup"] > div { width: 100%; position: relative; }
 .st-key-nav [data-testid="stRadioOption"] {
-  width: 100%; margin: 0; padding: 0.38rem 0.6rem; border-radius: 0.5rem; cursor: pointer;
+  width: 100%; margin: 0; padding: 0.38rem 0.6rem; border-radius: 0.15rem; cursor: pointer;
 }
 .st-key-nav [data-testid="stRadioOption"] > div > div:not([data-testid="stMarkdownContainer"]) { display: none; }
 .st-key-nav [data-testid="stRadioOption"] [data-testid="stIconMaterial"] { opacity: 0.72; }
 .st-key-nav [data-testid="stRadioOption"]:hover { background: rgba(127, 140, 170, 0.14); }
 .st-key-nav [role="radiogroup"] > div[data-selected="true"] > [data-testid="stRadioOption"] {
-  background: rgba(79, 104, 223, 0.16); box-shadow: inset 3px 0 0 #4F68DF;
+  background: rgba(127, 140, 170, 0.16); box-shadow: inset 2px 0 0 currentColor;
 }
 .st-key-nav [role="radiogroup"] > div[data-selected="true"] p { font-weight: 650; }
 .st-key-nav [role="radiogroup"] > div[data-selected="true"] [data-testid="stIconMaterial"] { opacity: 1; }
@@ -149,54 +163,72 @@ _BASE_CSS = """
   outline: 2px solid #5B74E8; outline-offset: -2px;
 }
 
-/* Dashboard header: typographic, no banner */
-.cl-head { padding: 0.4rem 0 0.2rem; }
+/* Dashboard masthead: a small-caps kicker, the name in the serif over a
+   double rule, the tagline in italic, then the mission. Rules are drawn in
+   the text colour, so they read in the light and the dark theme alike. */
+.cl-kicker {
+  font-size: 0.76rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.78;
+}
+.cl-head { padding: 0.2rem 0 0.2rem; }
+.cl-head .cl-desc { margin: 0 0 0.55rem; }
 .cl-head h1 {
-  font-size: 2.6rem; font-weight: 750; letter-spacing: 0.02em; line-height: 1.1; margin: 0; padding: 0;
+  font-family: "Source Serif", Georgia, serif; font-size: 3.1rem; font-weight: 600; letter-spacing: 0.05em;
+  line-height: 1.05; margin: 0; padding: 0 0 0.85rem; border-bottom: 4px double currentColor;
 }
-/* The tagline keeps the text colour (the primary colour as text is under 4.5:1 on
-   the dark background); a short primary rule under the name carries the accent. */
-.cl-head h1::after { content: ""; display: block; width: 3rem; height: 3px; border-radius: 2px; background: #4F68DF; margin-top: 0.6rem; }
-.cl-head .cl-sub { font-size: 1.45rem; font-weight: 600; line-height: 1.3; letter-spacing: -0.005em; margin-top: 0.7rem; text-wrap: balance; }
-.cl-head .cl-desc { font-size: 0.95rem; font-weight: 600; letter-spacing: 0.02em; opacity: 0.7; margin-top: 0.45rem; }
-.cl-head .cl-mission { margin: 0.7rem 0 0; max-width: 64ch; line-height: 1.55; font-size: 1.05rem; }
+.cl-head .cl-sub {
+  font-family: "Source Serif", Georgia, serif; font-size: 1.55rem; font-style: italic; font-weight: 400;
+  line-height: 1.35; margin-top: 0.9rem; text-wrap: balance;
+}
+.cl-head .cl-mission { margin: 0.7rem 0 0; max-width: 64ch; line-height: 1.6; font-size: 1.05rem; }
 
-/* Dashboard: the demo's main finding */
+/* Dashboard: the demo's main finding, set like an abstract */
 .cl-finding {
-  margin: 0.2rem 0 0.4rem; padding: 1rem 1.2rem; border-radius: 0.8rem;
-  background: rgba(79, 104, 223, 0.08); border: 1px solid rgba(79, 104, 223, 0.28);
-  max-width: 78ch; line-height: 1.55;
+  margin: 1.8rem 0 1.1rem; padding: 0.15rem 0 0.15rem 1.3rem; border-left: 3px solid currentColor; max-width: 66ch;
 }
-.cl-finding .cl-finding-title { font-weight: 700; margin-bottom: 0.3rem; }
+.cl-finding .cl-kicker { margin-bottom: 0.45rem; }
+.cl-finding .cl-finding-body {
+  font-family: "Source Serif", Georgia, serif; font-size: 1.28rem; line-height: 1.5;
+  font-variant-numeric: lining-nums tabular-nums; text-wrap: pretty;
+}
+.cl-finding strong { font-weight: 700; }
 
-/* Dashboard progress steps */
-.cl-steps-title { font-weight: 700; font-size: 1.05rem; margin: 1.6rem 0 0.6rem; }
-.cl-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.8rem; }
+/* Dashboard progress: four columns under a rule, numbered in the serif */
+.cl-steps-title { margin: 2.2rem 0 0.7rem; }
+.cl-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.4rem; }
 @media (max-width: 1180px) { .cl-steps { grid-template-columns: repeat(2, 1fr); } }
 .cl-step {
-  border: 1px solid rgba(127, 140, 170, 0.3); border-radius: 0.8rem; padding: 0.8rem 1rem;
+  border-top: 2px solid rgba(127, 140, 170, 0.45); padding: 0.65rem 0 0.2rem;
   display: flex; flex-direction: column; gap: 0.5rem; align-items: flex-start;
 }
-.cl-step.done { border-color: rgba(46, 158, 131, 0.55); background: rgba(46, 158, 131, 0.06); }
-.cl-step .cl-label { font-weight: 600; display: flex; gap: 0.55rem; align-items: baseline; }
+.cl-step.done { border-top-color: #2E9E83; }
+.cl-step .cl-label { font-weight: 600; display: flex; gap: 0.6rem; align-items: baseline; line-height: 1.3; }
 .cl-step .cl-n {
-  flex: none; width: 1.5rem; height: 1.5rem; border-radius: 999px; display: inline-flex;
-  align-items: center; justify-content: center; font-size: 0.85rem; font-weight: 700;
-  border: 1px solid rgba(127, 140, 170, 0.6); font-variant-numeric: tabular-nums;
+  flex: none; font-family: "Source Serif", Georgia, serif; font-size: 1.5rem; font-weight: 600; line-height: 1;
+  font-variant-numeric: lining-nums tabular-nums; opacity: 0.8;
 }
-.cl-step.done .cl-n { border-color: #2E9E83; background: #2E9E83; color: #FFFFFF; }
 .cl-badge {
-  display: inline-block; padding: 0.12rem 0.6rem; border-radius: 999px;
-  font-size: 0.85rem; font-weight: 600; background: rgba(127, 140, 170, 0.16);
+  display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.74rem; font-weight: 700;
+  letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.8; font-variant-numeric: tabular-nums;
 }
-.cl-step.done .cl-badge { background: rgba(46, 158, 131, 0.18); }
+.cl-badge::before {
+  content: ""; width: 0.5rem; height: 0.5rem; border-radius: 50%; border: 1.5px solid currentColor;
+}
+.cl-step.done .cl-badge { opacity: 1; }
+.cl-step.done .cl-badge::before { background: #2E9E83; border-color: #2E9E83; }
+
+/* Dashboard: how to cite the tool, as a reference with a hanging indent */
+.cl-cite { margin: 2.6rem 0 0.4rem; padding-top: 0.9rem; border-top: 1px solid rgba(127, 140, 170, 0.35); max-width: 78ch; }
+.cl-cite .cl-kicker { margin-bottom: 0.5rem; }
+.cl-cite p {
+  margin: 0; padding-left: 1.8rem; text-indent: -1.8rem; font-size: 0.95rem; line-height: 1.55; overflow-wrap: anywhere;
+}
 
 @media (max-width: 640px) {
   .block-container { padding-top: 3.6rem; }
-  .cl-head h1 { font-size: 2rem; }
+  .cl-head h1 { font-size: 2.2rem; }
   .cl-head .cl-sub { font-size: 1.2rem; }
   .cl-head .cl-mission { font-size: 1rem; }
-  .cl-step { padding: 0.65rem 0.8rem; }
+  .cl-finding .cl-finding-body { font-size: 1.1rem; }
 }
 """
 
@@ -228,16 +260,17 @@ def brand(title: str, tagline: str = "") -> None:
 
 def header(title: str, subtitle: str, mission: str, descriptor: str = "") -> None:
     """The home heading: the name, its tagline, what the lab is, and its mission."""
-    desc = f'<div class="cl-desc">{escape(descriptor)}</div>' if descriptor else ""
-    st.html(f'<div class="cl-head"><h1>{escape(title)}</h1>'
-            f'<div class="cl-sub">{escape(subtitle)}</div>{desc}<p class="cl-mission">{escape(mission)}</p></div>')
+    desc = f'<div class="cl-kicker cl-desc">{escape(descriptor)}</div>' if descriptor else ""
+    st.html(f'<div class="cl-head">{desc}<h1>{escape(title)}</h1>'
+            f'<div class="cl-sub">{escape(subtitle)}</div><p class="cl-mission">{escape(mission)}</p></div>')
 
 
 def finding(title: str, text: str) -> None:
     """A short result in a quiet panel; `text` may hold **bold** spans."""
     parts = escape(text).split("**")
     body = "".join(f"<strong>{p}</strong>" if i % 2 else p for i, p in enumerate(parts))
-    st.html(f'<div class="cl-finding"><div class="cl-finding-title">{escape(title)}</div>{body}</div>')
+    st.html(f'<div class="cl-finding"><div class="cl-kicker cl-finding-title">{escape(title)}</div>'
+            f'<div class="cl-finding-body">{body}</div></div>')
 
 
 def wizard_step(n: int, total: int, title: str) -> None:
@@ -256,4 +289,9 @@ def progress_cards(title: str, steps: list[tuple[str, str, bool, str]]) -> None:
         f'<div class="cl-label"><span class="cl-n">{escape(n)}</span><span>{escape(name)}</span></div>'
         f'<span class="cl-badge">{escape(status)}</span></div>'
         for n, name, done, status in steps)
-    st.html(f'<div class="cl-steps-title">{escape(title)}</div><div class="cl-steps">{cards}</div>')
+    st.html(f'<div class="cl-kicker cl-steps-title">{escape(title)}</div><div class="cl-steps">{cards}</div>')
+
+
+def citation(title: str, reference: str) -> None:
+    """How to cite the tool: the reference with a hanging indent, as in a bibliography."""
+    st.html(f'<div class="cl-cite"><div class="cl-kicker">{escape(title)}</div><p>{escape(reference)}</p></div>')
