@@ -36,13 +36,23 @@ from dataclasses import dataclass, field
 import numpy as np
 import pandas as pd
 import statsmodels.formula.api as smf
-from scipy import stats
+from scipy import sparse, stats
 
 from utils.i18n import LocalizedError, Msg
 
-# Below these, clustered inference is unreliable; the result says so.
+# Below these, clustered inference is unreliable; the result says so, and
+# adds a wild cluster bootstrap p-value.
 FEW_CLUSTERS = 30
 FEW_CLUSTERS_PER_ARM = 10
+
+# Wild cluster restricted (WCR) bootstrap of the clustered t statistic
+# (Cameron, Gelbach & Miller 2008; MacKinnon & Webb 2017), with Webb's
+# six-point weights: Rademacher weights give at most 2^G distinct draws, too
+# few with a handful of clusters. Fixed seed, so the page shows the same p
+# on every rerun.
+WILD_DRAWS = 9999
+WILD_SEED = 0
+WEBB_WEIGHTS = np.array([-np.sqrt(1.5), -1.0, -np.sqrt(0.5), np.sqrt(0.5), 1.0, np.sqrt(1.5)])
 
 
 @dataclass
@@ -60,6 +70,8 @@ class DiDResult:
     summary_text: str
     n_clusters: int = 0
     warnings: list[Msg] = field(default_factory=list)
+    wild_p: float | None = None        # WCR bootstrap p-value, computed when clusters are few
+    wild_draws: int = 0
 
 
 def estimate_did(df: pd.DataFrame, outcome_col: str = "Y", treatment_col: str = "D",
@@ -107,6 +119,13 @@ def estimate_did(df: pd.DataFrame, outcome_col: str = "Y", treatment_col: str = 
         f"95% CI = [{ci[0]:.4f}, {ci[1]:.4f}]"
     )
 
+    warnings = _warnings(data, treatment_col, unit_col, time_col, cluster_var, n_clusters)
+    wild_p = None
+    if any(w.key == "warn.did_few_clusters" for w in warnings):
+        wild_p = wild_cluster_bootstrap_p(data[outcome_col].to_numpy(float), data[treatment_col].to_numpy(float),
+                                          pd.factorize(data[unit_col])[0], pd.factorize(data[time_col])[0],
+                                          pd.factorize(data[cluster_var])[0])
+        wild_p = wild_p if np.isfinite(wild_p) else None
     return DiDResult(
         att=float(beta),
         se=float(se),
@@ -120,8 +139,75 @@ def estimate_did(df: pd.DataFrame, outcome_col: str = "Y", treatment_col: str = 
         formula=formula,
         summary_text=summary_text,
         n_clusters=n_clusters,
-        warnings=_warnings(data, treatment_col, unit_col, time_col, cluster_var, n_clusters),
+        warnings=warnings,
+        wild_p=wild_p,
+        wild_draws=WILD_DRAWS if wild_p is not None else 0,
     )
+
+
+def two_way_within(m: np.ndarray, unit_ind, period_ind, tol: float = 1e-11,
+                   max_iter: int = 10_000) -> np.ndarray:
+    """Residuals of every column of `m` on unit and period dummies, by
+    alternating projections (exact at convergence, unbalanced panels included;
+    one pass for a balanced panel). The *_ind arguments are sparse indicator
+    matrices (rows x groups)."""
+    m = np.array(m, dtype=float)
+    unit_n = np.asarray(unit_ind.sum(axis=0)).ravel()[:, None]
+    period_n = np.asarray(period_ind.sum(axis=0)).ravel()[:, None]
+    scale = 1.0 + float(np.abs(m).max(initial=0.0))
+    for _ in range(max_iter):
+        m -= unit_ind @ ((unit_ind.T @ m) / unit_n)
+        m -= period_ind @ ((period_ind.T @ m) / period_n)
+        if np.abs((unit_ind.T @ m) / unit_n).max(initial=0.0) < tol * scale:
+            return m
+    raise ValueError("fixed-effects projection did not converge")
+
+
+def _indicators(codes: np.ndarray):
+    n = len(codes)
+    return sparse.csr_matrix((np.ones(n), (np.arange(n), codes)), shape=(n, int(codes.max()) + 1))
+
+
+def wild_cluster_bootstrap_p(y: np.ndarray, d: np.ndarray, unit_codes: np.ndarray, period_codes: np.ndarray,
+                             cluster_codes: np.ndarray, draws: int = WILD_DRAWS, seed: int = WILD_SEED,
+                             weights: np.ndarray | None = None) -> float:
+    """Two-sided p-value of H0: beta = 0 in Y = unit FE + period FE + beta D + e,
+    by the wild cluster restricted bootstrap of the clustered t statistic.
+
+    By Frisch-Waugh-Lovell, with M the projection off the fixed effects, the
+    restricted residual is u = M y, and a draw y* = (fixed effects part) + u * w_g
+    gives beta* = d'(u * w) / d'd and cluster scores s*_g = (C w)_g - beta* D_g,
+    with d = M D, C[g, h] = sum_{i in g} d_i (M u_h)_i (u_h: u on cluster h, zero
+    elsewhere) and D_g = sum_{i in g} d_i^2. So the G projections M u_h are done
+    once and every draw costs a G x G product (the "fast" algorithm of
+    Roodman, Nielsen, MacKinnon & Webb 2019). Constant small-sample factors of
+    the variance cancel. `weights` (G x draws) replaces the random draws (tests)."""
+    unit_ind, period_ind = _indicators(unit_codes), _indicators(period_codes)
+    within = two_way_within(np.column_stack([d, y]), unit_ind, period_ind)
+    dt, u = within[:, 0], within[:, 1]                # u: residual of the model without D
+    dd = float(dt @ dt)
+    n_clusters = int(cluster_codes.max()) + 1
+    cluster_ind = _indicators(cluster_codes)
+
+    beta = float(dt @ u) / dd
+    scores = cluster_ind.T @ (dt * (u - beta * dt))
+    if not dd > 0 or not np.sum(scores ** 2) > 0:
+        return float("nan")        # e.g. two clusters: the clustered t statistic is not defined
+    t_obs = beta * dd / np.sqrt(np.sum(scores ** 2))
+
+    u_by_cluster = cluster_ind.multiply(u[:, None]).toarray()           # N x G
+    m_u = two_way_within(u_by_cluster, unit_ind, period_ind)
+    c = cluster_ind.T @ (dt[:, None] * m_u)                             # G x G
+    d_g = cluster_ind.T @ (dt ** 2)
+    a = cluster_ind.T @ (dt * u)                                        # beta* = a'w / dd
+    if weights is None:
+        weights = np.random.default_rng(seed).choice(WEBB_WEIGHTS, size=(n_clusters, draws))
+    beta_star = (a @ weights) / dd
+    s_star = c @ weights - d_g[:, None] * beta_star[None, :]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        t_star = beta_star * dd / np.sqrt(np.sum(s_star ** 2, axis=0))
+    exceed = int(np.sum(np.nan_to_num(np.abs(t_star), nan=np.inf) >= abs(t_obs) * (1 - 1e-12)))
+    return (1 + exceed) / (weights.shape[1] + 1)
 
 
 def _warnings(data: pd.DataFrame, treatment_col, unit_col, time_col, cluster_var, n_clusters: int) -> list[Msg]:

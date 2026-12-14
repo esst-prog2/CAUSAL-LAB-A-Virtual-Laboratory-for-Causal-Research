@@ -1,5 +1,5 @@
 """
-"Break My Design" for the six Causal Methods.
+"Break My Design" for the seven Causal Methods.
 
 Each method gets checks aimed at the threat its identification rests on,
 each returning PASS, WARNING or N/A with a translatable message, and the same
@@ -36,6 +36,8 @@ DML_R2_LIMIT = 0.95
 # Re-splitting the folds moves the estimate by a median 0.29 SE (90th percentile
 # 0.56) on 40 default DML worlds of 600 observations: 0.75 SE fired on 5%.
 DML_SEED_SHIFT = 0.75
+# Wagner et al. (2002): about 12 points before and 12 after the intervention.
+ITS_MIN_POINTS = 12
 CHECKS = {
     "rct": ("rct_balance", "rct_arm_size"),
     "matching": ("matching_overlap", "matching_balance", "matching_extreme_ps", "matching_ipw_agreement"),
@@ -43,6 +45,7 @@ CHECKS = {
     "rdd": ("rdd_manipulation", "rdd_bandwidth", "rdd_placebo_cutoffs"),
     "synthetic_control": ("sc_pre_fit", "sc_leave_one_out", "sc_in_time_placebo"),
     "dml": ("dml_overlap", "dml_seed_stability"),
+    "its": ("its_pre_linearity", "its_autocorrelation", "its_series_length"),
 }
 # The checks aimed at each method's identifying assumption. The others concern precision
 # or stability: arm size, extreme scores, agreement of two estimators, the choice of folds.
@@ -53,6 +56,7 @@ IDENTIFYING_CHECKS = {
     "rdd": ("rdd_manipulation", "rdd_placebo_cutoffs"),
     "synthetic_control": ("sc_pre_fit", "sc_in_time_placebo"),
     "dml": ("dml_overlap",),
+    "its": ("its_pre_linearity",),
 }
 
 
@@ -261,6 +265,49 @@ def _dml(df, m, options, result: MethodResult) -> list[MethodCheck]:
     return [overlap, stability]
 
 
+# --------------------------------------------------------------------------
+# Interrupted time series
+# --------------------------------------------------------------------------
+def _its(df, m, options, result: MethodResult) -> list[MethodCheck]:
+    """Measured on 400 ITS worlds per setting (2026-12-14), at the 10% level:
+    pre-linearity warns on 16.5% of default worlds (AR(1) errors of 0.3) and
+    12.5% with independent errors, so it over-warns somewhat; it detects a
+    curvature of 4 on 38% and of 8 on 81%. Tests built on the Newey-West
+    variance warned on 23% to 43% of clean worlds and were rejected. The
+    autocorrelation test warns on 11% of worlds with independent errors."""
+    from estimators.its import prais_winsten
+
+    d = result.details
+    paths = d["paths"]
+    pre = paths[paths["post"] == 0]
+    t, y = pre["period"].to_numpy(float), pre["observed"].to_numpy(float)
+    # Linearity of the pre-trend, the model of the counterfactual: a quadratic
+    # term, tested with the AR(1) feasible GLS (F(1, n - 4)).
+    if len(t) >= 6:
+        k = t - t.mean()
+        b, v, _ = prais_winsten(y, np.column_stack([np.ones(len(t)), k, k ** 2]))
+        stat = float(b[2] ** 2 / v[2, 2])
+        p = float(stats.f.sf(stat, 1, len(t) - 4))
+        linearity = _check("its_pre_linearity", p < LEVEL, statistic=stat, p_value=p, p=p)
+    else:
+        linearity = _na("its_pre_linearity", n=len(t))
+    # Breusch-Godfrey LM test of first-order autocorrelation of the segmented residuals.
+    time, obs = paths["period"].to_numpy(float), paths["observed"].to_numpy(float)
+    design = np.column_stack([np.ones(len(time)), time - d["treatment_period"], paths["post"],
+                              (time - d["treatment_period"]) * paths["post"]])
+    e = obs - design @ np.linalg.lstsq(design, obs, rcond=None)[0]
+    aux = np.column_stack([design, np.r_[0.0, e[:-1]]])
+    r = e - aux @ np.linalg.lstsq(aux, e, rcond=None)[0]
+    lm = len(e) * (1 - np.sum(r ** 2) / np.sum((e - e.mean()) ** 2))
+    p = float(stats.chi2.sf(lm, 1))
+    autocorrelation = _check("its_autocorrelation", p < LEVEL, statistic=lm, p_value=p, p=p,
+                             rho=d["prais_winsten"]["rho"])
+    shortest = min(d["n_pre"], d["n_post"])
+    length = _check("its_series_length", shortest < ITS_MIN_POINTS, statistic=shortest, pre=d["n_pre"],
+                    post=d["n_post"], minimum=ITS_MIN_POINTS)
+    return [linearity, autocorrelation, length]
+
+
 def run_method_stress_test(method: str, df: pd.DataFrame, mapping: dict, options: dict,
                            result: MethodResult | None = None) -> MethodStressReport:
     """The checks of `method`, reusing `result` when the estimate is already known."""
@@ -277,6 +324,8 @@ def run_method_stress_test(method: str, df: pd.DataFrame, mapping: dict, options
         checks = _synthetic_control(df, mapping, options, result)
     elif method == "dml":
         checks = _dml(df, mapping, options, result)
+    elif method == "its":
+        checks = _its(df, mapping, options, result)
     else:
         raise KeyError(method)
     summary = summary_of_checks([c.verdict for c in checks if c.slug in IDENTIFYING_CHECKS[method]])

@@ -68,9 +68,11 @@ def require_binary(series, name: str) -> None:
         raise LocalizedError("err.treatment_not_binary", column=name, values=sorted(values)[:10])
 
 
-def standardized_difference(x_treated, x_control) -> float:
-    """Standardized mean difference using the pooled standard deviation."""
-    pooled_sd = np.sqrt((np.var(x_treated, ddof=1) + np.var(x_control, ddof=1)) / 2)
-    if pooled_sd == 0:
+def standardized_difference(x_treated, x_control, sd: float | None = None) -> float:
+    """Standardized mean difference: by `sd` if given, else by the pooled
+    standard deviation of the two groups."""
+    if sd is None:
+        sd = np.sqrt((np.var(x_treated, ddof=1) + np.var(x_control, ddof=1)) / 2)
+    if not sd > 0:
         return 0.0
-    return float((np.mean(x_treated) - np.mean(x_control)) / pooled_sd)
+    return float((np.mean(x_treated) - np.mean(x_control)) / sd)

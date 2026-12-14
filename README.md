@@ -146,6 +146,8 @@ Double machine learning is also estimated on the Causal Methods page. It is not 
   - the Python, R and Stata code.
 
   Every number is recomputed by the engines, and the report has tables only, no charts. New dependencies: `python-docx` and `reportlab` (pure Python). The LaTeX output compiles with pdflatex, checked with MiKTeX.
+- **Interrupted Time Series, a seventh Causal Method (2026-12-14)**: segmented regression of one series, with a Newey-West SE; the estimand is the average effect over the post-periods, with the level and slope changes beside it. It has a virtual world (AR(1) errors, a curvature threat), Break My Design checks (pre-trend linearity, autocorrelation, series length), a Monte Carlo and Python/R/Stata scripts. Its 95% interval under-covers on short series (82% with 36 points, AR(1) errors of 0.3): the page says so and shows the Prais-Winsten interval beside it.
+- **Wild cluster bootstrap for the main DiD (2026-12-14)**: with fewer than 30 clusters or fewer than 10 on one side, the DiD tab adds a wild cluster restricted bootstrap p-value (Webb weights, 9,999 draws).
 - **Monte Carlo, Break My Design and code for the six Causal Methods**: three tabs under each result on the Causal Methods page.
   - *Monte Carlo* on the method's virtual world. On the default worlds (200 replications, 30 for DML) every method has 93–96% CI coverage and a bias below 0.03.
   - *Break My Design*, one set of checks per method:

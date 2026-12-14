@@ -44,6 +44,13 @@ class EventStudyResult:
     vcov: pd.DataFrame | None = None
     n_clusters: int = 0
     binned: bool = False         # some relative periods lay beyond the window and were lumped into its ends
+    # Joint test that every pre-treatment coefficient (k < reference) is zero:
+    # cluster-robust Wald statistic / q against F(q, G - 1), as Stata's `test`
+    # after clustered regression. Not rejecting it does not show that trends are
+    # parallel (low power, and a pretest changes the inference after it: Roth 2022).
+    pretrend_f: float = float("nan")
+    pretrend_df: tuple[int, int] = (0, 0)
+    pretrend_p: float = float("nan")
 
 
 def estimate_event_study(df: pd.DataFrame, outcome_col: str = "Y",
@@ -117,6 +124,11 @@ def estimate_event_study(df: pd.DataFrame, outcome_col: str = "Y",
     vcov = fitted.cov_params().loc[[names[k] for k in order], [names[k] for k in order]] * factor ** 2
     vcov.index = vcov.columns = order
 
+    leads = [k for k in order if k < reference_period]
+    n_clusters = int(data[unit_col].nunique())
+    pretrend = joint_wald_f(np.array([fitted.params[names[k]] for k in leads]), vcov.loc[leads, leads].to_numpy(),
+                            n_clusters) if leads else (float("nan"), (0, 0), float("nan"))
+
     rows.append(dict(rel_period=reference_period, estimate=0.0, se=0.0,
                       ci_low=0.0, ci_high=0.0))
     coef_df = pd.DataFrame(rows).sort_values("rel_period").reset_index(drop=True)
@@ -126,6 +138,19 @@ def estimate_event_study(df: pd.DataFrame, outcome_col: str = "Y",
         reference_period=reference_period,
         n_obs=int(fitted.nobs),
         vcov=vcov,
-        n_clusters=int(data[unit_col].nunique()),
+        n_clusters=n_clusters,
         binned=binned,
+        pretrend_f=pretrend[0], pretrend_df=pretrend[1], pretrend_p=pretrend[2],
     )
+
+
+def joint_wald_f(b: np.ndarray, v: np.ndarray, n_clusters: int) -> tuple[float, tuple[int, int], float]:
+    """(F, (q, G - 1), p) for H0: b = 0, with F = b' V^-1 b / q. A singular V
+    (more leads than clusters can identify) uses its pseudo-inverse and the
+    numerator degrees of freedom drop to its rank."""
+    q = int(np.linalg.matrix_rank(v))
+    if q == 0 or n_clusters < 2:
+        return float("nan"), (0, 0), float("nan")
+    f = float(b @ np.linalg.pinv(v) @ b) / q
+    dof = (q, n_clusters - 1)
+    return f, dof, float(stats.f.sf(f, *dof))

@@ -32,6 +32,10 @@ class RobustnessRow:
     se: float
     n_obs: int
     note: Msg | str = ""
+    # The DiD's own 95% interval (Student t, G - 1 df); NaN where the row is
+    # not a single estimate (leave-one-out shows a range).
+    ci_low: float = float("nan")
+    ci_high: float = float("nan")
 
 
 def run_robustness_battery(df: pd.DataFrame, treatment_period: int, *, ids_encode_neighbourhood: bool,
@@ -44,7 +48,8 @@ def run_robustness_battery(df: pd.DataFrame, treatment_period: int, *, ids_encod
 
     # 1. Baseline specification.
     baseline = estimate_did(df, outcome_col, treatment_col, unit_col, time_col)
-    rows.append(RobustnessRow(Msg("robustness.baseline"), baseline.att, baseline.se, baseline.n_obs))
+    rows.append(RobustnessRow(Msg("robustness.baseline"), baseline.att, baseline.se, baseline.n_obs,
+                              ci_low=baseline.ci_low, ci_high=baseline.ci_high))
 
     # 2. Alternative time windows symmetric around the treatment date.
     for window in (3, 5):
@@ -53,7 +58,8 @@ def run_robustness_battery(df: pd.DataFrame, treatment_period: int, *, ids_encod
         if sub[time_col].nunique() < 2 or sub[treatment_col].nunique() < 2:
             continue
         res = estimate_did(sub, outcome_col, treatment_col, unit_col, time_col)
-        rows.append(RobustnessRow(Msg("robustness.window", w=window), res.att, res.se, res.n_obs))
+        rows.append(RobustnessRow(Msg("robustness.window", w=window), res.att, res.se, res.n_obs,
+                                  ci_low=res.ci_low, ci_high=res.ci_high))
 
     # 3. Leave-one-treated-unit-out.
     treated_units = sorted(df.loc[df[treated_unit_col] == 1, unit_col].unique())
@@ -84,6 +90,7 @@ def run_robustness_battery(df: pd.DataFrame, treatment_period: int, *, ids_encod
         rows.append(RobustnessRow(
             Msg("robustness.adjacent"), res.att, res.se, res.n_obs,
             note=Msg("robustness.adjacent_note", n=len(adjacent_controls)),
+            ci_low=res.ci_low, ci_high=res.ci_high,
         ))
 
     return rows
