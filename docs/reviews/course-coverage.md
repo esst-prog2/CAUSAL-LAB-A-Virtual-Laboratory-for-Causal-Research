@@ -37,7 +37,8 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 13 | Callaway & Sant'Anna | done | `estimators/staggered_did.py` |
 | 13 | Goodman-Bacon decomposition | **done 2026-12-14** | `estimators/bacon.py`, `tests/test_course_staggered.py` |
 | 13 | Sun & Abraham interaction-weighted estimator | **done 2026-12-14** | `estimators/sun_abraham.py` (equal to R fixest sunab) |
-| 13 | de Chaisemartin & D'Haultfoeuille, imputation (Borusyak et al.), LP-DiD | absent | |
+| 13 | Imputation (Borusyak, Jaravel & Spiess 2024), DID_M (de Chaisemartin & D'Haultfoeuille 2020) | **done 2026-12-14** | `estimators/imputation_did.py`, `tests/test_course_imputation.py`; staggered tab and report |
+| 13 | LP-DiD, matched DiD, Wooldridge extended TWFE | absent | |
 | 14 | Synthetic control, placebo-in-space inference, RMSPE | done | `estimators/synthetic_control.py` |
 | 14 | Conformal inference, prediction intervals | absent | |
 | 15 | Generalized synthetic control, matrix completion, synthetic DiD | absent | |
@@ -58,6 +59,33 @@ and Lee bounds; equivalence test of pre-trends; Holm and Benjamini-Hochberg;
 power and MDE.
 
 ## Validation notes
+
+### Imputation and DID_M (lecture 13), 2026-12-14
+
+The imputation ATT equals the average coefficient of a TWFE regression with a
+dummy per treated observation (R fixest 0.14.2, three worlds, 1e-10), equals
+TWFE with one treatment date, and recovers a constant effect exactly without
+noise. DID_M equals the cohort-size-weighted Callaway & Sant'Anna ATT(g, g)
+with not-yet-treated controls (1e-12). No R reference for the standard errors:
+the packages didimputation and DIDmultiplegtDYN are not installed (installing
+them was not authorized in this session).
+
+Staggered worlds (100 units, 20 periods), 200 per row; target: the sample ATT
+for imputation, the mean effect in the period of switching for DID_M:
+
+| Effects | Imputation bias, SD, mean SE, coverage | DID_M bias, SD, mean SE, coverage |
+|---|---|---|
+| equal across units, constant in time | 0.000, 0.106, 0.109, 94.0% | +0.026, 0.261, 0.268, 92.5% |
+| unequal, constant | +0.008, 0.095, 0.180, 100% | -0.012, 0.234, 0.291, 97.0% |
+| unequal, growing | +0.011, 0.107, 0.262, 100% | +0.041, 0.262, 0.296, 96.5% |
+
+The first version subtracted each treated observation's cohort x period mean
+effect in the variance and covered 89.5% with equal effects (cells of a few
+units absorb part of the noise); the leave-out version of BJS (the cell mean
+without the observation itself, the cohort mean when it is alone in its cell)
+covers 94.0%. With unequal effects the variance is conservative by design: it
+counts the spread of unit effects inside a cell, which the sample ATT does not
+have.
 
 ### Triple differences (lecture 12), 2026-12-14
 

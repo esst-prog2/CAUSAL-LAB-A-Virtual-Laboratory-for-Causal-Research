@@ -447,7 +447,7 @@ METHOD_REFERENCES: dict[str, tuple[str, ...]] = {
     "conditional_did": ("heckman_ichimura_todd_1997", "abadie_2005", "santanna_zhao_2020"),
     "event_study": ("angrist_pischke_2009:ch. 5", "hartman_hidalgo_2018", "bilinski_hatfield_2026",
                     "dette_schumann_2024"),
-    "staggered": ("callaway_santanna_2021", "sun_abraham_2021", "goodman_bacon_2021", "dechaisemartin_dhaultfoeuille_2020",
+    "staggered": ("callaway_santanna_2021", "sun_abraham_2021", "borusyak_jaravel_spiess_2024", "goodman_bacon_2021", "dechaisemartin_dhaultfoeuille_2020",
                   "welch_1947", "satterthwaite_1946"),
     "stress_test": ("cameron_gelbach_miller_2008", "mackinnon_webb_2017", "durbin_watson_1950",
                     "wooldridge_2010:ch. 10"),

@@ -37,6 +37,7 @@ from estimators.honest_did import breakdown_m, sensitivity
 from estimators.bacon import bacon_decomposition
 from estimators.conditional_did import conditional_did, time_invariant_covariates
 from estimators.triple_diff import triple_difference
+from estimators.imputation_did import did_m, imputation_did
 from simulation_engine.method_worlds import DDDWorldConfig, ddd_world
 from estimators.staggered_did import SMALL_COHORT, estimate_staggered_did
 from estimators.sun_abraham import estimate_sun_abraham
@@ -177,6 +178,16 @@ def cached_staggered_did(df: pd.DataFrame):
 @st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
 def cached_sun_abraham(df: pd.DataFrame):
     return estimate_sun_abraham(df)
+
+
+@st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
+def cached_imputation(df: pd.DataFrame):
+    return imputation_did(df)
+
+
+@st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
+def cached_did_m(df: pd.DataFrame):
+    return did_m(df)
 
 
 @st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
@@ -960,8 +971,19 @@ elif page == "estimation":
                 if sa is not None:
                     rows.append(estimate_row("att", Msg("est.did_sa"), sa.att, sa.se, sa.ci_low, sa.ci_high,
                                              sa.p_value, n=sa.n_units))
+                for fn, build in ((cached_imputation, lambda r: estimate_row(
+                                      "att", Msg("est.did_imputation"), r.att, r.se, r.ci_low, r.ci_high, r.p_value,
+                                      n=r.n_units)),
+                                  (cached_did_m, lambda r: estimate_row(
+                                      "att_switch", Msg("est.did_m"), r.estimate, r.se, r.ci_low, r.ci_high,
+                                      r.p_value, n=r.n_switchers))):
+                    try:
+                        rows.append(build(fn(df)))
+                    except LocalizedError as exc:
+                        st.caption(error_text(exc))
                 st.markdown(f"**{L('tbl.title')}**")
                 st.dataframe(estimates_frame(rows, L), width="stretch", hide_index=True)
+                st.caption(L("staggered.estimators_note"))
                 if truth is not None:
                     st.caption(F("staggered.true_att", value=truth["true_att"]))
                 st.caption(F("staggered.details", cohorts=cs.n_cohorts, units=cs.n_units,

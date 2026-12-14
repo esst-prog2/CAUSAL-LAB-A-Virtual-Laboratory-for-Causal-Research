@@ -18,6 +18,7 @@ from causal_engine.recommendation import NEEDS_INFO, recommended
 from code_generator.generator import CodeGenParams, generate_all
 from estimators.conditional_did import conditional_did, time_invariant_covariates
 from estimators.did import estimate_did
+from estimators.imputation_did import did_m, imputation_did
 from estimators.event_study import estimate_event_study
 from estimators.staggered_did import SMALL_COHORT, estimate_staggered_did
 from estimators.sun_abraham import estimate_sun_abraham
@@ -253,13 +254,22 @@ def build_report(state, lang: str, now: datetime | None = None) -> Report:
                     sa = estimate_sun_abraham(df)
                 except LocalizedError:
                     sa = None
+                extra = []
+                for fn, label, attr in ((imputation_did, "est.did_imputation", "att"), (did_m, "est.did_m", "estimate")):
+                    try:
+                        r = fn(df)
+                        extra.append([L(label), _num(getattr(r, attr)), _num(r.se)])
+                    except LocalizedError:
+                        pass
                 add(Table([L("staggered.col.estimator"), "ATT", L("common.se")],
                           [[L("staggered.cs"), _num(cs.att), _num(cs.se)]]
                           + ([[L("staggered.sa"), _num(sa.att), _num(sa.se)]] if sa is not None else [])
+                          + extra
                           + ([[L("staggered.twfe"), _num(did.att), _num(did.se)]] if did is not None else [])
                           + ([[L("common.true_att"), _num(truth["true_att"]), ""]] if truth is not None else [])))
                 add(Paragraph(F("staggered.details", cohorts=cs.n_cohorts, units=cs.n_units,
                                 comparison=L(f"staggered.comparison.{cs.comparison}"))))
+                add(Paragraph(L("staggered.estimators_note")))
                 if cs.n_always_treated:
                     add(Paragraph(F("staggered.always_treated", n=cs.n_always_treated)))
                 if cs.min_cohort_size < SMALL_COHORT:
