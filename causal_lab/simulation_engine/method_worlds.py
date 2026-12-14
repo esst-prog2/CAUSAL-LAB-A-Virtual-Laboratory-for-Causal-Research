@@ -205,10 +205,16 @@ class DMLWorldConfig:
     n_covariates: int = 10
     nonlinearity: float = 1.0           # 0 = linear confounding, 1+ = strongly non-linear
     noise_sd: float = 1.0
+    binary_treatment: int = 0           # 1: D drawn as 0/1 with probability e(X) in [0.05, 0.95]
+    heterogeneity: float = 0.0          # effect theta + h (X2^2 - 4/3): its mean over X is theta
     seed: int = 42
 
 
 def dml_world(cfg: DMLWorldConfig) -> tuple[pd.DataFrame, dict]:
+    """theta(X) = theta + heterogeneity * (X2^2 - 4/3), so the ATE is theta
+    (E[X2^2] = 4/3 for X2 uniform on [-2, 2]). Treatment intensity depends on
+    X2^2 too, so with heterogeneity the partially linear theta, which weights
+    each X by Var(D | X), is not the ATE; AIPW (binary treatment) targets it."""
     if cfg.n_covariates < 3:
         raise LocalizedError("err.dml_world_covariates")
     rng = np.random.default_rng(cfg.seed)
@@ -216,8 +222,13 @@ def dml_world(cfg: DMLWorldConfig) -> tuple[pd.DataFrame, dict]:
     a = cfg.nonlinearity
     m = 0.5 * x[:, 0] + a * (np.sin(2 * x[:, 0]) + 0.5 * x[:, 1] ** 2) + 0.3 * x[:, 2]
     g = x[:, 0] + a * (2 * np.cos(x[:, 0]) * x[:, 1] + x[:, 1] ** 2 + np.abs(x[:, 2]))
-    d = m + rng.normal(0, 1, cfg.n)
-    y = cfg.theta * d + g + rng.normal(0, cfg.noise_sd, cfg.n)
+    if cfg.binary_treatment:
+        e = np.clip(1 / (1 + np.exp(-(m - 0.5 * a))), 0.05, 0.95)
+        d = (rng.uniform(size=cfg.n) < e).astype(float)
+    else:
+        d = m + rng.normal(0, 1, cfg.n)
+    effect = cfg.theta + cfg.heterogeneity * (x[:, 1] ** 2 - 4 / 3)
+    y = effect * d + g + rng.normal(0, cfg.noise_sd, cfg.n)
     cols = {f"X{k + 1}": x[:, k] for k in range(cfg.n_covariates)}
     df = pd.DataFrame({"Y": y, "D": d, **cols})
     return df, dict(true_effect=float(cfg.theta), estimand=Msg("estimand.dml"),

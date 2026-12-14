@@ -74,7 +74,8 @@ METHODS: dict[str, MethodSpec] = {
                                      Param("noise_sd", 0.0, 3.0, 0.05), Param("n_covariates", 0, 10, 1))),
     "dml": MethodSpec(mw.DMLWorldConfig, mw.dml_world,
                       (Param("n", 200, 10000, 100), Param("theta", -5.0, 5.0, 0.1),
-                       Param("n_covariates", 3, 50, 1), Param("nonlinearity", 0.0, 3.0, 0.1))),
+                       Param("n_covariates", 3, 50, 1), Param("nonlinearity", 0.0, 3.0, 0.1),
+                       Param("binary_treatment", 0, 1, 1), Param("heterogeneity", 0.0, 2.0, 0.1))),
     "its": MethodSpec(mw.ITSWorldConfig, mw.its_world,
                       (Param("n_pre", 3, 300, 1), Param("n_post", 2, 300, 1), Param("level_change", -10.0, 10.0, 0.1),
                        Param("slope_change", -2.0, 2.0, 0.05), Param("pre_trend", -2.0, 2.0, 0.05),
@@ -356,6 +357,13 @@ def _plots(method: str, result: MethodResult, state: dict, L) -> None:
         c1.metric(L("methods.r2_outcome"), f"{d['r2_outcome']:.3f}")
         c2.metric(L("methods.r2_treatment"), f"{d['r2_treatment']:.3f}")
         st.caption(F("methods.dml_caption", folds=d["n_folds"], learner=d["learner"]))
+        if d.get("aipw"):
+            a = d["aipw"]
+            c1, c2 = st.columns(2)
+            c1.metric(L("methods.aipw_ate"), f"{a['estimate']:.4f}", help=F("methods.its_se", se=a["se"]))
+            c2.metric(L("common.ci95"), f"[{a['ci_low']:.3f}, {a['ci_high']:.3f}]")
+            st.caption(F("methods.aipw_caption", clipped=a["n_clipped"], lo=a["propensity_range"][0],
+                         hi=a["propensity_range"][1]))
     elif method == "its":
         paths, tp = d["paths"], d["treatment_period"]
         pre, post = paths[paths["post"] == 0], paths[paths["post"] == 1]

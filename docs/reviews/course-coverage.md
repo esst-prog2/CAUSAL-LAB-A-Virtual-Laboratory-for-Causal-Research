@@ -21,7 +21,7 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 7 | Nearest-neighbour matching, IPW, balance, effective sample size | done | `estimators/matching.py` |
 | 7 | Exact / coarsened exact matching, overlap weights, covariate-balancing weights, calipers | absent | |
 | 8 | DML partially linear model with cross-fitting | done | `estimators/dml.py` |
-| 8 | AIPW (Neyman-orthogonal score for the ATE) | absent | |
+| 8 | AIPW (Neyman-orthogonal score for the ATE), cross-fitted | **done 2026-12-14** | `estimators/dml.py`, `tests/test_course_aipw.py`; binary treatment only |
 | 9 | 2SLS, first-stage F, Anderson-Rubin, LATE | done | `estimators/iv.py` |
 | 9 | Control function, complier characteristics | absent | |
 | 10 | Overidentification test | done | Break My Design |
@@ -49,3 +49,25 @@ Order chosen for the additions (agent's proposal, to be confirmed): Fisher
 exact test; Goodman-Bacon decomposition and Sun & Abraham; AIPW in DML; Manski
 and Lee bounds; equivalence test of pre-trends; Holm and Benjamini-Hochberg;
 power and MDE.
+
+## Validation notes
+
+### AIPW (lecture 8), 2026-12-14
+
+DML world with a binary treatment, n = 1,000, 10 covariates, 60 data sets per
+setting; true ATE 0.5.
+
+| Setting | AIPW bias | AIPW coverage | Partially linear bias | Partially linear coverage |
+|---|---|---|---|---|
+| Constant effect | -0.001 | 95% | -0.006 | 95% |
+| Effect varying with X2 (heterogeneity 1) | -0.017 | 95% | -0.061 | 92% |
+
+The first version used scikit-learn's classifier default for the propensity
+forest (sqrt(p) covariates per split): AIPW was biased by +0.05 and covered 88%.
+Comparing seven nuisance set-ups on 40 data sets showed the cause; the
+propensity forest now considers every covariate, as the regression forests do.
+
+R DoubleML (DoubleMLIRM, ranger, 5 folds, trimming 0.01) on 10 of these data
+sets: mean 0.63 with ranger's default mtry = sqrt(p), the same upward bias;
+0.44 with mtry = p; Causal Lab 0.51. The forests differ, so single data sets
+differ by up to about 0.2 and there is no exact reference.
