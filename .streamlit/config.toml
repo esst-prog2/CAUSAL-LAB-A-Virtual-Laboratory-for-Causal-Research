@@ -14,31 +14,34 @@
 # No "Deploy" button or developer menu for visitors.
 toolbarMode = "minimal"
 
-# Appearance. Only fonts bundled with Streamlit are used: nothing is
-# loaded from the network (tests/test_streamlit_config.py checks it).
+# Appearance: a research-centre look. Headings in Source Serif, the serif
+# bundled with Streamlit; body text stays in Source Sans. Only bundled fonts
+# are used: nothing is loaded from the network (tests/test_streamlit_config.py
+# checks it). Square corners and thin rules, a deep navy for actions.
 [theme]
-baseRadius = "0.6rem"
+headingFont = "serif"
+baseRadius = "0.15rem"
 showSidebarBorder = true
 metricValueFontSize = "1.9rem"
 metricValueFontWeight = 600
-headingFontWeights = [700, 650, 600]
+headingFontWeights = [600, 600, 600]
 chartCategoricalColors = ["#4F68DF", "#E07B39", "#2E9E83", "#C2416B", "#7A5AC8", "#8A94A6"]
 
 [theme.light]
-primaryColor = "#3451B2"
+primaryColor = "#1F3A68"
 backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F3F5FA"
-textColor = "#1B2333"
-borderColor = "#DDE2EC"
-linkColor = "#3451B2"
+secondaryBackgroundColor = "#F4F4F1"
+textColor = "#16202E"
+borderColor = "#D9DBDF"
+linkColor = "#1F3A68"
 
 [theme.light.sidebar]
-backgroundColor = "#F6F7FB"
+backgroundColor = "#F7F6F2"
 
 [theme.dark]
 primaryColor = "#4F68DF"
 backgroundColor = "#0F1420"
-secondaryBackgroundColor = "#1A2132"
+secondaryBackgroundColor = "#182031"
 textColor = "#E6E9F0"
 borderColor = "#2A3348"
 linkColor = "#8DA2FB"
