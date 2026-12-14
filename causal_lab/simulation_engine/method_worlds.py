@@ -1,7 +1,7 @@
 """
 Virtual worlds for the Causal Methods page: one synthetic data
 generator per identification strategy (RCT, Matching, IV, RDD,
-Synthetic Control, DML).
+Synthetic Control, DML, Interrupted Time Series).
 
 Each generator builds data that satisfies its method's identifying
 assumption, with an explicitly known true effect, and exposes the
@@ -222,3 +222,39 @@ def dml_world(cfg: DMLWorldConfig) -> tuple[pd.DataFrame, dict]:
     df = pd.DataFrame({"Y": y, "D": d, **cols})
     return df, dict(true_effect=float(cfg.theta), estimand=Msg("estimand.dml"),
                     roles=dict(outcome="Y", treatment="D", covariates=list(cols)))
+
+
+# --------------------------------------------------------------------------
+# Interrupted Time Series (one series, no control group)
+# --------------------------------------------------------------------------
+@dataclass
+class ITSWorldConfig:
+    n_pre: int = 24
+    n_post: int = 12
+    level_change: float = -2.0          # jump at the first treated period
+    slope_change: float = 0.0           # change of slope per period after it
+    pre_trend: float = 0.1              # underlying slope, which continues without treatment
+    autocorrelation: float = 0.3        # AR(1) coefficient of the errors
+    curvature: float = 0.0              # threat: the untreated path bends, so the line extrapolates wrongly
+    noise_sd: float = 1.0               # stationary sd of the errors
+    seed: int = 42
+
+
+def its_world(cfg: ITSWorldConfig) -> tuple[pd.DataFrame, dict]:
+    if cfg.n_pre < 3 or cfg.n_post < 2:
+        raise LocalizedError("err.its_too_short", pre=cfg.n_pre, post=cfg.n_post, min_pre=3, min_post=2)
+    if not -1 < cfg.autocorrelation < 1:
+        raise LocalizedError("err.its_autocorrelation", value=cfg.autocorrelation)
+    rng = np.random.default_rng(cfg.seed)
+    n = cfg.n_pre + cfg.n_post
+    k = np.arange(n) - cfg.n_pre                       # periods since the intervention
+    innovations = rng.normal(0, cfg.noise_sd * np.sqrt(1 - cfg.autocorrelation ** 2), n)
+    e = np.empty(n)
+    e[0] = rng.normal(0, cfg.noise_sd)                 # drawn from the stationary distribution
+    for t in range(1, n):
+        e[t] = cfg.autocorrelation * e[t - 1] + innovations[t]
+    y0 = 10 + cfg.pre_trend * k + cfg.curvature * (k / cfg.n_pre) ** 2 + e
+    effect = np.where(k >= 0, cfg.level_change + cfg.slope_change * k, 0.0)
+    df = pd.DataFrame({"period": np.arange(n), "Y": y0 + effect})
+    return df, dict(true_effect=float(effect[k >= 0].mean()), estimand=Msg("estimand.its"),
+                    roles=dict(outcome="Y", period="period", treatment_period=cfg.n_pre))

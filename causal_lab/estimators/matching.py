@@ -55,6 +55,13 @@ def _ipw_att(y: np.ndarray, d: np.ndarray, ps: np.ndarray) -> float:
     return float(y[d == 1].mean() - np.sum(w[d == 0] * y[d == 0]) / np.sum(w[d == 0]))
 
 
+def kish_ess(weights: np.ndarray) -> float:
+    """Kish (1965) effective sample size (sum w)^2 / sum w^2: the number of
+    equally weighted observations that would give the same precision."""
+    weights = np.asarray(weights, dtype=float)
+    return float(weights.sum() ** 2 / np.sum(weights ** 2)) if np.any(weights > 0) else 0.0
+
+
 def _mahalanobis_coordinates(x: np.ndarray) -> np.ndarray:
     """Coordinates in which Euclidean distance is the Mahalanobis distance."""
     cov = np.atleast_2d(np.cov(x, rowvar=False))
@@ -126,12 +133,18 @@ def estimate_matching(df: pd.DataFrame, outcome_col: str = "Y", treatment_col: s
             continue
     ipw_se = float(np.std(boot, ddof=1)) if len(boot) > 1 else float("nan")
 
-    # Balance before / after matching.
-    balance = pd.DataFrame([dict(
-        covariate=c,
-        std_diff_before=standardized_difference(data[c].to_numpy()[t_idx], data[c].to_numpy()[c_idx]),
-        std_diff_after=standardized_difference(data[c].to_numpy()[t_idx], data[c].to_numpy()[match]),
-    ) for c in covariate_cols])
+    # Balance before / after matching. Both differences are divided by the same
+    # standard deviation, that of the treated group (MatchIt's default for the
+    # ATT; Stuart 2010): with the matched sample's own SD, a change in the
+    # denominator could make the balance look better or worse than it is.
+    # Before 2026-12-14 the pooled SD of each comparison was used.
+    def smd(c, controls):
+        values = data[c].to_numpy(float)
+        sd_treated = float(np.std(values[t_idx], ddof=1)) if len(t_idx) > 1 else 0.0
+        return standardized_difference(values[t_idx], values[controls], sd=sd_treated if sd_treated > 0 else None)
+
+    balance = pd.DataFrame([dict(covariate=c, std_diff_before=smd(c, c_idx), std_diff_after=smd(c, match))
+                            for c in covariate_cols])
 
     warnings: list[Msg] = []
     outside = int(np.sum((ps[t_idx] > ps[c_idx].max()) | (ps[t_idx] < ps[c_idx].min())))
@@ -150,6 +163,9 @@ def estimate_matching(df: pd.DataFrame, outcome_col: str = "Y", treatment_col: s
             ipw_att=ipw, ipw_se=ipw_se, ipw_bootstrap_used=len(boot),
             naive_difference=float(y[t_idx].mean() - y[c_idx].mean()),
             n_treated=n1, n_control=len(c_idx), n_controls_used=int(np.sum(k_used > 0)),
+            # How many controls the comparison effectively rests on: a few controls
+            # matched many times, or a few with large IPW weights, mean a noisy ATT.
+            ess_matched_controls=kish_ess(k_used), ess_ipw_controls=kish_ess(ps[c_idx] / (1 - ps[c_idx])),
             propensity=pd.DataFrame({"propensity": ps, "treated": d}),
             balance=balance,
             notes=Msg("note.matching_se"),
@@ -160,5 +176,7 @@ def estimate_matching(df: pd.DataFrame, outcome_col: str = "Y", treatment_col: s
         Msg("summary.matching.ipw", att=ipw, se=ipw_se),
         Msg("summary.matching.naive", value=result.details["naive_difference"]),
         Msg("summary.matching.controls", n=result.details["n_controls_used"]),
+        Msg("summary.matching.ess", matched=result.details["ess_matched_controls"],
+            ipw=result.details["ess_ipw_controls"], n=result.details["n_control"]),
     ])
     return result

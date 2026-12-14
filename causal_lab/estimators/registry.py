@@ -1,5 +1,5 @@
 """
-The six Causal Methods in one place: their virtual world, how a column
+The seven Causal Methods in one place: their virtual world, how a column
 mapping and options become an estimator call, and the options a generated
 world implies. Shared by the Causal Methods page, the per-method Monte Carlo,
 stress test and code generator, so they all run a method the same way.
@@ -13,6 +13,7 @@ import pandas as pd
 
 from estimators.common import MethodResult
 from estimators.dml import estimate_dml
+from estimators.its import estimate_its
 from estimators.iv import estimate_iv
 from estimators.matching import estimate_matching
 from estimators.rct import estimate_rct
@@ -20,7 +21,7 @@ from estimators.rdd import APP_INFERENCE, estimate_rdd
 from estimators.synthetic_control import estimate_synthetic_control
 from simulation_engine import method_worlds as mw
 
-METHOD_KEYS = ("rct", "matching", "iv", "rdd", "synthetic_control", "dml")
+METHOD_KEYS = ("rct", "matching", "iv", "rdd", "synthetic_control", "dml", "its")
 
 
 @dataclass(frozen=True)
@@ -36,6 +37,7 @@ WORLDS: dict[str, MethodWorld] = {
     "rdd": MethodWorld(mw.RDDWorldConfig, mw.rdd_world),
     "synthetic_control": MethodWorld(mw.SyntheticControlWorldConfig, mw.synthetic_control_world),
     "dml": MethodWorld(mw.DMLWorldConfig, mw.dml_world),
+    "its": MethodWorld(mw.ITSWorldConfig, mw.its_world),
 }
 
 
@@ -46,6 +48,8 @@ def virtual_options(method: str, truth: dict) -> dict:
         return {"cutoff": roles["cutoff"], "bandwidth": None, "inference": APP_INFERENCE}
     if method == "synthetic_control":
         return {"treated_unit": roles["treated_unit"], "treatment_period": roles["treatment_period"]}
+    if method == "its":
+        return {"treatment_period": roles["treatment_period"]}
     return {}
 
 
@@ -68,4 +72,6 @@ def run_method(method: str, df: pd.DataFrame, m: dict, options: dict, light: boo
                                           covariate_cols=m.get("covariates"))
     if method == "dml":
         return estimate_dml(df, m["outcome"], m["treatment"], m.get("covariates"))
+    if method == "its":
+        return estimate_its(df, m["outcome"], m["period"], options["treatment_period"])
     raise KeyError(method)

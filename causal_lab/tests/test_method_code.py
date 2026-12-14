@@ -22,7 +22,7 @@ from estimators.registry import WORLDS, run_method, virtual_options
 from utils.real_data import load_card_krueger
 
 NEEDS = {"rct": None, "matching": None, "iv": None, "rdd": "rdrobust", "synthetic_control": "pysyncon",
-         "dml": "doubleml"}
+         "dml": "doubleml", "its": None}
 
 
 def _generated(method, lang="en", seed=5):

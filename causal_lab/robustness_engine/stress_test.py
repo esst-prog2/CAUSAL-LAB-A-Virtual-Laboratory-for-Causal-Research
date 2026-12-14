@@ -28,7 +28,7 @@ import pandas as pd
 import statsmodels.formula.api as smf
 from scipy import sparse, stats
 
-from estimators.did import nested_fe_factor
+from estimators.did import nested_fe_factor, two_way_within as _two_way_within
 from robustness_engine.neighbourhood import adjacent_control_ids
 from utils.i18n import Msg
 
@@ -92,24 +92,6 @@ PT_BOOTSTRAP_SEED = 0
 # opposite give the same statistic): with 4 units or fewer the test cannot
 # reach the 10% level, so it is reported as N/A rather than as a PASS.
 PT_MIN_UNITS = 5
-
-
-def _two_way_within(m: np.ndarray, unit_ind, period_ind, tol: float = 1e-11,
-                    max_iter: int = 10_000) -> np.ndarray:
-    """Residuals of every column of `m` on unit and period dummies, by
-    alternating projections (exact at convergence, unbalanced panels included;
-    one pass for a balanced panel). The *_ind arguments are sparse indicator
-    matrices (rows x groups)."""
-    m = np.array(m, dtype=float)
-    unit_n = np.asarray(unit_ind.sum(axis=0)).ravel()[:, None]
-    period_n = np.asarray(period_ind.sum(axis=0)).ravel()[:, None]
-    scale = 1.0 + float(np.abs(m).max(initial=0.0))
-    for _ in range(max_iter):
-        m -= unit_ind @ ((unit_ind.T @ m) / unit_n)
-        m -= period_ind @ ((period_ind.T @ m) / period_n)
-        if np.abs((unit_ind.T @ m) / unit_n).max(initial=0.0) < tol * scale:
-            return m
-    raise ValueError("fixed-effects projection did not converge")
 
 
 def _wild_bootstrap_wald_p(y: np.ndarray, leads: np.ndarray, unit_codes: np.ndarray,

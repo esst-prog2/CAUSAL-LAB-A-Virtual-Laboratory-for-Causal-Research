@@ -63,6 +63,10 @@ METHOD_ROLES: dict[str, tuple[Role, ...]] = {
         Role("treatment", "role.treatment"),
         Role("covariates", "role.covariates", multi=True),
     ),
+    "its": (
+        Role("period", "role.period"),
+        Role("outcome", "role.outcome"),
+    ),
 }
 
 

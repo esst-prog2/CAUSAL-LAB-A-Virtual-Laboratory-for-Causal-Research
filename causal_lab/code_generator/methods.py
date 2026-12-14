@@ -18,6 +18,7 @@ PACKAGES = {      # method: (Python, R, Stata) reference
     "rdd": ("rdrobust", "rdrobust", "rdrobust"),
     "synthetic_control": ("pysyncon", "Synth", "synth"),
     "dml": ("DoubleML", "DoubleML (mlr3 + ranger)", "ddml + pystacked"),
+    "its": ("statsmodels (Newey-West HAC)", "sandwich (NeweyWest)", "newey"),
 }
 # What running each script on its method world gave, against Causal Lab
 # (2026-10-25; tests/test_method_code.py re-checks the Python ones it can run):
@@ -29,6 +30,7 @@ PACKAGES = {      # method: (Python, R, Stata) reference
 STATUS = {        # method: (Python, R); Stata is always "unchecked"
     "rct": ("exact", "exact"), "matching": ("exact", "exact"), "iv": ("exact", "exact"),
     "rdd": ("exact", "exact"), "synthetic_control": ("sc", "close"), "dml": ("exact", "differs"),
+    "its": ("exact", "exact"),        # R run against sandwich 2026-12-14
 }
 
 
@@ -197,6 +199,26 @@ print(plr.summary)
 print("{est}:", float(plr.coef[0]))
 print("{se}:", float(plr.se[0]))
 '''
+    elif method == "its":
+        body = f'''import numpy as np
+import pandas as pd
+import statsmodels.api as sm
+
+df = pd.read_csv("{path}")[{_list([m["period"], m["outcome"]])}].dropna().sort_values("{m["period"]}")
+t = df["{m["period"]}"].to_numpy(float)
+y = df["{m["outcome"]}"].to_numpy(float)
+T0 = {o["treatment_period"]!r}                     # first treated period
+k = t - T0
+post = (t >= T0).astype(float)
+# Segmented regression: level, pre-trend, level change, slope change
+X = np.column_stack([np.ones(len(t)), k, post, k * post])
+lags = int(np.floor(4 * (len(t) / 100) ** (2 / 9)))        # Newey & West (1994)
+fit = sm.OLS(y, X).fit(cov_type="HAC", cov_kwds={{"maxlags": lags, "use_correction": True}})
+# Average effect over the post-periods: level change + slope change * mean(t - T0)
+g = np.array([0.0, 0.0, 1.0, k[post == 1].mean()])
+print("{est}:", float(g @ fit.params))
+print("{se}:", float(np.sqrt(g @ fit.cov_params() @ g)))
+'''
     else:
         raise KeyError(method)
     return head + "\n" + body
@@ -298,6 +320,20 @@ plr <- DoubleMLPLR$new(data, ml_l = forest, ml_m = forest$clone(), n_folds = 5, 
 plr$fit()
 print(plr)
 {_r_cat(lang, 'plr$coef[[1]]', 'plr$se[[1]]')}'''
+    elif method == "its":
+        body = f'''library(sandwich)
+
+df <- na.omit(read.csv("{path}", check.names = FALSE)[, {_r_vec([m["period"], m["outcome"]])}])
+df <- df[order(df[["{m["period"]}"]]), ]
+T0 <- {o["treatment_period"]!r}                     # first treated period
+k <- df[["{m["period"]}"]] - T0
+post <- as.numeric(df[["{m["period"]}"]] >= T0)
+y <- df[["{m["outcome"]}"]]
+fit <- lm(y ~ k + post + I(k * post))
+lags <- floor(4 * (nrow(df) / 100)^(2 / 9))                  # Newey & West (1994)
+V <- NeweyWest(fit, lag = lags, prewhite = FALSE, adjust = TRUE)
+g <- c(0, 0, 1, mean(k[post == 1]))      # average effect over the post-periods
+{_r_cat(lang, 'sum(g * coef(fit))', 'sqrt(drop(t(g) %*% V %*% g))')}'''
     else:
         raise KeyError(method)
     return head + "\n" + body
@@ -358,6 +394,20 @@ ddml E[D|X]: pystacked {m["treatment"]} {covs}, type(reg) method(rf)
 ddml crossfit
 ddml estimate, robust
 '''
+    elif method == "its":
+        tp = o["treatment_period"]
+        body = f'''{load}
+sort {m["period"]}
+tsset {m["period"]}
+generate k = {m["period"]} - {tp!r}
+generate post = {m["period"]} >= {tp!r}
+generate k_post = k * post
+newey {m["outcome"]} k post k_post, lag({o["lags"]}) force
+summarize k if post, meanonly
+local mean_k = r(mean)
+* average effect over the post-periods
+lincom post + `mean_k' * k_post
+'''
     else:
         raise KeyError(method)
     return head + "\n" + body
@@ -373,6 +423,8 @@ def code_options(method: str, df, mapping: dict, options: dict, result) -> dict:
     out = {k: _native(v) for k, v in options.items()}
     if method == "rdd":
         out["bandwidth_used"] = float(result.details["bandwidth"])
+    if method == "its":
+        out["lags"] = int(result.details["lags"])
     if method == "synthetic_control":
         out["pre_periods"] = sorted(_native(p) for p in df[mapping["period"]].unique()
                                     if p < options["treatment_period"])

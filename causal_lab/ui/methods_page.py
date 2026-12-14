@@ -1,8 +1,8 @@
 """
 Causal Methods page (CAUSAL LAB spec: causal-methods-lab).
 
-Hosts the six additional identification strategies — RCT, Matching,
-IV, RDD, Synthetic Control, DML. For the selected method the
+Hosts the seven additional identification strategies — RCT, Matching,
+IV, RDD, Synthetic Control, DML, Interrupted Time Series. For the selected method the
 researcher either generates its virtual world (known true effect) or
 uploads a CSV and maps its columns to the method's roles, then runs
 the estimator and sees the estimate, its diagnostics and a
@@ -74,6 +74,11 @@ METHODS: dict[str, MethodSpec] = {
     "dml": MethodSpec(mw.DMLWorldConfig, mw.dml_world,
                       (Param("n", 200, 10000, 100), Param("theta", -5.0, 5.0, 0.1),
                        Param("n_covariates", 3, 50, 1), Param("nonlinearity", 0.0, 3.0, 0.1))),
+    "its": MethodSpec(mw.ITSWorldConfig, mw.its_world,
+                      (Param("n_pre", 3, 300, 1), Param("n_post", 2, 300, 1), Param("level_change", -10.0, 10.0, 0.1),
+                       Param("slope_change", -2.0, 2.0, 0.05), Param("pre_trend", -2.0, 2.0, 0.05),
+                       Param("autocorrelation", 0.0, 0.95, 0.05), Param("curvature", 0.0, 10.0, 0.5),
+                       Param("noise_sd", 0.05, 5.0, 0.05))),
 }
 
 NO_COLUMN = "—"
@@ -161,12 +166,18 @@ def _upload_inputs(method: str, state: dict, L) -> None:
         options["treated_unit"] = c1.selectbox(L("methods.treated_unit"), units, key=f"mw_{method}_treated")
         options["treatment_period"] = c2.selectbox(L("methods.first_treated_period"), periods,
                                                    index=len(periods) // 2, key=f"mw_{method}_tperiod")
+    if method == "its" and mapping.get("period") in raw.columns             and pd.api.types.is_numeric_dtype(raw[mapping["period"]]):
+        periods = sorted(raw[mapping["period"]].dropna().unique().tolist())
+        options["treatment_period"] = st.selectbox(L("methods.first_treated_period"), periods,
+                                                   index=len(periods) // 2, key=f"mw_{method}_tperiod")
 
     problems = [R(p) for p in validate_mapping(raw, method, mapping)]
     if method == "rdd" and "cutoff" not in options:
         problems.append(L("methods.need_running"))
     if method == "synthetic_control" and "treated_unit" not in options:
         problems.append(L("methods.need_unit_period"))
+    if method == "its" and "treatment_period" not in options:
+        problems.append(L("methods.need_period"))
     if problems:
         for p in problems:
             st.error(p)
@@ -266,6 +277,8 @@ def _plots(method: str, result: MethodResult, state: dict, L) -> None:
         c1.metric(L("methods.ipw_att"), f"{d['ipw_att']:.4f}", help=F("methods.bootstrap_se", se=d["ipw_se"], n=d["ipw_bootstrap_used"]))
         c2.metric(L("methods.naive_difference"), f"{d['naive_difference']:.4f}")
         c3.metric(L("methods.controls_used"), d["n_controls_used"])
+        st.caption(F("methods.ess_caption", matched=d["ess_matched_controls"], ipw=d["ess_ipw_controls"],
+                     n=d["n_control"]))
         st.caption(R(d["notes"]))
     elif method == "iv":
         z = m["instruments"][0]
@@ -340,6 +353,31 @@ def _plots(method: str, result: MethodResult, state: dict, L) -> None:
         c1.metric(L("methods.r2_outcome"), f"{d['r2_outcome']:.3f}")
         c2.metric(L("methods.r2_treatment"), f"{d['r2_treatment']:.3f}")
         st.caption(F("methods.dml_caption", folds=d["n_folds"], learner=d["learner"]))
+    elif method == "its":
+        paths, tp = d["paths"], d["treatment_period"]
+        pre, post = paths[paths["post"] == 0], paths[paths["post"] == 1]
+        fig = go.Figure([
+            go.Scatter(x=paths["period"], y=paths["observed"], mode="markers", name=L("methods.its_observed"),
+                       marker=dict(color=style.MUTED, size=7)),
+            go.Scatter(x=pre["period"], y=pre["fitted"], mode="lines", name=L("methods.its_pre_trend"),
+                       line=dict(color=style.PRIMARY, width=3)),
+            go.Scatter(x=post["period"], y=post["fitted"], mode="lines", name=L("methods.its_post_fit"),
+                       line=dict(color=style.PRIMARY, width=3)),
+            go.Scatter(x=post["period"], y=post["counterfactual"], mode="lines", name=L("methods.its_counterfactual"),
+                       line=dict(color=style.PRIMARY, width=2, dash="dash")),
+        ])
+        fig.add_vline(x=tp - 0.5, line_dash="dot", line_color=style.MARKER, annotation_text=L("common.treatment"))
+        fig.update_layout(title=L("methods.its_title"), xaxis_title=L("common.period"), height=380,
+                          margin=dict(t=50, b=30))
+        st.plotly_chart(fig, width="stretch")
+        lc, sc, pw = d["level_change"], d["slope_change"], d["prais_winsten"]
+        c1, c2, c3 = st.columns(3)
+        c1.metric(L("methods.its_level"), f"{lc['estimate']:.4f}", help=F("methods.its_se", se=lc["se"]))
+        c2.metric(L("methods.its_slope"), f"{sc['estimate']:.4f}", help=F("methods.its_se", se=sc["se"]))
+        c3.metric(L("methods.its_pw"), f"{pw['estimate']:.4f}", help=F("methods.its_se", se=pw["se"]))
+        st.caption(F("methods.its_caption", pre=d["n_pre"], post=d["n_post"], lags=d["lags"], dof=d["dof"],
+                     lo=pw["ci_low"], hi=pw["ci_high"], rho=pw["rho"], dw=d["durbin_watson"]))
+        st.caption(R(d["notes"]))
 
 
 # --------------------------------------------------------------------------
@@ -416,8 +454,10 @@ def render(L) -> None:
 # Break My Design, Monte Carlo and code for the six methods
 # --------------------------------------------------------------------------
 # Seconds per replication on the default worlds (IPW bootstrap skipped).
-MC_SECONDS = {"rct": 0.01, "matching": 0.02, "iv": 0.07, "rdd": 0.01, "synthetic_control": 0.16, "dml": 4.6}
-MC_DEFAULT_REPS = {"rct": 200, "matching": 200, "iv": 200, "rdd": 200, "synthetic_control": 100, "dml": 10}
+MC_SECONDS = {"rct": 0.01, "matching": 0.02, "iv": 0.07, "rdd": 0.01, "synthetic_control": 0.16, "dml": 4.6,
+              "its": 0.01}
+MC_DEFAULT_REPS = {"rct": 200, "matching": 200, "iv": 200, "rdd": 200, "synthetic_control": 100, "dml": 10,
+                   "its": 500}
 STRESS_STYLE = {"PASS": ("✓", st.success), "WARNING": ("⚠", st.warning), "N/A": ("–", st.info)}
 LANGUAGES = (("python", "Python", "py"), ("r", "R", "R"), ("stata", "Stata", "do"))
 
@@ -450,7 +490,7 @@ def _stress_section(method: str, state: dict, result: MethodResult, L) -> None:
 
 def _size_factor(method: str, config) -> float:
     """Runtime grows roughly with the sample size relative to the default world."""
-    field = "n_donors" if method == "synthetic_control" else "n"
+    field = {"synthetic_control": "n_donors", "its": "n_pre"}.get(method, "n")
     default = getattr(METHODS[method].config_cls(), field)
     return max(getattr(config, field) / default, 0.1)
 

@@ -31,7 +31,6 @@ from causal_engine.question_analysis import ESTIMAND_METHODS, STATED, analyze, f
 from causal_engine.recommendation import (NEEDS_INFO, NOT_SUPPORTED, MethodAssessment, recommend,
                                           recommended)
 from code_generator.generator import CodeGenParams, generate_all
-from estimators.common import Z_95
 from estimators.did import estimate_did
 from estimators.event_study import estimate_event_study
 from estimators.honest_did import breakdown_m, sensitivity
@@ -790,6 +789,8 @@ elif page == "estimation":
                 c3.metric(L("common.ci95"), f"[{result.ci_low:.3f}, {result.ci_high:.3f}]")
                 for warning in result.warnings:
                     st.warning(R(warning))
+                if result.wild_p is not None:
+                    st.caption(F("estimation.wild_p", draws=result.wild_draws, p=result.wild_p, p_t=result.p_value))
 
                 if truth is not None:
                     true_att = truth["true_att"]
@@ -809,10 +810,14 @@ elif page == "estimation":
             # Staggered adoption: each unit's own adoption period is
             # inferred from D; otherwise the common treatment date is used.
             es = cached_event_study(df, None if staggered else treatment_period)
+            coefs = es.coefficients
             fig = go.Figure()
+            # The estimator's own intervals (Student t with G - 1 df), not +/- 1.96 SE,
+            # which is narrower with few clusters.
             fig.add_trace(go.Scatter(
-                x=es.coefficients["rel_period"], y=es.coefficients["estimate"],
-                error_y=dict(type="data", array=Z_95 * es.coefficients["se"], visible=True),
+                x=coefs["rel_period"], y=coefs["estimate"],
+                error_y=dict(type="data", array=coefs["ci_high"] - coefs["estimate"],
+                             arrayminus=coefs["estimate"] - coefs["ci_low"], visible=True),
                 mode="markers+lines", name=L("common.estimate")))
             fig.add_hline(y=0, line_dash="dot", line_color="gray")
             fig.add_vline(x=-0.5, line_dash="dash", line_color=style.MARKER, annotation_text=L("common.treatment"))
@@ -820,6 +825,9 @@ elif page == "estimation":
                               yaxis_title=L("event_study.y_axis"), height=400)
             st.plotly_chart(fig, width="stretch")
             st.caption(L("event_study.caption"))
+            if pd.notna(es.pretrend_p):
+                st.caption(F("event_study.joint_test", f=es.pretrend_f, q=es.pretrend_df[0], g=es.pretrend_df[1],
+                             p=es.pretrend_p))
             references_caption("event_study")
             honest_section(df, treatment_period, staggered)
 
@@ -935,13 +943,16 @@ elif page == "robustness":
             col_spec: R(r.specification), col_att: round(r.att, 4),
             col_se: round(r.se, 4), col_n: r.n_obs, col_note: R(r.note),
         } for r in rows])
+        # The DiD's own intervals (Student t with G - 1 df), not +/- 1.96 SE.
+        hi = pd.Series([r.ci_high - r.att for r in rows]).fillna(0)
+        lo = pd.Series([r.att - r.ci_low for r in rows]).fillna(0)
         st.dataframe(table, width="stretch")
         if not ids_encode_neighbourhood():
             st.caption(L("robustness.adjacent_na"))
 
         fig = go.Figure(go.Scatter(
             x=table[col_att], y=table[col_spec], mode="markers",
-            error_x=dict(type="data", array=(table[col_se] * Z_95).fillna(0), visible=True),
+            error_x=dict(type="data", array=hi, arrayminus=lo, visible=True),
             marker=dict(size=10),
         ))
         fig.add_vline(x=rows[0].att, line_dash="dot", line_color="gray", annotation_text=L("robustness.baseline_mark"))
