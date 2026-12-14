@@ -18,7 +18,7 @@ PACKAGES = {      # method: (Python, R, Stata) reference
     "rdd": ("rdrobust", "rdrobust", "rdrobust"),
     "synthetic_control": ("pysyncon", "Synth", "synth"),
     "dml": ("DoubleML", "DoubleML (mlr3 + ranger)", "ddml + pystacked"),
-    "its": ("statsmodels (Newey-West HAC)", "sandwich (NeweyWest)", "newey"),
+    "its": ("statsmodels (Newey-West HAC) + bootstrap-t", "sandwich (NeweyWest)", "newey"),
 }
 # What running each script on its method world gave, against Causal Lab
 # (2026-10-25; tests/test_method_code.py re-checks the Python ones it can run):
@@ -216,8 +216,57 @@ lags = int(np.floor(4 * (len(t) / 100) ** (2 / 9)))        # Newey & West (1994)
 fit = sm.OLS(y, X).fit(cov_type="HAC", cov_kwds={{"maxlags": lags, "use_correction": True}})
 # Average effect over the post-periods: level change + slope change * mean(t - T0)
 g = np.array([0.0, 0.0, 1.0, k[post == 1].mean()])
-print("{est}:", float(g @ fit.params))
-print("{se}:", float(np.sqrt(g @ fit.cov_params() @ g)))
+b = np.asarray(fit.params)
+theta, se = float(g @ b), float(np.sqrt(g @ fit.cov_params() @ g))
+print("{est}:", theta)
+print("{se}:", se)
+
+# 95% interval: bootstrap-t critical value. Errors drawn from an AR(1) fitted by REML,
+# each draw refitted and studentised with its own Newey-West SE.
+from scipy import optimize
+
+
+def pw(a, rho):                                   # Prais-Winsten transform
+    a = np.asarray(a, float)
+    return np.concatenate([np.sqrt(1 - rho ** 2) * a[:1], a[1:] - rho * a[:-1]])
+
+
+def fit_rho(rho):
+    ys, xs = pw(y, rho), pw(X, rho)
+    bb = np.linalg.lstsq(xs, ys, rcond=None)[0]
+    return xs, float(np.sum((ys - xs @ bb) ** 2))
+
+
+n, p = X.shape
+def reml(rho):
+    xs, rss = fit_rho(rho)
+    return 0.5 * ((n - p) * np.log(rss / (n - p)) - np.log(1 - rho ** 2) + np.linalg.slogdet(xs.T @ xs)[1])
+
+
+rho = float(optimize.minimize_scalar(reml, bounds=(-0.98, 0.98), method="bounded", options={{"xatol": 1e-8}}).x)
+s2 = fit_rho(rho)[1] / (n - p)
+
+
+def nw_var(resid):
+    u = (X @ np.linalg.solve(X.T @ X, g))[:, None] * resid
+    v = np.sum(u * u, axis=0)
+    for lag in range(1, lags + 1):
+        v += 2 * (1 - lag / (lags + 1)) * np.sum(u[lag:] * u[:-lag], axis=0)
+    return v * n / (n - p)
+
+
+rng = np.random.default_rng({o.get("boot_seed", 0)})
+draws = {o.get("boot_draws", 999)}
+e = np.empty((n, draws))
+e[0] = rng.normal(0, np.sqrt(s2 / (1 - rho ** 2)), draws)
+shocks = rng.normal(0, np.sqrt(s2), (n, draws))
+for i in range(1, n):
+    e[i] = rho * e[i - 1] + shocks[i]
+ys = (X @ b)[:, None] + e
+bs = np.linalg.lstsq(X, ys, rcond=None)[0]
+t_star = np.abs(g @ (bs - b[:, None])) / np.sqrt(nw_var(ys - X @ bs))
+q = float(np.quantile(t_star, 0.95))
+print(f"95% CI: [{{theta - q * se:.10f}}, {{theta + q * se:.10f}}]  (rho = {{rho:.4f}}, critical value = {{q:.6f}})")
 '''
     else:
         raise KeyError(method)
@@ -333,7 +382,12 @@ fit <- lm(y ~ k + post + I(k * post))
 lags <- floor(4 * (nrow(df) / 100)^(2 / 9))                  # Newey & West (1994)
 V <- NeweyWest(fit, lag = lags, prewhite = FALSE, adjust = TRUE)
 g <- c(0, 0, 1, mean(k[post == 1]))      # average effect over the post-periods
-{_r_cat(lang, 'sum(g * coef(fit))', 'sqrt(drop(t(g) %*% V %*% g))')}'''
+theta <- sum(g * coef(fit)); se <- sqrt(drop(t(g) %*% V %*% g))
+{_r_cat(lang, 'theta', 'se')}
+# 95% interval: Causal Lab's bootstrap-t critical value ({o.get("boot_draws", 999)} draws, AR(1) errors by REML,
+# rho = {o.get("boot_rho", float("nan")):.4f}); the Python script recomputes it.
+q <- {o.get("boot_q", float("nan"))!r}
+cat("95% CI:", sprintf("[%.10f, %.10f]", theta - q * se, theta + q * se), "\\n")'''
     else:
         raise KeyError(method)
     return head + "\n" + body
@@ -407,6 +461,10 @@ summarize k if post, meanonly
 local mean_k = r(mean)
 * average effect over the post-periods
 lincom post + `mean_k' * k_post
+* 95% interval: Causal Lab's bootstrap-t critical value ({o.get("boot_draws", 999)} draws, AR(1) errors by REML,
+* rho = {o.get("boot_rho", float("nan")):.4f}), not lincom's Student t one
+local q = {o.get("boot_q", float("nan"))!r}
+display "95% CI: [" r(estimate) - `q' * r(se) ", " r(estimate) + `q' * r(se) "]"
 '''
     else:
         raise KeyError(method)
@@ -425,6 +483,9 @@ def code_options(method: str, df, mapping: dict, options: dict, result) -> dict:
         out["bandwidth_used"] = float(result.details["bandwidth"])
     if method == "its":
         out["lags"] = int(result.details["lags"])
+        boot = result.details["bootstrap"]
+        out.update(boot_q=float(boot["critical_value"]), boot_rho=float(boot["rho_reml"]),
+                   boot_draws=int(boot["draws"]), boot_seed=int(boot["seed"]))
     if method == "synthetic_control":
         out["pre_periods"] = sorted(_native(p) for p in df[mapping["period"]].unique()
                                     if p < options["treatment_period"])

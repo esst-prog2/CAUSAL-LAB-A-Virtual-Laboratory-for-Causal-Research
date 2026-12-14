@@ -91,7 +91,7 @@ Derived from `METHOD_KEYS` in `causal_engine/recommendation.py`. A method is con
 | Event study | As DiD, with at least 2 pre-periods | Parallel trends | A passed pre-test does not establish them | Yes |
 | Synthetic control | One or a few treated units, donors, at least 5 pre-periods | Fit carries over to the post-period; no shock at the same date | A case study | Yes |
 | Instrumental variables | An instrument the researcher can defend | Relevance, exclusion (untestable), monotonicity | Weak instruments; an effect for compliers only | Yes |
-| Interrupted time series | A long series before and after | Trend continues; nothing else changes at that date | No comparison group | **No: advice only** |
+| Interrupted time series | A long series before and after | Trend continues; nothing else changes at that date | No comparison group | Yes (segmented regression, bootstrap-t interval) |
 | Matching | All important confounders measured | Selection on observables, unverifiable | Hidden bias; common support | Yes |
 
 RCT, RDD, IV and matching also need comparison units and more than one treated unit.
@@ -146,7 +146,7 @@ Double machine learning is also estimated on the Causal Methods page. It is not 
   - the Python, R and Stata code.
 
   Every number is recomputed by the engines, and the report has tables only, no charts. New dependencies: `python-docx` and `reportlab` (pure Python). The LaTeX output compiles with pdflatex, checked with MiKTeX.
-- **Interrupted Time Series, a seventh Causal Method (2026-12-14)**: segmented regression of one series, with a Newey-West SE; the estimand is the average effect over the post-periods, with the level and slope changes beside it. It has a virtual world (AR(1) errors, a curvature threat), Break My Design checks (pre-trend linearity, autocorrelation, series length), a Monte Carlo and Python/R/Stata scripts. Its 95% interval under-covers on short series (82% with 36 points, AR(1) errors of 0.3): the page says so and shows the Prais-Winsten interval beside it.
+- **Interrupted Time Series, a seventh Causal Method (2026-12-14)**: segmented regression of one series, with a Newey-West SE; the estimand is the average effect over the post-periods, with the level and slope changes beside it. It has a virtual world (AR(1) errors, a curvature threat), Break My Design checks (pre-trend linearity, autocorrelation, series length), a Monte Carlo and Python/R/Stata scripts. Its 95% interval takes a bootstrap-t critical value (AR(1) errors fitted by REML), not Student t: on 36 points with AR(1) errors of 0.3 the Student t interval covered 81%, the bootstrap-t one 93% (2026-12-14, `tests/test_its_bootstrap.py`); the Prais-Winsten interval is shown beside it.
 - **Wild cluster bootstrap for the main DiD (2026-12-14)**: with fewer than 30 clusters or fewer than 10 on one side, the DiD tab adds a wild cluster restricted bootstrap p-value (Webb weights, 9,999 draws).
 - **Monte Carlo, Break My Design and code for the six Causal Methods**: three tabs under each result on the Causal Methods page.
   - *Monte Carlo* on the method's virtual world. On the default worlds (200 replications, 30 for DML) every method has 93–96% CI coverage and a bias below 0.03.
