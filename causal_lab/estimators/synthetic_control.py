@@ -36,6 +36,7 @@ import pandas as pd
 from scipy.optimize import minimize, nnls
 
 from estimators.common import MethodResult, estimate_row, format_summary
+from estimators.sdid import did_estimate, placebo_se, sdid_estimate
 from utils.i18n import LocalizedError, Msg
 
 
@@ -186,6 +187,13 @@ def estimate_synthetic_control(df: pd.DataFrame, unit_col: str = "unit", period_
     rows = [estimate_row("sc_effect", Msg("est.sc_main", donors=len(donors)), estimate, p_value=p_value,
                          n=len(donors) + 1),
             estimate_row("sc_effect", Msg("est.sc_did"), did, n=len(donors) + 1)]
+    # Synthetic DiD (Arkhangelsky et al. 2021): unit and time weights, placebo SE.
+    matrix = wide[donors + [treated_unit]].to_numpy(float)
+    n_pre = int(pre.sum())
+    sdid, sdid_w, sdid_l = sdid_estimate(matrix, 1, n_pre)
+    sdid_se, sdid_draws = placebo_se(matrix, 1, n_pre)
+    rows.insert(1, estimate_row("sc_effect", Msg("est.sdid", draws=sdid_draws), sdid,
+                                sdid_se if np.isfinite(sdid_se) else None, n=len(donors) + 1))
     paths = pd.DataFrame({"period": periods, "treated": wide[treated_unit].to_numpy(float),
                           "synthetic": main["synthetic"], "gap": main["gaps"]})
     predictor_table = None
@@ -204,6 +212,8 @@ def estimate_synthetic_control(df: pd.DataFrame, unit_col: str = "unit", period_
         n_obs=int(wide.size),
         details=dict(
             weights=weights, paths=paths, estimates=rows,
+            sdid=dict(estimate=sdid, se=sdid_se, unit_weights=pd.DataFrame({"donor": donors, "weight": sdid_w}),
+                      time_weights=pd.DataFrame({"period": periods[pre], "weight": sdid_l})),
             placebo_gaps=pd.DataFrame(placebo_gaps, index=periods),
             pre_rmspe=main["pre_rmspe"], post_rmspe=main["post_rmspe"], rmspe_ratio=main["ratio"],
             n_donors=len(donors), treatment_period=treatment_period, treated_unit=treated_unit,

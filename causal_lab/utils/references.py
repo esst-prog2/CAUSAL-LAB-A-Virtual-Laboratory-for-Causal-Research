@@ -458,7 +458,7 @@ METHOD_REFERENCES: dict[str, tuple[str, ...]] = {
            "anderson_rubin_1949", "andrews_stock_sun_2019"),
     "rdd": ("hahn_todd_vanderklaauw_2001", "imbens_kalyanaraman_2012", "calonico_cattaneo_titiunik_2014",
             "cattaneo_jansson_ma_2020"),
-    "synthetic_control": ("abadie_gardeazabal_2003", "abadie_diamond_hainmueller_2010"),
+    "synthetic_control": ("abadie_gardeazabal_2003", "abadie_diamond_hainmueller_2010", "arkhangelsky_et_al_2021"),
     "dml": ("robinson_1988", "chernozhukov_et_al_2018"),
     "its": ("wagner_et_al_2002", "lopez_bernal_cummins_gasparrini_2017", "newey_west_1987", "newey_west_1994",
             "turner_et_al_2021"),

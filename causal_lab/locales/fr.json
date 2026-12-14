@@ -1576,6 +1576,7 @@
   "est.did_twfe_wild": "Effets fixes doubles, p-value par bootstrap sauvage par cluster (Webb, {draws} tirages)",
   "est.did_cs": "Callaway & Sant'Anna, {comparison} comme contrôles",
   "est.did_sa": "Sun & Abraham, jamais traités comme contrôles, ET groupés par unité",
+  "est.sdid": "DiD synthétique (Arkhangelsky et al. 2021), ET placebo ({draws} tirages)",
   "est.did_imputation": "Imputation (Borusyak, Jaravel & Spiess), ET conservatrice groupée par unité",
   "est.did_m": "DID_M (de Chaisemartin & D'Haultfœuille), entrants contre unités non traitées en t - 1 et t, ET bootstrap",
   "err.imputation_no_treated": "L'estimateur par imputation demande des unités traitées observées au moins une fois sans traitement, et des observations non traitées.",

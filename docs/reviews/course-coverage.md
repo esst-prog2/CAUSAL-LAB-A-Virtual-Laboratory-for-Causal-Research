@@ -41,7 +41,8 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 13 | LP-DiD, matched DiD, Wooldridge extended TWFE | absent | |
 | 14 | Synthetic control, placebo-in-space inference, RMSPE | done | `estimators/synthetic_control.py` |
 | 14 | Conformal inference, prediction intervals | absent | |
-| 15 | Generalized synthetic control, matrix completion, synthetic DiD | absent | |
+| 15 | Synthetic DiD (unit and time weights, placebo variance) | **done 2026-12-14** | `estimators/sdid.py`, `tests/test_course_sdid.py`; row of the synthetic control table |
+| 15 | Generalized synthetic control (interactive fixed effects), matrix completion | absent | |
 | 16-17 | Sharp and fuzzy RD (rdrobust), CJM density test, bandwidth sensitivity | done | `estimators/rdd.py` |
 | 17 | Discrete running variable, kink design, boundary (geographic) RD | absent | |
 | 18-19 | Power, MDE and sample size; Neyman allocation; covariates or blocks (R²), clusters (ICC), noncompliance (LATE) | **done 2026-12-14** | `estimators/power.py`, `tests/test_course_power.py`; design panel on the RCT page |
@@ -59,6 +60,21 @@ and Lee bounds; equivalence test of pre-trends; Holm and Benjamini-Hochberg;
 power and MDE.
 
 ## Validation notes
+
+### Synthetic DiD (lecture 15), 2026-12-14
+
+No R reference (synthdid is not installed). The unit and time weight problems
+of Algorithm 1 are solved exactly (active-set NNLS, then the KKT equations on
+the support) and reach the SLSQP minimum on test problems; with a huge penalty
+the weights are equal (plain DiD); without noise SDID recovers the effect
+exactly through the time weights even when the unit weights are off. Placebo
+variance (Algorithm 4, 200 draws) on 800 synthetic control worlds (20 donors,
+30 periods, effect -2):
+
+| Noise SD | SDID bias | SD | Mean SE | Coverage | Equal-weight DiD SD |
+|---|---|---|---|---|---|
+| 0.3 | -0.03 | 0.32 | 0.37 | 96.0-96.5% | 0.85 |
+| 1.0 | -0.02 | 0.72 | 0.82 | 95.0-95.5% | 0.89 |
 
 ### Imputation and DID_M (lecture 13), 2026-12-14
 
