@@ -35,6 +35,7 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import minimize, nnls
 
+from estimators import factor_models as fm
 from estimators.common import MethodResult, estimate_row, format_summary
 from estimators.sdid import did_estimate, placebo_se, sdid_estimate
 from utils.i18n import LocalizedError, Msg
@@ -108,7 +109,11 @@ def _rmspe(gaps: np.ndarray) -> float:
 
 def estimate_synthetic_control(df: pd.DataFrame, unit_col: str = "unit", period_col: str = "period",
                                outcome_col: str = "Y", treated_unit=None,
-                               treatment_period=None, covariate_cols: list[str] | None = None) -> MethodResult:
+                               treatment_period=None, covariate_cols: list[str] | None = None,
+                               factor_models: bool = True) -> MethodResult:
+    """factor_models=False skips the generalized synthetic control and matrix
+    completion rows (and their placebo draws), for the robustness re-runs that
+    only use the synthetic control estimate."""
     if treated_unit is None or treatment_period is None:
         raise LocalizedError("err.sc_needs_unit_period")
     covariate_cols = list(covariate_cols or [])
@@ -194,6 +199,24 @@ def estimate_synthetic_control(df: pd.DataFrame, unit_col: str = "unit", period_
     sdid_se, sdid_draws = placebo_se(matrix, 1, n_pre)
     rows.insert(1, estimate_row("sc_effect", Msg("est.sdid", draws=sdid_draws), sdid,
                                 sdid_se if np.isfinite(sdid_se) else None, n=len(donors) + 1))
+    # Factor models (lecture 15): generalized synthetic control (r by cross-validation)
+    # and matrix completion (lambda by cross-validation), placebo SEs with the tuning fixed.
+    factors = None
+    if factor_models:
+        observed = fm.block_observed(*matrix.shape, 1, n_pre)
+        gs = fm.gsynth(matrix, observed)
+        mc = fm.matrix_completion(matrix, observed)
+        gs_se, gs_draws = fm.placebo_se(matrix, 1, n_pre, lambda y, o: fm.gsynth(y, o, gs.rank).att)
+        mc_se, mc_draws = fm.placebo_se(matrix, 1, n_pre, lambda y, o: fm.matrix_completion(y, o, mc.tuning).att)
+        finite = lambda v: v if np.isfinite(v) else None
+        rows.insert(2, estimate_row("sc_effect", Msg("est.gsynth", r=gs.rank, draws=gs_draws), gs.att,
+                                    finite(gs_se), n=len(donors) + 1))
+        rows.insert(3, estimate_row("sc_effect", Msg("est.mc", rank=mc.rank, draws=mc_draws), mc.att,
+                                    finite(mc_se), n=len(donors) + 1))
+        factors = dict(gsynth=dict(estimate=gs.att, se=gs_se, r=gs.rank,
+                                   counterfactual=gs.y0[:, -1]),
+                       mc=dict(estimate=mc.att, se=mc_se, lam=mc.tuning, rank=mc.rank,
+                               counterfactual=mc.y0[:, -1]))
     paths = pd.DataFrame({"period": periods, "treated": wide[treated_unit].to_numpy(float),
                           "synthetic": main["synthetic"], "gap": main["gaps"]})
     predictor_table = None
@@ -214,6 +237,7 @@ def estimate_synthetic_control(df: pd.DataFrame, unit_col: str = "unit", period_
             weights=weights, paths=paths, estimates=rows,
             sdid=dict(estimate=sdid, se=sdid_se, unit_weights=pd.DataFrame({"donor": donors, "weight": sdid_w}),
                       time_weights=pd.DataFrame({"period": periods[pre], "weight": sdid_l})),
+            factor_models=factors,
             placebo_gaps=pd.DataFrame(placebo_gaps, index=periods),
             pre_rmspe=main["pre_rmspe"], post_rmspe=main["post_rmspe"], rmspe_ratio=main["ratio"],
             n_donors=len(donors), treatment_period=treatment_period, treated_unit=treated_unit,

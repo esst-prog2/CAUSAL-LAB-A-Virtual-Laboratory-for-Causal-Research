@@ -455,6 +455,8 @@ def _plots(method: str, result: MethodResult, state: dict, L) -> None:
         st.markdown(f"**{L('methods.donor_weights')}**")
         st.dataframe(_translated_table(d["weights"][d["weights"]["weight"] > 1e-3].round(4), L), width="stretch")
         st.caption(F("methods.sc_caption", pre=d["pre_rmspe"], ratio=d["rmspe_ratio"], units=d["n_donors"] + 1))
+        if d.get("factor_models"):
+            st.caption(L("methods.sc_factor_caption"))
         if d["predictors"] is not None:
             st.markdown(f"**{L('methods.sc_predictors_title')}**")
             st.dataframe(_translated_table(d["predictors"].round(4), L), width="stretch")

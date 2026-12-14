@@ -18,6 +18,7 @@ from causal_engine.recommendation import NEEDS_INFO, recommended
 from code_generator.generator import CodeGenParams, generate_all
 from estimators.conditional_did import conditional_did, time_invariant_covariates
 from estimators.did import estimate_did
+from estimators.factor_models import factor_label, factor_staggered
 from estimators.imputation_did import did_m, imputation_did
 from estimators.event_study import estimate_event_study
 from estimators.staggered_did import SMALL_COHORT, estimate_staggered_did
@@ -261,6 +262,11 @@ def build_report(state, lang: str, now: datetime | None = None) -> Report:
                         extra.append([L(label), _num(getattr(r, attr)), _num(r.se)])
                     except LocalizedError:
                         pass
+                try:
+                    extra += [[factor_label(name, r).render(lang), _num(r.att), _num(r.se)]
+                              for name, r in factor_staggered(df).items()]
+                except LocalizedError:
+                    pass
                 add(Table([L("staggered.col.estimator"), "ATT", L("common.se")],
                           [[L("staggered.cs"), _num(cs.att), _num(cs.se)]]
                           + ([[L("staggered.sa"), _num(sa.att), _num(sa.se)]] if sa is not None else [])

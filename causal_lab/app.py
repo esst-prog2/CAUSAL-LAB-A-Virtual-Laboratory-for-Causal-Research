@@ -37,6 +37,7 @@ from estimators.honest_did import breakdown_m, sensitivity
 from estimators.bacon import bacon_decomposition
 from estimators.conditional_did import conditional_did, time_invariant_covariates
 from estimators.triple_diff import triple_difference
+from estimators.factor_models import factor_row, factor_staggered
 from estimators.imputation_did import did_m, imputation_did
 from simulation_engine.method_worlds import DDDWorldConfig, ddd_world
 from estimators.staggered_did import SMALL_COHORT, estimate_staggered_did
@@ -188,6 +189,11 @@ def cached_imputation(df: pd.DataFrame):
 @st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
 def cached_did_m(df: pd.DataFrame):
     return did_m(df)
+
+
+@st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
+def cached_factor_staggered(df: pd.DataFrame):
+    return factor_staggered(df)
 
 
 @st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
@@ -981,6 +987,12 @@ elif page == "estimation":
                         rows.append(build(fn(df)))
                     except LocalizedError as exc:
                         st.caption(error_text(exc))
+                try:
+                    factor_rows = cached_factor_staggered(df)
+                except LocalizedError as exc:
+                    factor_rows = {}
+                    st.caption(error_text(exc))
+                rows.extend(factor_row(name, r) for name, r in factor_rows.items())
                 st.markdown(f"**{L('tbl.title')}**")
                 st.dataframe(estimates_frame(rows, L), width="stretch", hide_index=True)
                 st.caption(L("staggered.estimators_note"))

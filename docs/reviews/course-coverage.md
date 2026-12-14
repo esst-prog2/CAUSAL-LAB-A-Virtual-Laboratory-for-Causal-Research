@@ -42,7 +42,7 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 14 | Synthetic control, placebo-in-space inference, RMSPE | done | `estimators/synthetic_control.py` |
 | 14 | Conformal inference, prediction intervals | absent | |
 | 15 | Synthetic DiD (unit and time weights, placebo variance) | **done 2026-12-14** | `estimators/sdid.py`, `tests/test_course_sdid.py`; row of the synthetic control table |
-| 15 | Generalized synthetic control (interactive fixed effects), matrix completion | absent | |
+| 15 | Generalized synthetic control (interactive fixed effects), matrix completion | **done 2026-12-14** | `estimators/factor_models.py`, `tests/test_course_factor_models.py`; rows of the synthetic control table (placebo SE) and of the staggered table (unit bootstrap SE) |
 | 16-17 | Sharp and fuzzy RD (rdrobust), CJM density test, bandwidth sensitivity | done | `estimators/rdd.py` |
 | 17 | Discrete running variable, kink design, boundary (geographic) RD | absent | |
 | 18-19 | Power, MDE and sample size; Neyman allocation; covariates or blocks (R²), clusters (ICC), noncompliance (LATE) | **done 2026-12-14** | `estimators/power.py`, `tests/test_course_power.py`; design panel on the RCT page |
@@ -60,6 +60,53 @@ and Lee bounds; equivalence test of pre-trends; Holm and Benjamini-Hochberg;
 power and MDE.
 
 ## Validation notes
+
+### Generalized synthetic control and matrix completion (lecture 15), 2026-12-14
+
+No R reference (gsynth and MCPanel are not installed). Checks: with r = 0
+the generalized synthetic control is DiD (1e-10), and matrix completion with
+an infinite penalty is DiD with one treated unit and the BJS imputation
+estimator on a staggered panel (1e-7, i.e. R fixest's -0.9169235397); the
+control-unit fit is the rank-r least-squares fit (Bai 2009); the
+leave-one-out shortcut equals explicit refits; the matrix completion
+solution meets the KKT conditions of the nuclear-norm problem; without noise
+gsynth recovers the effect exactly (one treated unit and staggered), while
+matrix completion keeps a shrinkage bias (1.68 for 2 in the staggered test,
+against 0.99 for the TWFE imputation).
+
+One treated unit, placebo SE (200 draws, r and lambda fixed at their
+cross-validated values), 200 worlds per row, effect -2:
+
+| World | Estimator | Bias | SD | Mean SE | Coverage |
+|---|---|---|---|---|---|
+| App world (treated inside the donors' loadings) | gsynth | -0.02 | 0.27 | 0.43 | 95.5% |
+| | matrix completion | -0.03 | 0.32 | 0.46 | 99.0% |
+| | synthetic DiD | -0.02 | 0.30 | 0.39 | 98.5% |
+| | DiD | -0.08 | 0.74 | | |
+| Treated loadings outside the donors' range | gsynth | -0.02 | 0.35 | 0.25 | 87.0% |
+| | matrix completion | +0.05 | 1.49 | 0.43 | 39.5% |
+| | synthetic DiD | +0.02 | 1.10 | 0.35 | 61.0% |
+| | DiD | +0.07 | 3.58 | | |
+
+Staggered panel (100 units, 30 treated adopting in periods 10-15, 20
+periods, two random-walk factors, treated units loading 0.7 more on them,
+effect growing with exposure), unit bootstrap SE (200 draws), 200 worlds:
+
+| Estimator | Bias | SD | Mean SE | Coverage |
+|---|---|---|---|---|
+| gsynth | -0.02 | 0.34 | 0.19 | 78.0% |
+| matrix completion | -0.01 | 0.87 | 0.11 | 20.5% |
+| BJS imputation | -0.01 | 1.17 | 0.13 | 17.0% |
+
+Reading: the factor models cut the error of DiD and imputation (SD 0.34
+against 1.17), but neither the placebo nor the unit bootstrap measures the
+error of the factor structure itself, so their intervals undercover when the
+treated units differ from the controls in their loadings. Both shortfalls are
+stated in the app. Matrix completion's penalty shrinks large loadings, which
+is why it does worst when the treated unit is extreme. The cross-validation
+path stops three grid points past the minimum of the held-out error; a run
+of the same 400 one-treated-unit worlds with the full grid gave the same
+table and the same distribution of chosen ranks.
 
 ### Synthetic DiD (lecture 15), 2026-12-14
 
