@@ -197,6 +197,28 @@ def _upload_inputs(method: str, state: dict, L) -> None:
 # --------------------------------------------------------------------------
 # Results
 # --------------------------------------------------------------------------
+def estimates_frame(rows: list[dict], L) -> pd.DataFrame:
+    """The full estimation table, translated, numbers rounded for display."""
+    def num(v, digits=4):
+        return "" if v is None or not np.isfinite(v) else f"{v:.{digits}f}"
+    out = []
+    for r in rows:
+        ci = "" if r["ci_low"] is None else f"[{num(r['ci_low'], 3)}, {num(r['ci_high'], 3)}]"
+        out.append({L("tbl.col.estimand"): L(f"tbl.estimand.{r['estimand']}"), L("tbl.col.estimator"): R(r["estimator"]),
+                    L("tbl.col.estimate"): num(r["estimate"]), L("tbl.col.se"): num(r["se"]), L("common.ci95"): ci,
+                    L("tbl.col.p"): num(r["p_value"]), "N": "" if r["n"] is None else str(r["n"])})
+    return pd.DataFrame(out)
+
+
+def _estimates_table(result: MethodResult, L) -> None:
+    rows = result.details.get("estimates")
+    if not rows:
+        return
+    st.markdown(f"**{L('tbl.title')}**")
+    st.dataframe(estimates_frame(rows, L), width="stretch", hide_index=True)
+    st.caption(L("tbl.caption"))
+
+
 def _metrics(result: MethodResult, truth: dict | None, L) -> None:
     c1, c2, c3 = st.columns(3)
     c1.metric(F("methods.estimate_of", estimand=R(result.estimand)), f"{result.estimate:.4f}")
@@ -448,6 +470,7 @@ def render(L) -> None:
         return
     st.divider()
     _metrics(result, state["truth"] if state["source"] == "virtual" else None, L)
+    _estimates_table(result, L)
     _plots(method, result, state, L)
     with st.expander(L("methods.technical_summary")):
         st.code("\n".join(R(line) for line in result.summary_lines), language="text")

@@ -38,7 +38,7 @@ import pandas as pd
 import statsmodels.api as sm
 from scipy import stats
 
-from estimators.common import (MethodResult, format_summary, normal_inference,
+from estimators.common import (MethodResult, estimate_row, format_summary, normal_inference,
                                require_binary, standardized_difference)
 from utils.i18n import Msg
 
@@ -109,11 +109,26 @@ def estimate_rct(df: pd.DataFrame, outcome_col: str = "Y", treatment_col: str = 
                                  imbalanced=abs(smd) > IMBALANCE_THRESHOLD))
     balance = pd.DataFrame(balance_rows)
 
+    n = len(data)
+    rows = [estimate_row("ate", Msg("est.diff_means_hc2"), diff_means, diff_se, n=n)]
     warnings: list[str] = []
     if covariate_cols:
-        xc = data[covariate_cols] - data[covariate_cols].mean()
-        design = pd.concat([d, xc, xc.mul(d, axis=0).add_prefix("D_x_")], axis=1)
-        estimate, se = _ols_effect(y, design)
+        x = data[covariate_cols]
+
+        def lin(center) -> tuple[float, float]:
+            """Lin's interacted regression with the covariates centred at `center`:
+            the coefficient on D is the effect averaged over that covariate profile."""
+            xc = x - center
+            return _ols_effect(y, pd.concat([d, xc, xc.mul(d, axis=0).add_prefix("D_x_")], axis=1))
+
+        estimate, se = lin(x.mean())
+        ancova, ancova_se = _ols_effect(y, pd.concat([d, x], axis=1))
+        att, att_se = lin(x[d == 1].mean())
+        atc, atc_se = lin(x[d == 0].mean())
+        rows += [estimate_row("ate", Msg("est.ancova_hc2"), ancova, ancova_se, n=n),
+                 estimate_row("ate", Msg("est.lin_hc2"), estimate, se, n=n),
+                 estimate_row("att", Msg("est.lin_hc2"), att, att_se, n=n),
+                 estimate_row("atc", Msg("est.lin_hc2"), atc, atc_se, n=n)]
         imbalanced = balance.loc[balance["imbalanced"], "covariate"].tolist()
         if imbalanced:
             warnings.append(Msg("warn.rct_imbalance", covariates=", ".join(imbalanced),
@@ -123,6 +138,11 @@ def estimate_rct(df: pd.DataFrame, outcome_col: str = "Y", treatment_col: str = 
 
     ci_low, ci_high, p_value = normal_inference(estimate, se)
     fisher = fisher_exact_test(y, d) if min(int((d == 1).sum()), int((d == 0).sum())) >= 1 else None
+    if fisher is not None:
+        rows += [estimate_row("sharp_null", Msg("est.fisher_means"), fisher["means"]["statistic"],
+                              p_value=fisher["means"]["p_value"], n=n),
+                 estimate_row("sharp_null", Msg("est.fisher_ranks"), fisher["ranks"]["statistic"],
+                              p_value=fisher["ranks"]["p_value"], n=n)]
     result = MethodResult(
         method="Randomized Controlled Trial", key="rct",
         estimand=Msg("estimand.ate"),
@@ -132,7 +152,7 @@ def estimate_rct(df: pd.DataFrame, outcome_col: str = "Y", treatment_col: str = 
             difference_in_means=diff_means, difference_in_means_se=diff_se,
             covariate_adjusted=bool(covariate_cols),
             n_treated=int((d == 1).sum()), n_control=int((d == 0).sum()),
-            balance=balance, fisher=fisher,
+            balance=balance, fisher=fisher, estimates=rows,
         ),
         warnings=warnings,
     )

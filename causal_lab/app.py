@@ -47,12 +47,13 @@ from simulation_engine.monte_carlo import run_monte_carlo
 from ui.data_sources_page import render as render_data_sources_page
 from ui.draw_trends import draw_trends
 from ui.demo_page import pretest_headline, render as render_demo_page
-from ui.methods_page import render as render_methods_page
+from ui.methods_page import estimates_frame, render as render_methods_page
+from estimators.common import estimate_row
 from ui import question_panel, style
 from ui.page_text import F, R, error_text, references_caption
 from ui.theory_page import render as render_theory_page
 from ui.guide_page import render as render_guide_page
-from utils.i18n import LocalizedError, t, tf
+from utils.i18n import LocalizedError, Msg, t, tf
 from utils.project_file import EXTENSION, apply_project, load_project, project_file_name, save_project
 from utils import deployment, reproducibility, session_data
 from utils.real_data import load_card_krueger
@@ -882,18 +883,26 @@ elif page == "estimation":
                 c1.metric(L("common.estimated_att"), f"{cs.att:.4f}")
                 c2.metric(F("staggered.se_label", df=cs.df) if cs.inference == "analytic" else L("staggered.bootstrap_se"), f"{cs.se:.4f}")
                 c3.metric(L("common.ci95"), f"[{cs.ci_low:.3f}, {cs.ci_high:.3f}]")
-                rows = [{L("staggered.col.estimator"): L("staggered.twfe"), "ATT": cached_did(df).att},
-                        {L("staggered.col.estimator"): L("staggered.cs"), "ATT": cs.att}]
+                did = cached_did(df)
+                rows = [estimate_row("att", Msg("est.did_twfe"), did.att, did.se, did.ci_low, did.ci_high,
+                                     did.p_value, n=did.n_units)]
+                if did.wild_p is not None:
+                    rows.append(estimate_row("att", Msg("est.did_twfe_wild", draws=did.wild_draws), did.att,
+                                             p_value=did.wild_p, n=did.n_units))
+                rows.append(estimate_row("att", Msg("est.did_cs", comparison=Msg(f"staggered.comparison.{cs.comparison}")),
+                                         cs.att, cs.se, cs.ci_low, cs.ci_high, cs.p_value, n=cs.n_units))
                 try:
                     sa = cached_sun_abraham(df)
                 except LocalizedError as exc:
                     sa = None
                     st.caption(error_text(exc))
                 if sa is not None:
-                    rows.append({L("staggered.col.estimator"): F("staggered.sa_row", se=sa.se), "ATT": sa.att})
+                    rows.append(estimate_row("att", Msg("est.did_sa"), sa.att, sa.se, sa.ci_low, sa.ci_high,
+                                             sa.p_value, n=sa.n_units))
+                st.markdown(f"**{L('tbl.title')}**")
+                st.dataframe(estimates_frame(rows, L), width="stretch", hide_index=True)
                 if truth is not None:
-                    rows.append({L("staggered.col.estimator"): L("common.true_att"), "ATT": truth["true_att"]})
-                st.dataframe(pd.DataFrame(rows).round(4), width="stretch", hide_index=True)
+                    st.caption(F("staggered.true_att", value=truth["true_att"]))
                 st.caption(F("staggered.details", cohorts=cs.n_cohorts, units=cs.n_units,
                              comparison=L(f"staggered.comparison.{cs.comparison}")))
                 references_caption("staggered")

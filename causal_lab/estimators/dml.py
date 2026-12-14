@@ -41,7 +41,7 @@ import statsmodels.api as sm
 from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
 from sklearn.model_selection import KFold
 
-from estimators.common import MethodResult, format_summary, normal_inference
+from estimators.common import MethodResult, estimate_row, format_summary, normal_inference
 from utils.i18n import LocalizedError, Msg
 
 
@@ -137,6 +137,14 @@ def estimate_dml(df: pd.DataFrame, outcome_col: str = "Y", treatment_col: str = 
     binary = set(np.unique(d)) <= {0.0, 1.0}
     ate = cross_fitted_aipw(y, d, x, n_folds, seed) if binary else None
 
+    n = len(y)
+    rows = [estimate_row("theta_plr", Msg("est.dml_plr", folds=n_folds), theta, se, n=n)]
+    if ate:
+        rows.append(estimate_row("ate", Msg("est.dml_aipw", folds=n_folds), ate["estimate"], ate["se"],
+                                 ate["ci_low"], ate["ci_high"], ate["p_value"], n=n))
+    rows.append(estimate_row("none", Msg("est.ols_linear_controls"), float(ols.params[treatment_col]),
+                             float(ols.bse[treatment_col]), n=n))
+
     warnings: list[str] = []
     r2_d = _r2(d, m_hat)
     if r2_d > 0.95:
@@ -151,7 +159,7 @@ def estimate_dml(df: pd.DataFrame, outcome_col: str = "Y", treatment_col: str = 
             n_folds=n_folds, learner="RandomForestRegressor(n_estimators=200, min_samples_leaf=5)",
             r2_outcome=_r2(y, l_hat), r2_treatment=r2_d,
             ols_estimate=float(ols.params[treatment_col]), ols_se=float(ols.bse[treatment_col]),
-            covariates=covariate_cols, aipw=ate,
+            covariates=covariate_cols, aipw=ate, estimates=rows,
         ),
         warnings=warnings,
     )

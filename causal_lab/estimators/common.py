@@ -45,6 +45,23 @@ def normal_inference(estimate: float, se: float) -> tuple[float, float, float]:
     return estimate - Z_95 * se, estimate + Z_95 * se, p_value
 
 
+def estimate_row(estimand: str, estimator: Msg, estimate: float, se: float | None = None,
+                 ci_low: float | None = None, ci_high: float | None = None, p_value: float | None = None,
+                 n: int | None = None) -> dict:
+    """One line of a method's full estimation table (details["estimates"]).
+
+    `estimand` is a short key (ate, att, atc, late, ...; locale tbl.estimand.*),
+    `estimator` a translatable label. Without an interval, a normal 95% CI and
+    p-value are computed from `se`; a row may also carry a p-value alone (a
+    randomization test) or an interval alone (Anderson-Rubin)."""
+    if se is not None and ci_low is None and np.isfinite(se) and se > 0:
+        ci_low, ci_high, p_normal = normal_inference(estimate, se)
+        p_value = p_normal if p_value is None else p_value
+    f = lambda v: None if v is None else float(v)
+    return dict(estimand=estimand, estimator=estimator, estimate=f(estimate), se=f(se), ci_low=f(ci_low),
+                ci_high=f(ci_high), p_value=f(p_value), n=None if n is None else int(n))
+
+
 def format_summary(result: MethodResult, extra_lines: list[Msg] | None = None) -> str:
     """Store the translatable summary lines on `result` and return their
     English text."""

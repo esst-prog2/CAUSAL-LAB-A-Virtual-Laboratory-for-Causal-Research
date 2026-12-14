@@ -35,7 +35,7 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import minimize, nnls
 
-from estimators.common import MethodResult, format_summary
+from estimators.common import MethodResult, estimate_row, format_summary
 from utils.i18n import LocalizedError, Msg
 
 
@@ -178,6 +178,14 @@ def estimate_synthetic_control(df: pd.DataFrame, unit_col: str = "unit", period_
 
     weights = pd.DataFrame({"donor": donors, "weight": main["weights"]}) \
         .sort_values("weight", ascending=False).reset_index(drop=True)
+    # Full estimation table: the synthetic control with its placebo p-value, and the
+    # DiD of the treated unit against the plain average of the donors (equal
+    # weights plus a level shift), the comparison the synthetic control improves on.
+    did_gap = wide[treated_unit].to_numpy(float) - wide[donors].to_numpy(float).mean(axis=1)
+    did = float(did_gap[~pre].mean() - did_gap[pre].mean())
+    rows = [estimate_row("sc_effect", Msg("est.sc_main", donors=len(donors)), estimate, p_value=p_value,
+                         n=len(donors) + 1),
+            estimate_row("sc_effect", Msg("est.sc_did"), did, n=len(donors) + 1)]
     paths = pd.DataFrame({"period": periods, "treated": wide[treated_unit].to_numpy(float),
                           "synthetic": main["synthetic"], "gap": main["gaps"]})
     predictor_table = None
@@ -195,7 +203,7 @@ def estimate_synthetic_control(df: pd.DataFrame, unit_col: str = "unit", period_
         estimate=estimate, se=None, ci_low=None, ci_high=None, p_value=p_value,
         n_obs=int(wide.size),
         details=dict(
-            weights=weights, paths=paths,
+            weights=weights, paths=paths, estimates=rows,
             placebo_gaps=pd.DataFrame(placebo_gaps, index=periods),
             pre_rmspe=main["pre_rmspe"], post_rmspe=main["post_rmspe"], rmspe_ratio=main["ratio"],
             n_donors=len(donors), treatment_period=treatment_period, treated_unit=treated_unit,

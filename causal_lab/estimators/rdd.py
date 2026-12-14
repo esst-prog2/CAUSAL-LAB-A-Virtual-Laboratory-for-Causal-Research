@@ -38,7 +38,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from estimators.common import Z_95, MethodResult, format_summary, normal_inference
+from estimators.common import Z_95, MethodResult, estimate_row, format_summary, normal_inference
 from utils.i18n import LocalizedError, Msg
 
 MIN_OBS_PER_SIDE = 10
@@ -238,6 +238,24 @@ def estimate_rdd(df: pd.DataFrame, outcome_col: str = "Y", running_col: str = "X
             sensitivity.append(dict(bandwidth=h * factor, factor=factor,
                                     estimate=float("nan"), se=float("nan")))
 
+    # Full estimation table: conventional and robust bias-corrected inference at h,
+    # the bandwidth sensitivity, and for a fuzzy design the two jumps of the ratio.
+    est_key = "rd_fuzzy" if t is not None else "rd_sharp"
+    n_used = fit["n_left"] + fit["n_right"]
+    rows = [estimate_row(est_key, Msg("est.rd_conventional", h=h), estimate, fit["se"], n=n_used),
+            estimate_row(est_key, Msg("est.rd_robust", h=h), fit["estimate_bc"], fit["se_robust"],
+                         fit["ci_robust"][0], fit["ci_robust"][1], fit["p_robust"], n=n_used)]
+    for s in sensitivity:
+        if s["factor"] != 1.0 and np.isfinite(s["estimate"]):
+            rows.append(estimate_row(est_key, Msg("est.rd_bandwidth", factor=s["factor"], h=s["bandwidth"]),
+                                     s["estimate"], s["se"]))
+    if t is not None and fit["first_stage"] is not None:
+        rows.append(estimate_row("first_stage_rd", Msg("est.rd_first_stage", h=h), fit["first_stage"]["jump"],
+                                 fit["first_stage"]["se"], n=n_used))
+        reduced = rd_fit(x, y, cutoff, h)
+        rows.append(estimate_row("itt_rd", Msg("est.rd_reduced_form", h=h), reduced["estimate"], reduced["se"],
+                                 n=n_used))
+
     warnings: list[Msg] = []
     manipulation = density_test(x, cutoff, h)
     if manipulation["p_value"] < 0.05:
@@ -261,7 +279,7 @@ def estimate_rdd(df: pd.DataFrame, outcome_col: str = "Y", running_col: str = "X
             conventional=dict(estimate=estimate, se=fit["se"]),
             robust=dict(estimate_bc=fit["estimate_bc"], se=fit["se_robust"], ci_low=fit["ci_robust"][0],
                         ci_high=fit["ci_robust"][1], p_value=fit["p_robust"], bias_bandwidth=fit["bias_bandwidth"]),
-            first_stage=fit["first_stage"],
+            first_stage=fit["first_stage"], estimates=rows,
             sensitivity=pd.DataFrame(sensitivity),
             manipulation=manipulation,
             plot_data=pd.DataFrame({"x": x, "y": y}),

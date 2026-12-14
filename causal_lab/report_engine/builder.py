@@ -19,6 +19,7 @@ from code_generator.generator import CodeGenParams, generate_all
 from estimators.did import estimate_did
 from estimators.event_study import estimate_event_study
 from estimators.staggered_did import SMALL_COHORT, estimate_staggered_did
+from estimators.sun_abraham import estimate_sun_abraham
 from robustness_engine.robustness import run_robustness_battery
 from robustness_engine.stress_test import run_stress_test
 from utils import reproducibility, session_data
@@ -224,8 +225,13 @@ def build_report(state, lang: str, now: datetime | None = None) -> Report:
             except LocalizedError as exc:
                 add(Paragraph(R(exc.msg), emphasis=True))
             else:
+                try:
+                    sa = estimate_sun_abraham(df)
+                except LocalizedError:
+                    sa = None
                 add(Table([L("staggered.col.estimator"), "ATT", L("common.se")],
                           [[L("staggered.cs"), _num(cs.att), _num(cs.se)]]
+                          + ([[L("staggered.sa"), _num(sa.att), _num(sa.se)]] if sa is not None else [])
                           + ([[L("staggered.twfe"), _num(did.att), _num(did.se)]] if did is not None else [])
                           + ([[L("common.true_att"), _num(truth["true_att"]), ""]] if truth is not None else [])))
                 add(Paragraph(F("staggered.details", cohorts=cs.n_cohorts, units=cs.n_units,
@@ -271,6 +277,15 @@ def build_report(state, lang: str, now: datetime | None = None) -> Report:
                 rows += [[L("methods.true_effect"), _num(data["truth"]["true_effect"])],
                          [L("common.bias"), f"{result.estimate - data['truth']['true_effect']:+.4f}"]]
             add(Table([L("report.col.item"), L("report.col.value")], rows))
+            if result.details.get("estimates"):
+                add(Paragraph(L("tbl.title"), emphasis=True))
+                add(Table([L("tbl.col.estimand"), L("tbl.col.estimator"), L("tbl.col.estimate"), L("tbl.col.se"),
+                           L("common.ci95"), L("tbl.col.p"), "N"],
+                          [[L(f"tbl.estimand.{e['estimand']}"), R(e["estimator"]), _num(e["estimate"]), _num(e["se"]),
+                            f"[{_num(e['ci_low'], 3)}, {_num(e['ci_high'], 3)}]" if e["ci_low"] is not None else "",
+                            _num(e["p_value"]), "" if e["n"] is None else str(e["n"])]
+                           for e in result.details["estimates"]]))
+                add(Paragraph(L("tbl.caption")))
             for line in result.summary_lines[1:]:
                 add(Paragraph(R(line)))
             for warning in result.warnings:

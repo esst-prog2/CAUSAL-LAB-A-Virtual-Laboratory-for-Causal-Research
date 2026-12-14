@@ -57,7 +57,7 @@ import pandas as pd
 import statsmodels.api as sm
 from scipy import optimize, stats
 
-from estimators.common import MethodResult, format_summary
+from estimators.common import MethodResult, estimate_row, format_summary
 from utils.i18n import LocalizedError, Msg
 
 MIN_PRE = 3        # an intercept and a slope, plus one degree of freedom
@@ -190,7 +190,7 @@ def estimate_its(df: pd.DataFrame, outcome_col: str = "Y", time_col: str = "peri
     se = float(np.sqrt(grad @ v @ grad))
     q_t = stats.t.ppf(0.975, dof)
     p_t = float(2 * stats.t.sf(abs(theta / se), dof)) if se > 0 else float("nan")
-    _, _, rho_reml, s2_reml = ar1_reml(y, design)
+    b_reml, v_reml, rho_reml, s2_reml = ar1_reml(y, design)
     if se > 0:
         q, p_value = bootstrap_t(design, b, grad, lags, rho_reml, s2_reml, theta / se)
     else:                                            # a perfect fit: nothing to calibrate
@@ -209,6 +209,25 @@ def estimate_its(df: pd.DataFrame, outcome_col: str = "Y", time_col: str = "peri
     b_pw, v_pw, rho = prais_winsten(y, design)
     pw_theta, pw_se = float(grad @ b_pw), float(np.sqrt(grad @ v_pw @ grad))
     q_pw = stats.t.ppf(0.975, dof - 1)               # rho is estimated too
+    # Full estimation table: the average effect under each inference, then the
+    # level and slope changes.
+    theta_reml, se_reml = float(grad @ b_reml), float(np.sqrt(grad @ v_reml @ grad))
+    q_reml = stats.t.ppf(0.975, dof - 1)                          # rho is estimated too
+    p_reml = float(2 * stats.t.sf(abs(theta_reml / se_reml), dof - 1)) if se_reml > 0 else float("nan")
+    rows = [estimate_row("its_mean", Msg("est.its_nw_boot", lags=lags), theta, se, theta - q * se, theta + q * se,
+                         p_value, n=n),
+            estimate_row("its_mean", Msg("est.its_nw_t", lags=lags, dof=dof), theta, se, theta - q_t * se,
+                         theta + q_t * se, p_t, n=n),
+            estimate_row("its_mean", Msg("est.its_reml", rho=rho_reml), theta_reml, se_reml,
+                         theta_reml - q_reml * se_reml, theta_reml + q_reml * se_reml, p_reml, n=n),
+            estimate_row("its_mean", Msg("est.its_pw", rho=rho), pw_theta, pw_se, pw_theta - q_pw * pw_se,
+                         pw_theta + q_pw * pw_se,
+                         float(2 * stats.t.sf(abs(pw_theta / pw_se), dof - 1)) if pw_se > 0 else None, n=n)]
+    for key, j in (("its_level", 2), ("its_slope", 3)):
+        c = _coef(j)
+        s = c["se"]
+        rows.append(estimate_row(key, Msg("est.its_nw_t", lags=lags, dof=dof), c["estimate"], s,
+                                 c["estimate"] - q_t * s, c["estimate"] + q_t * s, c["p_value"], n=n))
     warnings: list[Msg] = []
     result = MethodResult(
         method="Interrupted Time Series", key="its", estimand=Msg("estimand.its"),
@@ -217,6 +236,7 @@ def estimate_its(df: pd.DataFrame, outcome_col: str = "Y", time_col: str = "peri
             level_change=_coef(2), slope_change=_coef(3), pre_slope=_coef(1),
             mean_post_offset=mean_k, treatment_period=t0, n_pre=n_pre, n_post=n_post, lags=lags, dof=dof,
             bootstrap=dict(draws=BOOT_DRAWS, seed=BOOT_SEED, critical_value=float(q), rho_reml=rho_reml),
+            reml=dict(estimate=theta_reml, se=se_reml, rho=rho_reml), estimates=rows,
             t_interval=dict(ci_low=float(theta - q_t * se), ci_high=float(theta + q_t * se), p_value=p_t,
                             critical_value=float(q_t)),
             durbin_watson=float(np.sum(np.diff(resid) ** 2) / np.sum(resid ** 2)),
