@@ -51,7 +51,7 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 18-19 | Factorial designs, cluster-randomized matched pairs | absent | |
 | 20 | Moderation | partial | heterogeneity supplement of the demo study |
 | 20 | Mediation (ACME, ANDE, ACDE by sequential g-estimation, Baron-Kenny/Sobel, rho sensitivity) | **done 2026-12-15** | `estimators/mediation.py`, `tests/test_course_mediation.py`; expander on the RCT page |
-| 21 | Interference and spillovers | partial | named as a threat in the diagnosis, no estimator |
+| 21 | Interference: exposure mapping on a known network (Horvitz-Thompson, Hajek, Aronow-Samii variance), two-stage randomization (Hudgens-Halloran direct, indirect, total, overall effects) | **done 2026-12-15** | `estimators/interference.py`, `tests/test_course_interference.py`; simulated experiments on the RCT page. Spatial interference and contagion not done |
 | 22 | Bonferroni, Holm, Romano-Wolf (permutation), Benjamini-Hochberg, Benjamini-Yekutieli | **done 2026-12-14** | `estimators/multiple_testing.py`, `tests/test_course_multiple_testing.py`; RCT with other outcomes |
 | 22 | Summary indices: sum score, ICW (Anderson 2008, with bootstrap), latent outcome (one-factor MIMIC by ML), inverse regression (Wald with HC2, randomization p-value) | **done 2026-12-15** | `estimators/summary_index.py`, `tests/test_course_summary_index.py`; table under the multiple-testing family on the RCT page |
 | 23 | Attrition and missing data (bounds, MAR) | absent | |
@@ -62,6 +62,39 @@ and Lee bounds; equivalence test of pre-trends; Holm and Benjamini-Hochberg;
 power and MDE.
 
 ## Validation notes
+
+### Interference (lecture 21), 2026-12-15
+
+No R package for these estimators is installed. Exact checks: on a
+9-unit network every assignment of 4 treated units is enumerated, so the
+exposure probabilities are exact; the Horvitz-Thompson direct, spillover
+and total effects are then unbiased to 1e-12 and the mean of Aronow &
+Samii's variance estimator exceeds the true variance. This test found a
+defect, fixed before release: an effect was skipped when an exposure had
+no observed unit, although its HT total (zero) is defined and needed for
+unbiasedness. The lecture's three-unit exercise gives the expected
+exposure probabilities. Two-stage estimators are checked by hand.
+
+Design-based simulation (fixed potential outcomes, new randomization each
+time), random geometric network, direct effect 1, spillover 0.5:
+
+| Network | Estimator | Direct coverage | Spillover coverage | Total coverage |
+|---|---|---|---|---|
+| 80 units, 30 treated (1,000 draws) | Horvitz-Thompson | 90.3% | 98.1% | 99.5% |
+| | Hajek | 85.5% | 85.2% | 92.9% |
+| 300 units, 100 treated (500 draws) | Horvitz-Thompson | 96.0% | 96.4% | 98.6% |
+| | Hajek | 97.2% | 94.6% | 97.0% |
+
+With few units per exposure the normal approximation fails; with 300 units
+the intervals are conservative, as the variance estimator is designed to be.
+The joint exposure probabilities (10,000 draws of the design) are computed
+by matrix products: 1.2 s for 300 units.
+
+Two-stage randomization (groups of 20, saturations 0.25 and 0.75, 2,000
+worlds): with normal intervals, coverage was 94-95% with 40 groups but
+87-92% with 10; with Student t (C - 1 degrees of freedom, Welch for
+contrasts across saturations), 95.2-95.5% with 40 groups and 94.0-96.4%
+with 10.
 
 ### Summary indices (lecture 22), 2026-12-15
 

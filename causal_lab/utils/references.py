@@ -178,6 +178,11 @@ _ENTRIES = [
     _a("calonico_cattaneo_titiunik_2014", ["Calonico, S.", "Cattaneo, M. D.", "Titiunik, R."], 2014,
        "Robust nonparametric confidence intervals for regression-discontinuity designs", "Econometrica",
        82, 6, "2295–2326", "10.3982/ECTA11757"),
+    _a("aronow_samii_2017", ["Aronow, P. M.", "Samii, C."], 2017,
+       "Estimating average causal effects under general interference, with application to a social network "
+       "experiment", "Annals of Applied Statistics", 11, 4, "1912–1947", "10.1214/16-AOAS1005"),
+    _a("hudgens_halloran_2008", ["Hudgens, M. G.", "Halloran, M. E."], 2008, "Toward causal inference with interference",
+       "Journal of the American Statistical Association", 103, 482, "832–842", "10.1198/016214508000000292"),
     _a("anderson_2008", ["Anderson, M. L."], 2008,
        "Multiple inference and gender differences in the effects of early intervention: A reevaluation of the "
        "Abecedarian, Perry Preschool, and Early Training Projects", "Journal of the American Statistical Association",
@@ -481,6 +486,7 @@ assert len(REFERENCES) == len(_ENTRIES), "duplicate reference key"
 METHOD_REFERENCES: dict[str, tuple[str, ...]] = {
     "did": ("angrist_pischke_2009:ch. 5", "bertrand_duflo_mullainathan_2004"),
     "triple_diff": ("olden_moen_2022",),
+    "interference": ("aronow_samii_2017", "hudgens_halloran_2008"),
     "summary_index": ("anderson_2008",),
     "blocked_designs": ("bai_romano_shaikh_2022", "fogarty_2018", "bai_2022"),
     "mediation": ("imai_keele_yamamoto_2010", "baron_kenny_1986", "acharya_blackwell_sen_2016", "sobel_1982"),

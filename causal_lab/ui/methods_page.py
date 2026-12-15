@@ -28,6 +28,7 @@ from code_generator.methods import code_options, generate_method_code
 from estimators import power
 from estimators.rct import fisher_message
 from estimators.blocked import design_study
+from estimators.interference import network_experiment, two_stage
 from estimators.mediation import mediation
 from estimators.rd_kink import estimate_kink
 from estimators.rdd import APP_INFERENCE, INFERENCES
@@ -452,6 +453,71 @@ def _design_section(L) -> None:
         references_caption("blocked_designs")
 
 
+@st.cache_data(show_spinner=False, max_entries=8)
+def _network_example(cfg: mw.NetworkWorldConfig):
+    y, z, adjacency, truth = mw.network_world(cfg)
+    return truth, network_experiment(y, z, adjacency), float(adjacency.sum(axis=1).mean())
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def _two_stage_example(cfg: mw.TwoStageWorldConfig):
+    df, truth = mw.two_stage_world(cfg)
+    return truth, two_stage(df, "Y", "Z", "group", "saturation")
+
+
+def _interference_table(table: pd.DataFrame, truth: dict, L) -> pd.DataFrame:
+    out = table.assign(truth=[truth.get(e) for e in table["effect"]],
+                       effect=[L(f"interf.effect.{e}") for e in table["effect"]])
+    if "estimator" in out:
+        out["estimator"] = [L(f"interf.estimator.{e}") for e in out["estimator"]]
+    return out.rename(columns={c: L(f"interf.col.{c}") for c in out.columns}).round(4)
+
+
+def _interference_section(L) -> None:
+    """Experiments with spillovers between units (course lecture 21)."""
+    with st.expander(L("interf.title")):
+        st.caption(L("interf.intro"))
+        st.markdown(f"**{L('interf.network_title')}**")
+        c = st.columns(6)
+        cfg = mw.NetworkWorldConfig(
+            n=int(c[0].number_input(L("interf.n"), 50, 600, 300, 10, key="interf_n")),
+            n_treated=int(c[1].number_input(L("interf.m"), 5, 590, 100, 5, key="interf_m")),
+            radius=c[2].number_input(L("interf.radius"), 0.01, 0.3, 0.065, 0.005, format="%.3f", key="interf_r"),
+            direct=c[3].number_input(L("interf.direct"), -3.0, 3.0, 1.0, 0.1, key="interf_direct"),
+            spillover=c[4].number_input(L("interf.spillover"), -3.0, 3.0, 0.5, 0.1, key="interf_spill"),
+            seed=int(c[5].number_input(L("interf.seed"), 0, 10 ** 6, 42, 1, key="interf_seed")))
+        try:
+            truth, result, degree = _network_example(cfg)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+        else:
+            st.dataframe(_interference_table(result.table, truth, L), width="stretch", hide_index=True)
+            counts = result.counts.assign(exposure=[L(f"interf.exposure.{e}") for e in result.counts["exposure"]])
+            st.dataframe(counts.rename(columns={col: L(f"interf.col.{col}") for col in counts.columns}),
+                         width="stretch", hide_index=True)
+            st.caption(F("interf.network_caption", degree=degree, naive=result.naive[0], naive_se=result.naive[1]))
+        st.markdown(f"**{L('interf.two_stage_title')}**")
+        c = st.columns(7)
+        cfg2 = mw.TwoStageWorldConfig(
+            n_groups=int(c[0].number_input(L("interf.groups"), 4, 400, 40, 2, key="interf_groups")),
+            group_size=int(c[1].number_input(L("interf.group_size"), 2, 200, 20, 1, key="interf_size")),
+            low=c[2].number_input(L("interf.low"), 0.05, 0.95, 0.25, 0.05, key="interf_low"),
+            high=c[3].number_input(L("interf.high"), 0.05, 0.95, 0.75, 0.05, key="interf_high"),
+            direct=c[4].number_input(L("interf.direct"), -3.0, 3.0, 1.0, 0.1, key="interf_direct2"),
+            spillover=c[5].number_input(L("interf.spillover_share"), -3.0, 3.0, 1.0, 0.1, key="interf_spill2"),
+            seed=int(c[6].number_input(L("interf.seed"), 0, 10 ** 6, 42, 1, key="interf_seed2")))
+        try:
+            truth2, table2 = _two_stage_example(cfg2)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+        else:
+            st.dataframe(_interference_table(table2, truth2, L), width="stretch", hide_index=True)
+            st.caption(F("interf.two_stage_caption", low=table2.attrs["low"], high=table2.attrs["high"],
+                         g_low=table2.attrs["groups_low"], g_high=table2.attrs["groups_high"]))
+        st.caption(L("interf.validation"))
+        references_caption("interference")
+
+
 def _kink_section(L) -> None:
     """Regression kink design on its own simulated benefit schedule (course lecture 17)."""
     with st.expander(L("kink.title")):
@@ -502,6 +568,7 @@ def _plots(method: str, result: MethodResult, state: dict, L) -> None:
             st.caption(R(fisher_message(d["fisher"])) + ". " + L("methods.rct_fisher_note"))
         _mediation_section(L)
         _design_section(L)
+        _interference_section(L)
     elif method == "matching":
         c1, c2 = st.columns(2)
         ps = d["propensity"]

@@ -430,3 +430,82 @@ def mediation_world(cfg: MediationWorldConfig) -> tuple[pd.DataFrame, dict]:
         df["Z"] = z_of(t)
     return df, truth
 
+
+# --------------------------------------------------------------------------
+# Interference (course lecture 21)
+# --------------------------------------------------------------------------
+@dataclass
+class NetworkWorldConfig:
+    n: int = 300
+    n_treated: int = 100
+    radius: float = 0.065               # units closer than this (in the unit square) are neighbours
+    direct: float = 1.0                 # effect of one's own treatment
+    spillover: float = 0.5              # effect of having at least one treated neighbour
+    noise_sd: float = 1.0
+    seed: int = 42
+
+
+def network_world(cfg: NetworkWorldConfig) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict]:
+    """A random geometric network, one complete randomization, and outcomes
+    Y = base + direct z + spillover 1[a neighbour is treated] (no interaction).
+    Returns (y, z, adjacency, truth)."""
+    if not 0 < cfg.n_treated < cfg.n:
+        raise LocalizedError("err.network_treated", n=cfg.n, m=cfg.n_treated)
+    rng = np.random.default_rng(cfg.seed)
+    points = rng.uniform(size=(cfg.n, 2))
+    dist = np.sqrt(((points[:, None] - points[None]) ** 2).sum(-1))
+    adjacency = ((dist < cfg.radius) & (dist > 0)).astype(float)
+    base = rng.normal(0, cfg.noise_sd, cfg.n)
+    z = np.zeros(cfg.n)
+    z[rng.choice(cfg.n, cfg.n_treated, replace=False)] = 1
+    spill = (adjacency @ z) > 0
+    y = base + cfg.direct * z + cfg.spillover * spill
+    truth = dict(direct=cfg.direct, spillover=cfg.spillover, total=cfg.direct + cfg.spillover)
+    return y, z, adjacency, truth
+
+
+@dataclass
+class TwoStageWorldConfig:
+    n_groups: int = 40
+    group_size: int = 20
+    low: float = 0.25                   # saturation of half the groups
+    high: float = 0.75                  # saturation of the other half
+    direct: float = 1.0
+    spillover: float = 1.0              # effect of the share of the other group members treated
+    group_sd: float = 1.0
+    noise_sd: float = 1.0
+    seed: int = 42
+
+
+def two_stage_world(cfg: TwoStageWorldConfig) -> tuple[pd.DataFrame, dict]:
+    """Two-stage randomization: half the groups (at random) get the high
+    saturation; within each group round(saturation x size) units are treated
+    at random. Y = group effect + direct z + spillover x (share of the other
+    members treated) + noise. True Hudgens-Halloran effects, with k the
+    number treated and n the group size: direct(a) = direct - spillover/(n-1);
+    indirect = spillover (k1 - k0)/(n-1); total = direct + spillover
+    (k1 - 1 - k0)/(n-1); overall = (direct + spillover)(k1 - k0)/n."""
+    rng = np.random.default_rng(cfg.seed)
+    n = cfg.group_size
+    if n < 2 or cfg.n_groups < 4:
+        raise LocalizedError("err.two_stage_size")
+    k_low, k_high = round(cfg.low * n), round(cfg.high * n)
+    if not (1 <= k_low < n and 1 <= k_high < n) or k_low == k_high:
+        raise LocalizedError("err.two_stage_saturations")
+    high_groups = set(rng.permutation(cfg.n_groups)[:cfg.n_groups // 2])
+    rows = []
+    for g in range(cfg.n_groups):
+        k = k_high if g in high_groups else k_low
+        z = np.zeros(n)
+        z[rng.choice(n, k, replace=False)] = 1
+        share_others = (k - z) / (n - 1)
+        y = (rng.normal(0, cfg.group_sd) + cfg.direct * z + cfg.spillover * share_others
+             + rng.normal(0, cfg.noise_sd, n))
+        rows.append(pd.DataFrame({"group": g, "saturation": k / n, "Z": z, "Y": y}))
+    df = pd.concat(rows, ignore_index=True)
+    s = cfg.spillover
+    truth = dict(direct_low=cfg.direct - s / (n - 1), direct_high=cfg.direct - s / (n - 1),
+                 indirect=s * (k_high - k_low) / (n - 1), total=cfg.direct + s * (k_high - 1 - k_low) / (n - 1),
+                 overall=(cfg.direct + s) * (k_high - k_low) / n)
+    return df, truth
+
