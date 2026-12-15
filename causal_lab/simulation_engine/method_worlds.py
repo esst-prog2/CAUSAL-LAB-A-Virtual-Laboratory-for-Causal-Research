@@ -343,3 +343,35 @@ def ddd_world(cfg: DDDWorldConfig) -> tuple[pd.DataFrame, dict]:
                 unit += 1
     df = pd.concat(rows, ignore_index=True)
     return df, dict(true_effect=float(cfg.effect), treatment_period=cfg.treatment_period)
+
+
+# --------------------------------------------------------------------------
+# Regression kink (course lecture 17)
+# --------------------------------------------------------------------------
+@dataclass
+class KinkWorldConfig:
+    n: int = 3000
+    effect: float = 1.5                 # dY/dB: the causal effect of the benefit
+    slope_below: float = 0.8            # benefit schedule: slope of B in X below the kink
+    slope_above: float = 0.2            # ... and above it
+    benefit_noise: float = 0.0          # > 0: B deviates from the rule (fuzzy kink)
+    curvature: float = 0.4              # smooth (quadratic) direct effect of X on Y
+    noise_sd: float = 0.3
+    seed: int = 42
+
+
+def kink_world(cfg: KinkWorldConfig) -> tuple[pd.DataFrame, dict]:
+    """X uniform on [-1, 1], kink at 0. The benefit follows the rule
+    B = 0.5 + slope_below * min(X, 0) + slope_above * max(X, 0) (plus noise if
+    fuzzy); Y = effect * B + 0.5 X + curvature X^2 + e, so the outcome's slope
+    changes by effect * (slope_above - slope_below) at the kink and nowhere
+    else."""
+    rng = np.random.default_rng(cfg.seed)
+    x = rng.uniform(-1, 1, cfg.n)
+    rule = 0.5 + cfg.slope_below * np.minimum(x, 0) + cfg.slope_above * np.maximum(x, 0)
+    b = rule + rng.normal(0, cfg.benefit_noise, cfg.n) if cfg.benefit_noise > 0 else rule
+    y = cfg.effect * b + 0.5 * x + cfg.curvature * x ** 2 + rng.normal(0, cfg.noise_sd, cfg.n)
+    df = pd.DataFrame({"X": x, "B": b, "Y": y})
+    return df, dict(true_effect=float(cfg.effect), rule_kink=float(cfg.slope_above - cfg.slope_below),
+                    outcome_kink=float(cfg.effect * (cfg.slope_above - cfg.slope_below)), cutoff=0.0)
+

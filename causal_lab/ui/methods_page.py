@@ -27,6 +27,7 @@ from estimators.common import Z_95, MethodResult
 from code_generator.methods import code_options, generate_method_code
 from estimators import power
 from estimators.rct import fisher_message
+from estimators.rd_kink import estimate_kink
 from estimators.rdd import APP_INFERENCE, INFERENCES
 from estimators.registry import run_method, virtual_options
 from robustness_engine.method_stress import run_method_stress_test
@@ -355,6 +356,50 @@ def _translated_table(df: pd.DataFrame, L) -> pd.DataFrame:
     return df.rename(columns=lambda c: L(f"col.{c}"))
 
 
+@st.cache_data(show_spinner=False, max_entries=8)
+def _kink_example(cfg: mw.KinkWorldConfig):
+    df, truth = mw.kink_world(cfg)
+    fuzzy = cfg.benefit_noise > 0
+    result = estimate_kink(df, "Y", "X", truth["cutoff"], treatment_col="B" if fuzzy else None,
+                           rule_kink=truth["rule_kink"])
+    return df, truth, result
+
+
+def _kink_section(L) -> None:
+    """Regression kink design on its own simulated benefit schedule (course lecture 17)."""
+    with st.expander(L("kink.title")):
+        st.caption(L("kink.intro"))
+        c = st.columns(6)
+        cfg = mw.KinkWorldConfig(
+            effect=c[0].number_input(L("kink.effect"), -5.0, 5.0, 1.5, 0.1, key="kink_effect"),
+            slope_below=c[1].number_input(L("kink.slope_below"), -2.0, 2.0, 0.8, 0.1, key="kink_below"),
+            slope_above=c[2].number_input(L("kink.slope_above"), -2.0, 2.0, 0.2, 0.1, key="kink_above"),
+            benefit_noise=c[3].number_input(L("kink.noise"), 0.0, 1.0, 0.0, 0.01, key="kink_noise"),
+            n=int(c[4].number_input(L("kink.n"), 500, 50000, 3000, 500, key="kink_n")),
+            seed=int(c[5].number_input(L("kink.seed"), 0, 10 ** 6, 42, 1, key="kink_seed")))
+        try:
+            df, truth, result = _kink_example(cfg)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        fig = go.Figure()
+        for column, axis, symbol in (("Y", "y", "circle"), ("B", "y2", "diamond")):
+            for side, mask in enumerate((df["X"] < 0, df["X"] >= 0)):
+                b = _binned(df.loc[mask, "X"], df.loc[mask, column])
+                fig.add_trace(go.Scatter(x=b["x"], y=b["y"], mode="markers", yaxis=axis, name=column,
+                                         marker=dict(symbol=symbol, size=8), legendgroup=column,
+                                         showlegend=side == 0))
+        fig.add_vline(x=0, line_dash="dash", line_color=style.MARKER)
+        fig.update_layout(title=L("kink.plot_title"), xaxis_title="X", yaxis=dict(title="Y"),
+                          yaxis2=dict(title="B", overlaying="y", side="right"), height=380,
+                          margin=dict(t=50, b=30))
+        st.plotly_chart(fig, width="stretch")
+        st.dataframe(estimates_frame(result.rows, L), width="stretch", hide_index=True)
+        st.caption(F("kink.truth", effect=truth["true_effect"], outcome=truth["outcome_kink"]))
+        st.caption(L("kink.caption"))
+        references_caption("rd_kink")
+
+
 def _plots(method: str, result: MethodResult, state: dict, L) -> None:
     d = result.details
     df, m = state["df"], state["mapping"]
@@ -434,6 +479,7 @@ def _plots(method: str, result: MethodResult, state: dict, L) -> None:
         if d["first_stage"] is not None:
             fs = d["first_stage"]
             st.caption(F("methods.rdd_first_stage_caption", jump=fs["jump"], se=fs["se"], f=fs["f"]))
+        _kink_section(L)
     elif method == "synthetic_control":
         paths, tp = d["paths"], d["treatment_period"]
         c1, c2 = st.columns(2)

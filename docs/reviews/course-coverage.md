@@ -44,7 +44,8 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 15 | Synthetic DiD (unit and time weights, placebo variance) | **done 2026-12-14** | `estimators/sdid.py`, `tests/test_course_sdid.py`; row of the synthetic control table |
 | 15 | Generalized synthetic control (interactive fixed effects), matrix completion | **done 2026-12-14** | `estimators/factor_models.py`, `tests/test_course_factor_models.py`; rows of the synthetic control table (placebo SE) and of the staggered table (unit bootstrap SE) |
 | 16-17 | Sharp and fuzzy RD (rdrobust), CJM density test, bandwidth sensitivity | done | `estimators/rdd.py` |
-| 17 | Discrete running variable, kink design, boundary (geographic) RD | absent | |
+| 17 | Regression kink design (sharp with known rule, fuzzy, reduced form; p = 1, 2) | **done 2026-12-15** | `estimators/rd_kink.py` (rdbwselect "mserd" port), `rd_fit(p, deriv)` in `estimators/rdd.py`, `tests/test_course_rd_kink.py`; expander on the RD page |
+| 17 | Discrete running variable, boundary (geographic) RD | absent | |
 | 18-19 | Power, MDE and sample size; Neyman allocation; covariates or blocks (R²), clusters (ICC), noncompliance (LATE) | **done 2026-12-14** | `estimators/power.py`, `tests/test_course_power.py`; design panel on the RCT page |
 | 18-19 | Blocked and matched-pair estimators and their variance, factorial designs | absent | |
 | 20 | Moderation | partial | heterogeneity supplement of the demo study |
@@ -60,6 +61,39 @@ and Lee bounds; equivalence test of pre-trends; Holm and Benjamini-Hochberg;
 power and MDE.
 
 ## Validation notes
+
+### Regression kink design (lecture 17), 2026-12-15
+
+`rd_fit` now takes the polynomial order p and the derivative (rdrobust's
+`deriv`); the kink is the change in the first derivative. Against R 4.6.1
+rdrobust (vce = "hc1") on `tests/data/kink_reference.csv`: conventional and
+robust bias-corrected estimates and SEs at h = 0.5 (sharp p = 1, 2; fuzzy
+p = 2) to 1e-9, and the ported "mserd" bandwidths h and b of rdbwselect
+(p = 1, 2; level and slope; sharp and fuzzy) to 1e-8 relative. The R data:
+
+    set.seed(7); n <- 3000
+    x <- runif(n, -1, 1); b <- 0.5 + 0.8*pmin(x,0) + 0.2*pmax(x,0) + rnorm(n,0,0.05)
+    y <- 1 + 0.5*x + 0.4*x^2 + 1.5*b + rnorm(n,0,0.3)
+
+Coverage of the 95% intervals on 500 kink worlds per row (effect 1.5,
+benefit slopes 0.8 then 0.2, curvature 0.4, noise SD 0.3), each row at its
+own mserd bandwidth:
+
+| Benefit noise | n | Estimator | p | Bias | SD | Robust CI | Conventional CI |
+|---|---|---|---|---|---|---|---|
+| 0 | 3,000 | known rule | 1 | -0.30 | 0.87 | 96.0% | 91.4% |
+| 0 | 3,000 | known rule | 2 | -0.13 | 1.61 | 95.4% | 94.8% |
+| 0 | 10,000 | known rule | 1 | -0.17 | 0.55 | 94.4% | 86.6% |
+| 0 | 10,000 | known rule | 2 | +0.09 | 1.02 | 92.4% | 92.2% |
+| 0.05 | 3,000 | fuzzy | 1 | -0.26 | 0.74 | 96.0% | 94.4% |
+| 0.05 | 3,000 | fuzzy | 2 | -0.04 | 1.75 | 98.4% | 98.8% |
+| 0.05 | 10,000 | fuzzy | 1 | -0.26 | 0.41 | 96.0% | 86.4% |
+| 0.05 | 10,000 | fuzzy | 2 | -0.02 | 0.86 | 95.2% | 97.0% |
+
+The reduced-form rows have the same coverage as the known-rule rows (they
+differ by a constant factor). Local linear fits are biased by the curvature
+and their conventional intervals undercover as n grows; the robust ones do
+not (CCT 2014). Kinks are estimated far less precisely than jumps.
 
 ### Generalized synthetic control and matrix completion (lecture 15), 2026-12-14
 

@@ -178,6 +178,9 @@ _ENTRIES = [
     _a("calonico_cattaneo_titiunik_2014", ["Calonico, S.", "Cattaneo, M. D.", "Titiunik, R."], 2014,
        "Robust nonparametric confidence intervals for regression-discontinuity designs", "Econometrica",
        82, 6, "2295–2326", "10.3982/ECTA11757"),
+    _a("card_lee_pei_weber_2015", ["Card, D.", "Lee, D. S.", "Pei, Z.", "Weber, A."], 2015,
+       "Inference on causal effects in a generalized regression kink design", "Econometrica", 83, 6,
+       "2453–2483", "10.3982/ECTA11224"),
     # --------------------------------------------------- synthetic control
     _a("abadie_gardeazabal_2003", ["Abadie, A.", "Gardeazabal, J."], 2003,
        "The economic costs of conflict: A case study of the Basque Country", "American Economic Review",
@@ -453,6 +456,7 @@ assert len(REFERENCES) == len(_ENTRIES), "duplicate reference key"
 METHOD_REFERENCES: dict[str, tuple[str, ...]] = {
     "did": ("angrist_pischke_2009:ch. 5", "bertrand_duflo_mullainathan_2004"),
     "triple_diff": ("olden_moen_2022",),
+    "rd_kink": ("card_lee_pei_weber_2015", "calonico_cattaneo_titiunik_2014"),
     "conditional_did": ("heckman_ichimura_todd_1997", "abadie_2005", "santanna_zhao_2020"),
     "event_study": ("angrist_pischke_2009:ch. 5", "hartman_hidalgo_2018", "bilinski_hatfield_2026",
                     "dette_schumann_2024"),
