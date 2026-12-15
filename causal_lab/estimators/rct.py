@@ -42,7 +42,8 @@ from estimators.common import (MethodResult, estimate_row, format_summary, norma
                                require_binary, standardized_difference)
 from estimators.bounds import lee_bounds
 from estimators.multiple_testing import family_table
-from utils.i18n import Msg
+from estimators.summary_index import summary_indices
+from utils.i18n import LocalizedError, Msg
 
 IMBALANCE_THRESHOLD = 0.1
 MAX_EXACT = 200_000           # assignments enumerated exactly up to this count
@@ -179,6 +180,10 @@ def estimate_rct(df: pd.DataFrame, outcome_col: str = "Y", treatment_col: str = 
         fam = df[names + [treatment_col]].dropna()
         family = family_table(fam[names].to_numpy(float), fam[treatment_col].to_numpy(int), names)
         result.details["multiple_testing"] = family
+        try:
+            result.details["summary_indices"] = summary_indices(fam, names, treatment_col)
+        except (LocalizedError, np.linalg.LinAlgError):     # e.g. an anchor unrelated to D
+            result.details["summary_indices"] = None
         extra.append(Msg("summary.rct.family", m=len(names), holm=sum(r["p_holm"] <= 0.05 for r in family),
                          rw=sum(r["p_romano_wolf"] <= 0.05 for r in family), bh=sum(r["p_bh"] <= 0.05 for r in family),
                          raw=sum(r["p_raw"] <= 0.05 for r in family)))

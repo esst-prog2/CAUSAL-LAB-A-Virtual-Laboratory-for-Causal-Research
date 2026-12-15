@@ -178,6 +178,10 @@ _ENTRIES = [
     _a("calonico_cattaneo_titiunik_2014", ["Calonico, S.", "Cattaneo, M. D.", "Titiunik, R."], 2014,
        "Robust nonparametric confidence intervals for regression-discontinuity designs", "Econometrica",
        82, 6, "2295–2326", "10.3982/ECTA11757"),
+    _a("anderson_2008", ["Anderson, M. L."], 2008,
+       "Multiple inference and gender differences in the effects of early intervention: A reevaluation of the "
+       "Abecedarian, Perry Preschool, and Early Training Projects", "Journal of the American Statistical Association",
+       103, 484, "1481–1495", "10.1198/016214508000000841"),
     _a("bai_romano_shaikh_2022", ["Bai, Y.", "Romano, J. P.", "Shaikh, A. M."], 2022,
        "Inference in experiments with matched pairs", "Journal of the American Statistical Association", 117, 540,
        "1726–1737", "10.1080/01621459.2021.1883437"),
@@ -477,6 +481,7 @@ assert len(REFERENCES) == len(_ENTRIES), "duplicate reference key"
 METHOD_REFERENCES: dict[str, tuple[str, ...]] = {
     "did": ("angrist_pischke_2009:ch. 5", "bertrand_duflo_mullainathan_2004"),
     "triple_diff": ("olden_moen_2022",),
+    "summary_index": ("anderson_2008",),
     "blocked_designs": ("bai_romano_shaikh_2022", "fogarty_2018", "bai_2022"),
     "mediation": ("imai_keele_yamamoto_2010", "baron_kenny_1986", "acharya_blackwell_sen_2016", "sobel_1982"),
     "rd_kink": ("card_lee_pei_weber_2015", "calonico_cattaneo_titiunik_2014"),

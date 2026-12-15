@@ -302,6 +302,18 @@ def _family_section(result: MethodResult, L) -> None:
     st.dataframe(family_frame(family, L), width="stretch", hide_index=True)
     st.caption(F("mt.caption", m=len(family)))
     references_caption("multiple_testing")
+    index = result.details.get("summary_indices")
+    if index is not None:
+        st.markdown(f"**{L('idx.title')}**")
+        table = index.table.assign(method=[L(f"idx.method.{m}") for m in index.table["method"]])
+        st.dataframe(table.rename(columns={c: L(f"idx.col.{c}") for c in table.columns}).round(4),
+                     width="stretch", hide_index=True)
+        weights = index.weights.rename(columns={c: L(f"idx.method.{c}") if c != "outcome" else L("idx.col.outcome")
+                                                for c in index.weights.columns})
+        st.markdown(f"**{L('idx.weights_title')}**")
+        st.dataframe(weights.round(3), width="stretch", hide_index=True)
+        st.caption(F("idx.caption", draws=index.draws))
+        references_caption("summary_index")
 
 
 def _metrics(result: MethodResult, truth: dict | None, L) -> None:

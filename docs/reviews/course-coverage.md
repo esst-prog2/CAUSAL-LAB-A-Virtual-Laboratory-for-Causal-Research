@@ -53,7 +53,7 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 20 | Mediation (ACME, ANDE, ACDE by sequential g-estimation, Baron-Kenny/Sobel, rho sensitivity) | **done 2026-12-15** | `estimators/mediation.py`, `tests/test_course_mediation.py`; expander on the RCT page |
 | 21 | Interference and spillovers | partial | named as a threat in the diagnosis, no estimator |
 | 22 | Bonferroni, Holm, Romano-Wolf (permutation), Benjamini-Hochberg, Benjamini-Yekutieli | **done 2026-12-14** | `estimators/multiple_testing.py`, `tests/test_course_multiple_testing.py`; RCT with other outcomes |
-| 22 | Summary indices (ICW, latent outcome) | absent | |
+| 22 | Summary indices: sum score, ICW (Anderson 2008, with bootstrap), latent outcome (one-factor MIMIC by ML), inverse regression (Wald with HC2, randomization p-value) | **done 2026-12-15** | `estimators/summary_index.py`, `tests/test_course_summary_index.py`; table under the multiple-testing family on the RCT page |
 | 23 | Attrition and missing data (bounds, MAR) | absent | |
 
 Order chosen for the additions (agent's proposal, to be confirmed): Fisher
@@ -62,6 +62,38 @@ and Lee bounds; equivalence test of pre-trends; Holm and Benjamini-Hochberg;
 power and MDE.
 
 ## Validation notes
+
+### Summary indices (lecture 22), 2026-12-15
+
+The latent-outcome model equals R lavaan (`eta =~ Y1 + ... + Y4; eta ~ D`,
+ML, expected information) to 2e-7 on the effect (lavaan's own optimizer
+tolerance), 1e-8 on its SE and 1e-6 on the loadings
+(`tests/data/latent_reference.csv`); the likelihood gradient is analytic and
+checked numerically. The inverse-regression Wald statistic equals
+statsmodels' HC2. The two recent papers the lecture cites for the latent
+index (Fu & Green 2026) and the inverse regression (Zhang, Li & Ding 2025)
+were not found on Crossref, so they are not in the bibliography; the
+methods follow the lecture's slides.
+
+Rejection rates of each index test at 5%, 500 RCT worlds per cell, four
+outcomes (Y with the effect, Y3 with a third of it, Y2 and Y4 without),
+correlated through a shared factor:
+
+| ATE | n | Sum score | ICW | ICW bootstrap | Latent | Inverse regression (randomization) | Inverse regression (chi-square) |
+|---|---|---|---|---|---|---|---|
+| 0 | 50 | 4.6% | 5.8% | 2.0% | 5.8% | 5.2% | 17.6% |
+| 0 | 100 | 5.4% | 5.6% | 4.8% | 5.4% | 5.6% | 12.2% |
+| 0 | 300 | 5.2% | 5.0% | 4.8% | 4.0% | 4.8% | 6.4% |
+| 0.2 | 300 | 7.6% | 5.4% | 5.6% | 16.0% | 19.0% | 22.4% |
+| 0.4 | 50 | 8.6% | 7.4% | 2.2% | 14.6% | 13.8% | 31.8% |
+| 0.4 | 100 | 8.6% | 6.2% | 4.8% | 20.4% | 20.4% | 32.4% |
+| 0.4 | 300 | 20.6% | 6.4% | 5.4% | 47.8% | 60.2% | 63.8% |
+
+As in the lecture, the inverse regression is the most powerful and ICW the
+least (it up-weights the null outcomes). The chi-square p-value of the
+inverse regression over-rejects in small samples, so the app reports the
+randomization p-value (1,000 re-randomizations); the ICW bootstrap is
+conservative at n = 50.
 
 ### Blocked and matched-pair designs (lectures 18-19), 2026-12-15
 
