@@ -118,6 +118,14 @@ def test_synthetic_control_table_has_factor_model_rows():
     assert lean.details["factor_models"] is None
 
 
+def test_monte_carlo_runs_skip_the_factor_models():
+    from estimators.registry import run_method, virtual_options
+    df, truth = synthetic_control_world(SyntheticControlWorldConfig())
+    light = run_method("synthetic_control", df, dict(truth["roles"]), virtual_options("synthetic_control", truth),
+                       light=True)
+    assert light.details["factor_models"] is None
+
+
 def test_staggered_matrix_completion_without_factors_is_the_imputation_estimator():
     df, _ = generate(VirtualWorldConfig(seed=1, staggered_adoption=True, dynamic_effects="medium",
                                         treatment_heterogeneity="medium"))
