@@ -27,6 +27,7 @@ from estimators.common import Z_95, MethodResult
 from code_generator.methods import code_options, generate_method_code
 from estimators import power
 from estimators.rct import fisher_message
+from estimators.mediation import mediation
 from estimators.rd_kink import estimate_kink
 from estimators.rdd import APP_INFERENCE, INFERENCES
 from estimators.registry import run_method, virtual_options
@@ -365,6 +366,51 @@ def _kink_example(cfg: mw.KinkWorldConfig):
     return df, truth, result
 
 
+@st.cache_data(show_spinner=False, max_entries=8)
+def _mediation_example(cfg: mw.MediationWorldConfig):
+    df, truth = mw.mediation_world(cfg)
+    return truth, mediation(df, "Y", "T", "M", ["X"], ["Z"] if "Z" in df else None, m_ref=truth["m_ref"])
+
+
+def _mediation_section(L) -> None:
+    """Mediation analysis on its own simulated experiment (course lecture 20)."""
+    with st.expander(L("mediation.title")):
+        st.caption(L("mediation.intro"))
+        c = st.columns(4)
+        cfg = mw.MediationWorldConfig(
+            t_on_m=c[0].number_input(L("mediation.t_on_m"), -3.0, 3.0, 1.0, 0.1, key="med_a"),
+            m_on_y=c[1].number_input(L("mediation.m_on_y"), -3.0, 3.0, 0.5, 0.1, key="med_b"),
+            direct=c[2].number_input(L("mediation.direct"), -3.0, 3.0, 0.5, 0.1, key="med_d"),
+            interaction=c[3].number_input(L("mediation.interaction"), -3.0, 3.0, 0.0, 0.1, key="med_tm"),
+            binary_mediator=int(c[0].checkbox(L("mediation.binary"), False, key="med_binary")),
+            error_correlation=c[1].number_input(L("mediation.error_correlation"), -0.9, 0.9, 0.0, 0.1,
+                                                key="med_rho"),
+            post_treatment=c[2].number_input(L("mediation.post_treatment"), 0.0, 3.0, 0.0, 0.1, key="med_z"),
+            n=int(c[3].number_input(L("mediation.n"), 200, 20000, 1000, 100, key="med_n")),
+            seed=int(c[3].number_input(L("mediation.seed"), 0, 10 ** 6, 42, 1, key="med_seed")))
+        truth, result = _mediation_example(cfg)
+        table = result.table.copy()
+        table["truth"] = [truth.get(k) for k in table["estimand"]]
+        table["estimand"] = [L(f"mediation.estimand.{k}") for k in table["estimand"]]
+        st.dataframe(table.rename(columns={c: L(f"mediation.col.{c}") for c in table.columns}).round(4),
+                     width="stretch", hide_index=True)
+        st.caption(F("mediation.caption", draws=result.draws, m=truth["m_ref"]))
+        if result.sensitivity is not None:
+            s = result.sensitivity
+            fig = go.Figure([
+                go.Scatter(x=s["rho"], y=s["ci_high"], mode="lines", line=dict(width=0), showlegend=False),
+                go.Scatter(x=s["rho"], y=s["ci_low"], mode="lines", line=dict(width=0), fill="tonexty",
+                           name=L("common.ci95")),
+                go.Scatter(x=s["rho"], y=s["acme"], mode="lines", name="ACME(rho)")])
+            fig.add_hline(y=0, line_dash="dot", line_color="gray")
+            fig.update_layout(title=L("mediation.sensitivity_title"), xaxis_title="rho", yaxis_title="ACME",
+                              height=340, margin=dict(t=50, b=30))
+            st.plotly_chart(fig, width="stretch")
+            st.caption(F("mediation.sensitivity_caption", rho=result.rho_zero, sobel=result.sobel_se))
+        st.caption(L("mediation.validation"))
+        references_caption("mediation")
+
+
 def _kink_section(L) -> None:
     """Regression kink design on its own simulated benefit schedule (course lecture 17)."""
     with st.expander(L("kink.title")):
@@ -413,6 +459,7 @@ def _plots(method: str, result: MethodResult, state: dict, L) -> None:
                      treated=d["n_treated"], control=d["n_control"]))
         if d.get("fisher"):
             st.caption(R(fisher_message(d["fisher"])) + ". " + L("methods.rct_fisher_note"))
+        _mediation_section(L)
     elif method == "matching":
         c1, c2 = st.columns(2)
         ps = d["propensity"]

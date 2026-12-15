@@ -49,7 +49,7 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 18-19 | Power, MDE and sample size; Neyman allocation; covariates or blocks (R²), clusters (ICC), noncompliance (LATE) | **done 2026-12-14** | `estimators/power.py`, `tests/test_course_power.py`; design panel on the RCT page |
 | 18-19 | Blocked and matched-pair estimators and their variance, factorial designs | absent | |
 | 20 | Moderation | partial | heterogeneity supplement of the demo study |
-| 20 | Mediation (ACME, sequential ignorability) | absent | |
+| 20 | Mediation (ACME, ANDE, ACDE by sequential g-estimation, Baron-Kenny/Sobel, rho sensitivity) | **done 2026-12-15** | `estimators/mediation.py`, `tests/test_course_mediation.py`; expander on the RCT page |
 | 21 | Interference and spillovers | partial | named as a threat in the diagnosis, no estimator |
 | 22 | Bonferroni, Holm, Romano-Wolf (permutation), Benjamini-Hochberg, Benjamini-Yekutieli | **done 2026-12-14** | `estimators/multiple_testing.py`, `tests/test_course_multiple_testing.py`; RCT with other outcomes |
 | 22 | Summary indices (ICW, latent outcome) | absent | |
@@ -61,6 +61,31 @@ and Lee bounds; equivalence test of pre-trends; Holm and Benjamini-Hochberg;
 power and MDE.
 
 ## Validation notes
+
+### Mediation (lecture 20), 2026-12-15
+
+R reference: lavaan (`M ~ a*T + X; Y ~ b*M + T + X; ab := a*b`) gives the
+same a x b (1e-10) and, with ML variances, the same delta-method SE
+(`tests/data/mediation_reference.csv`). The R package mediation is not
+installed. Identities: total = ACME(1) + ANDE(0) = ACME(0) + ANDE(1);
+ACME(rho = 0) = a x b; ACME(rho~) = 0. True values in the simulations are
+sample averages of the potential outcomes Y(t, M(t')).
+
+300 simulated experiments per scenario (n = 1,000, a = 1, b = 0.5, direct
+0.5), percentile bootstrap intervals (1,000 draws):
+
+| Scenario | Total | ACME(1) | ACME(0) | ANDE(1) | ANDE(0) | ACDE |
+|---|---|---|---|---|---|---|
+| Sequential ignorability holds | 97.0% | 95.7% | 94.3% | 95.0% | 94.0% | 95.0% |
+| T x M interaction 0.4 | 97.0% | 95.0% | 94.3% | 95.3% | 95.0% | 95.0% |
+| Binary mediator, interaction 0.4 | 97.0% | 95.7% | 95.3% | 96.0% | 95.7% | 97.0% |
+| M and Y errors correlated 0.5 | 96.3% | 0% (bias +0.50) | 0% | 0% (bias -0.50) | 0% | 0% (bias -0.50) |
+| Post-treatment confounder Z | 95.7% | 2.0% (bias +0.30) | 2.0% | 9.3% (bias -0.30) | 11.3% | 94.7% |
+
+With correlated errors, the sensitivity curve evaluated at the true rho
+(0.5) covered the ACME 94.7% (bias +0.001). The Baron & Kenny product a x b
+with its Sobel interval covered 95.0% without interaction, 2.0% with one
+(it then targets neither ACME).
 
 ### Regression kink design (lecture 17), 2026-12-15
 

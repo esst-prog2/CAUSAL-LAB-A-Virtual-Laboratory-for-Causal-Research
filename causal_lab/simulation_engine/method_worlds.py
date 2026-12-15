@@ -375,3 +375,58 @@ def kink_world(cfg: KinkWorldConfig) -> tuple[pd.DataFrame, dict]:
     return df, dict(true_effect=float(cfg.effect), rule_kink=float(cfg.slope_above - cfg.slope_below),
                     outcome_kink=float(cfg.effect * (cfg.slope_above - cfg.slope_below)), cutoff=0.0)
 
+
+# --------------------------------------------------------------------------
+# Mediation (course lecture 20)
+# --------------------------------------------------------------------------
+@dataclass
+class MediationWorldConfig:
+    n: int = 1000
+    t_on_m: float = 1.0                 # a: effect of T on M
+    m_on_y: float = 0.5                 # b: effect of M on Y
+    direct: float = 0.5                 # d: effect of T on Y not through M
+    interaction: float = 0.0            # effect of T x M on Y
+    binary_mediator: int = 0            # 1: M = 1(latent mediator > 0.5)
+    error_correlation: float = 0.0      # corr of the M and Y errors: unmeasured M-Y confounder
+    post_treatment: float = 0.0         # T -> Z, and Z -> M and Z -> Y: a post-treatment confounder
+    seed: int = 42
+
+
+def mediation_world(cfg: MediationWorldConfig) -> tuple[pd.DataFrame, dict]:
+    """Randomized T, covariate X, mediator M, outcome Y; optional post-treatment
+    confounder Z. The true effects are sample averages of the potential
+    outcomes Y(t, M(t')) computed with each unit's own errors (Z following t
+    in Y(t, m), the convention of the natural effects)."""
+    rng = np.random.default_rng(cfg.seed)
+    n = cfg.n
+    x = rng.normal(0, 1, n)
+    t = rng.binomial(1, 0.5, n).astype(float)
+    e_m = rng.normal(0, 1, n)
+    e_y = cfg.error_correlation * e_m + np.sqrt(1 - cfg.error_correlation ** 2) * rng.normal(0, 1, n)
+    e_z = rng.normal(0, 1, n)
+    z_of = lambda tt: cfg.post_treatment * tt + e_z                                          # noqa: E731
+
+    def m_of(tt):
+        latent = 0.5 + cfg.t_on_m * tt + 0.5 * x + 0.5 * cfg.post_treatment * z_of(tt) + e_m
+        return (latent > 0.5).astype(float) if cfg.binary_mediator else latent
+
+    def y_of(tt, mm):
+        return (1 + cfg.direct * tt + cfg.m_on_y * mm + cfg.interaction * tt * mm + 0.5 * x
+                + 0.5 * cfg.post_treatment * z_of(tt) + e_y)
+
+    m1, m0 = m_of(1.0), m_of(0.0)
+    m = np.where(t == 1, m1, m0)
+    y = y_of(t, m)
+    m_ref = float(np.median(m))
+    truth = dict(total=float(np.mean(y_of(1.0, m1) - y_of(0.0, m0))),
+                 acme_1=float(np.mean(y_of(1.0, m1) - y_of(1.0, m0))),
+                 acme_0=float(np.mean(y_of(0.0, m1) - y_of(0.0, m0))),
+                 ande_1=float(np.mean(y_of(1.0, m1) - y_of(0.0, m1))),
+                 ande_0=float(np.mean(y_of(1.0, m0) - y_of(0.0, m0))),
+                 acde=float(np.mean(y_of(1.0, np.full(n, m_ref)) - y_of(0.0, np.full(n, m_ref)))),
+                 m_ref=m_ref)
+    df = pd.DataFrame({"T": t, "M": m, "Y": y, "X": x})
+    if cfg.post_treatment:
+        df["Z"] = z_of(t)
+    return df, truth
+
