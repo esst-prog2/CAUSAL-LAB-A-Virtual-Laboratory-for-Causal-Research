@@ -47,7 +47,8 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 17 | Regression kink design (sharp with known rule, fuzzy, reduced form; p = 1, 2) | **done 2026-12-15** | `estimators/rd_kink.py` (rdbwselect "mserd" port), `rd_fit(p, deriv)` in `estimators/rdd.py`, `tests/test_course_rd_kink.py`; expander on the RD page |
 | 17 | Discrete running variable, boundary (geographic) RD | absent | |
 | 18-19 | Power, MDE and sample size; Neyman allocation; covariates or blocks (R²), clusters (ICC), noncompliance (LATE) | **done 2026-12-14** | `estimators/power.py`, `tests/test_course_power.py`; design panel on the RCT page |
-| 18-19 | Blocked and matched-pair estimators and their variance, factorial designs | absent | |
+| 18-19 | Blocked (Neyman by block, block fixed effects) and matched-pair estimators (paired, Fogarty 2018, Bai-Romano-Shaikh 2022 SEs), matched quartets | **done 2026-12-15** | `estimators/blocked.py`, `tests/test_course_blocked.py`; design simulation on the RCT page |
+| 18-19 | Factorial designs, cluster-randomized matched pairs | absent | |
 | 20 | Moderation | partial | heterogeneity supplement of the demo study |
 | 20 | Mediation (ACME, ANDE, ACDE by sequential g-estimation, Baron-Kenny/Sobel, rho sensitivity) | **done 2026-12-15** | `estimators/mediation.py`, `tests/test_course_mediation.py`; expander on the RCT page |
 | 21 | Interference and spillovers | partial | named as a threat in the diagnosis, no estimator |
@@ -61,6 +62,32 @@ and Lee bounds; equivalence test of pre-trends; Holm and Benjamini-Hochberg;
 power and MDE.
 
 ## Validation notes
+
+### Blocked and matched-pair designs (lectures 18-19), 2026-12-15
+
+R reference: estimatr (difference_in_means with blocks; lm_robust with block
+fixed effects and HC2) on `tests/data/blocked_reference.csv`: the blocked
+estimate and Neyman SE, the paired SE and the fixed-effects SE agree to
+1e-10. Fogarty's SE with an intercept only is the paired SE; the
+pairs-of-pairs formula is checked by hand. Simulation of the lecture's
+example (X ~ N(0, 1), Y(0) = X + e, Y(1) = Y(0) + 0.5 + gamma X), 2,000
+samples of 200 units, each assigned four ways:
+
+| Design | SE | gamma = 1.5: SD around SATE | Mean SE | Coverage SATE | Coverage tau | gamma = 0: coverage |
+|---|---|---|---|---|---|---|
+| Complete | Neyman | 0.286 | 0.304 | 96.3% | 95.0% | 95.6% |
+| Blocks (quartiles) | Neyman by block | 0.170 | 0.174 | 95.3% | 91.2% | 95.0% |
+| Blocks (quartiles) | Block FE, HC2 | 0.170 | 0.200 | 98.0% | 95.0% | 94.9% |
+| Quartets | Neyman by block | 0.143 | 0.142 | 94.2% | 88.2% | 94.3% |
+| Quartets | Block FE, HC2 | 0.143 | 0.187 | 98.8% | 95.8% | 94.8% |
+| Pairs | Paired | 0.146 | 0.206 | 99.0% | 97.8% | 93.6% |
+| Pairs | Fogarty | 0.146 | 0.142 | 93.6% | 87.9% | 93.7% |
+| Pairs | Bai, Romano & Shaikh | 0.146 | 0.176 | 98.0% | 94.3% | 93.2% |
+
+The design-based variances (Neyman by block, Fogarty) refer to the sample
+average effect and undercover tau when effects vary with X, because the
+sample average itself varies across samples; Bai, Romano & Shaikh's refers
+to tau. The paired SE is conservative for both, as the lecture shows.
 
 ### Mediation (lecture 20), 2026-12-15
 

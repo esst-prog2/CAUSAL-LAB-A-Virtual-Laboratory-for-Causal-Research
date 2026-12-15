@@ -27,6 +27,7 @@ from estimators.common import Z_95, MethodResult
 from code_generator.methods import code_options, generate_method_code
 from estimators import power
 from estimators.rct import fisher_message
+from estimators.blocked import design_study
 from estimators.mediation import mediation
 from estimators.rd_kink import estimate_kink
 from estimators.rdd import APP_INFERENCE, INFERENCES
@@ -411,6 +412,34 @@ def _mediation_section(L) -> None:
         references_caption("mediation")
 
 
+@st.cache_data(show_spinner=False, max_entries=8)
+def _design_study(n: int, tau: float, gamma: float, reps: int, seed: int) -> pd.DataFrame:
+    return design_study(n=n, tau=tau, gamma=gamma, reps=reps, seed=seed)
+
+
+def _design_section(L) -> None:
+    """Blocked and matched-pair designs (course lectures 18-19)."""
+    with st.expander(L("design.title")):
+        st.caption(L("design.intro"))
+        c = st.columns(5)
+        n = int(c[0].number_input(L("design.n"), 40, 2000, 200, 4, key="design_n"))
+        tau = c[1].number_input(L("design.tau"), -3.0, 3.0, 0.5, 0.1, key="design_tau")
+        gamma = c[2].number_input(L("design.gamma"), -3.0, 3.0, 1.5, 0.1, key="design_gamma")
+        reps = int(c[3].number_input(L("design.reps"), 50, 2000, 300, 50, key="design_reps"))
+        seed = int(c[4].number_input(L("design.seed"), 0, 10 ** 6, 0, 1, key="design_seed"))
+        try:
+            table = _design_study(n - n % 4, tau, gamma, reps, seed)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        table = table.assign(design=[L(f"design.design.{v}") for v in table["design"]],
+                             se_type=[L(f"design.se.{v}") for v in table["se_type"]])
+        st.dataframe(table.rename(columns={col: L(f"design.col.{col}") for col in table.columns}).round(3),
+                     width="stretch", hide_index=True)
+        st.caption(L("design.caption"))
+        references_caption("blocked_designs")
+
+
 def _kink_section(L) -> None:
     """Regression kink design on its own simulated benefit schedule (course lecture 17)."""
     with st.expander(L("kink.title")):
@@ -460,6 +489,7 @@ def _plots(method: str, result: MethodResult, state: dict, L) -> None:
         if d.get("fisher"):
             st.caption(R(fisher_message(d["fisher"])) + ". " + L("methods.rct_fisher_note"))
         _mediation_section(L)
+        _design_section(L)
     elif method == "matching":
         c1, c2 = st.columns(2)
         ps = d["propensity"]
