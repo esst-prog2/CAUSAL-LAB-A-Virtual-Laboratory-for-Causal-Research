@@ -16,9 +16,13 @@ from datetime import datetime
 from causal_engine.question_analysis import ELEMENTS
 from causal_engine.recommendation import NEEDS_INFO, recommended
 from code_generator.generator import CodeGenParams, generate_all
+from estimators.conditional_did import conditional_did, time_invariant_covariates
 from estimators.did import estimate_did
+from estimators.factor_models import factor_label, factor_staggered
+from estimators.imputation_did import did_m, imputation_did
 from estimators.event_study import estimate_event_study
 from estimators.staggered_did import SMALL_COHORT, estimate_staggered_did
+from estimators.sun_abraham import estimate_sun_abraham
 from robustness_engine.robustness import run_robustness_battery
 from robustness_engine.stress_test import run_stress_test
 from utils import reproducibility, session_data
@@ -208,6 +212,23 @@ def build_report(state, lang: str, now: datetime | None = None) -> Report:
             references(*METHOD_REFERENCES["did"])
             if staggered:
                 add(Paragraph(L("estimation.staggered_warning"), emphasis=True))
+            covariates = [] if staggered else time_invariant_covariates(df)
+            if covariates:
+                try:
+                    cdid = conditional_did(df, treatment_period, covariates)
+                except LocalizedError as exc:
+                    add(Paragraph(R(exc.msg), emphasis=True))
+                    cdid = None
+                if cdid is not None:
+                    add(Heading(L("cdid.title"), 2))
+                    add(Paragraph(L("cdid.intro")))
+                    add(Table([L("tbl.col.estimand"), L("tbl.col.estimator"), L("tbl.col.estimate"), L("tbl.col.se"),
+                               L("common.ci95"), L("tbl.col.p"), "N"],
+                              [[L(f"tbl.estimand.{e['estimand']}"), R(e["estimator"]), _num(e["estimate"]),
+                                _num(e["se"]), f"[{_num(e['ci_low'], 3)}, {_num(e['ci_high'], 3)}]",
+                                _num(e["p_value"]), str(e["n"])] for e in cdid["rows"]]))
+                    add(Paragraph(F("cdid.caption", n=cdid["n_units"], treated=cdid["n_treated"])))
+                    references(*METHOD_REFERENCES["conditional_did"])
 
         es = estimate_event_study(df, fixed_treatment_period=None if staggered else treatment_period)
         add(Heading(L("event_study.title"), 2))
@@ -215,6 +236,12 @@ def build_report(state, lang: str, now: datetime | None = None) -> Report:
                   [[str(int(r.rel_period)), _num(r.estimate), _num(r.se), f"[{_num(r.ci_low, 3)}, {_num(r.ci_high, 3)}]"]
                    for r in es.coefficients.itertuples()]))
         add(Paragraph(L("event_study.caption"), emphasis=True))
+        if es.pretrend_p == es.pretrend_p:
+            add(Paragraph(F("event_study.joint_test", f=es.pretrend_f, q=es.pretrend_df[0], g=es.pretrend_df[1],
+                            p=es.pretrend_p)))
+        if es.equivalence_bound == es.equivalence_bound and did is not None and did.att != 0:
+            add(Paragraph(F("event_study.equivalence", c=es.equivalence_bound,
+                            share=es.equivalence_bound / abs(did.att))))
         references(*METHOD_REFERENCES["event_study"])
 
         if staggered:
@@ -224,12 +251,31 @@ def build_report(state, lang: str, now: datetime | None = None) -> Report:
             except LocalizedError as exc:
                 add(Paragraph(R(exc.msg), emphasis=True))
             else:
+                try:
+                    sa = estimate_sun_abraham(df)
+                except LocalizedError:
+                    sa = None
+                extra = []
+                for fn, label, attr in ((imputation_did, "est.did_imputation", "att"), (did_m, "est.did_m", "estimate")):
+                    try:
+                        r = fn(df)
+                        extra.append([L(label), _num(getattr(r, attr)), _num(r.se)])
+                    except LocalizedError:
+                        pass
+                try:
+                    extra += [[factor_label(name, r).render(lang), _num(r.att), _num(r.se)]
+                              for name, r in factor_staggered(df).items()]
+                except LocalizedError:
+                    pass
                 add(Table([L("staggered.col.estimator"), "ATT", L("common.se")],
                           [[L("staggered.cs"), _num(cs.att), _num(cs.se)]]
+                          + ([[L("staggered.sa"), _num(sa.att), _num(sa.se)]] if sa is not None else [])
+                          + extra
                           + ([[L("staggered.twfe"), _num(did.att), _num(did.se)]] if did is not None else [])
                           + ([[L("common.true_att"), _num(truth["true_att"]), ""]] if truth is not None else [])))
                 add(Paragraph(F("staggered.details", cohorts=cs.n_cohorts, units=cs.n_units,
                                 comparison=L(f"staggered.comparison.{cs.comparison}"))))
+                add(Paragraph(L("staggered.estimators_note")))
                 if cs.n_always_treated:
                     add(Paragraph(F("staggered.always_treated", n=cs.n_always_treated)))
                 if cs.min_cohort_size < SMALL_COHORT:
@@ -271,6 +317,36 @@ def build_report(state, lang: str, now: datetime | None = None) -> Report:
                 rows += [[L("methods.true_effect"), _num(data["truth"]["true_effect"])],
                          [L("common.bias"), f"{result.estimate - data['truth']['true_effect']:+.4f}"]]
             add(Table([L("report.col.item"), L("report.col.value")], rows))
+            if result.details.get("estimates"):
+                add(Paragraph(L("tbl.title"), emphasis=True))
+                add(Table([L("tbl.col.estimand"), L("tbl.col.estimator"), L("tbl.col.estimate"), L("tbl.col.se"),
+                           L("common.ci95"), L("tbl.col.p"), "N"],
+                          [[L(f"tbl.estimand.{e['estimand']}"), R(e["estimator"]), _num(e["estimate"]), _num(e["se"]),
+                            f"[{_num(e['ci_low'], 3)}, {_num(e['ci_high'], 3)}]" if e["ci_low"] is not None else "",
+                            _num(e["p_value"]), "" if e["n"] is None else str(e["n"])]
+                           for e in result.details["estimates"]]))
+                add(Paragraph(L("tbl.caption")))
+            if result.details.get("manski"):
+                m = result.details["manski"]
+                add(Paragraph(L("bounds.manski_title"), emphasis=True))
+                add(Table([L("bounds.col.assumption"), L("bounds.col.lower"), L("bounds.col.upper"), L("bounds.col.ci")],
+                          [[L(f"bounds.assumption.{a}"), "" if b["empty"] else _num(b["low"]),
+                            "" if b["empty"] else _num(b["high"]),
+                            L("bounds.empty") if b["empty"] else f"[{_num(b['ci_low'], 3)}, {_num(b['ci_high'], 3)}]"]
+                           for a, b in m["bounds"].items()]))
+                add(Paragraph(F("bounds.manski_caption", low=m["y_min"], high=m["y_max"])))
+            if result.details.get("multiple_testing"):
+                fam = result.details["multiple_testing"]
+                cols = ("p_raw", "p_bonferroni", "p_holm", "p_romano_wolf", "p_bh", "p_by")
+                add(Paragraph(L("mt.title"), emphasis=True))
+                add(Table([L("mt.col.outcome"), L("tbl.col.estimate"), L("tbl.col.se")] + [L(f"mt.col.{c}") for c in cols],
+                          [[r["outcome"], _num(r["estimate"]), _num(r["se"])] + [_num(r[c]) for c in cols] for r in fam]))
+                add(Paragraph(F("mt.caption", m=len(fam))))
+            if result.details.get("lee"):
+                lee = result.details["lee"]
+                add(Paragraph(L("bounds.lee_title"), emphasis=True))
+                add(Paragraph(F("bounds.lee_caption", missing=lee["n_missing"], p1=lee["p1"], p0=lee["p0"], q=lee["q"],
+                                trimmed=L(f"bounds.trimmed.{lee['trimmed']}"))))
             for line in result.summary_lines[1:]:
                 add(Paragraph(R(line)))
             for warning in result.warnings:

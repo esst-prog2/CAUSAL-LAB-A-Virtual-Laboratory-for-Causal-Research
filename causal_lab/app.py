@@ -34,7 +34,14 @@ from code_generator.generator import CodeGenParams, generate_all
 from estimators.did import estimate_did
 from estimators.event_study import estimate_event_study
 from estimators.honest_did import breakdown_m, sensitivity
+from estimators.bacon import bacon_decomposition
+from estimators.conditional_did import conditional_did, time_invariant_covariates
+from estimators.triple_diff import triple_difference
+from estimators.factor_models import factor_row, factor_staggered
+from estimators.imputation_did import did_m, imputation_did
+from simulation_engine.method_worlds import DDDWorldConfig, ddd_world
 from estimators.staggered_did import SMALL_COHORT, estimate_staggered_did
+from estimators.sun_abraham import estimate_sun_abraham
 from report_engine.builder import build_report
 from report_engine.render import FORMATS, render_report, to_markdown
 from robustness_engine.robustness import run_robustness_battery
@@ -45,12 +52,13 @@ from simulation_engine.monte_carlo import run_monte_carlo
 from ui.data_sources_page import render as render_data_sources_page
 from ui.draw_trends import draw_trends
 from ui.demo_page import pretest_headline, render as render_demo_page
-from ui.methods_page import render as render_methods_page
+from ui.methods_page import estimates_frame, render as render_methods_page
+from estimators.common import estimate_row
 from ui import question_panel, style
 from ui.page_text import F, R, error_text, references_caption
 from ui.theory_page import render as render_theory_page
 from ui.guide_page import render as render_guide_page
-from utils.i18n import LocalizedError, t, tf
+from utils.i18n import LocalizedError, Msg, t, tf
 from utils.project_file import EXTENSION, apply_project, load_project, project_file_name, save_project
 from utils import deployment, reproducibility, session_data
 from utils.real_data import load_card_krueger
@@ -166,6 +174,110 @@ def cached_honest(df: pd.DataFrame, treatment_period: int):
 @st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
 def cached_staggered_did(df: pd.DataFrame):
     return estimate_staggered_did(df)
+
+
+@st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
+def cached_sun_abraham(df: pd.DataFrame):
+    return estimate_sun_abraham(df)
+
+
+@st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
+def cached_imputation(df: pd.DataFrame):
+    return imputation_did(df)
+
+
+@st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
+def cached_did_m(df: pd.DataFrame):
+    return did_m(df)
+
+
+@st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
+def cached_factor_staggered(df: pd.DataFrame):
+    return factor_staggered(df)
+
+
+@st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
+def cached_bacon(df: pd.DataFrame):
+    return bacon_decomposition(df)
+
+
+@st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
+def cached_conditional_did(df: pd.DataFrame, treatment_period: int, covariates: tuple[str, ...]):
+    return conditional_did(df, treatment_period, list(covariates))
+
+
+def conditional_did_section(df: pd.DataFrame, treatment_period: int, staggered: bool, truth: dict | None) -> None:
+    """DiD under parallel trends conditional on covariates (course lecture 12)."""
+    st.subheader(L("cdid.title"), anchor=False)
+    st.caption(L("cdid.intro"))
+    if staggered:
+        st.info(L("cdid.staggered_na"))
+        return
+    candidates = time_invariant_covariates(df)
+    if not candidates:
+        st.info(L("cdid.none"))
+        return
+    chosen = st.multiselect(L("cdid.covariates"), candidates, default=candidates, key="cdid_covariates")
+    if not chosen:
+        return
+    try:
+        out = cached_conditional_did(df, treatment_period, tuple(chosen))
+    except LocalizedError as exc:
+        st.error(error_text(exc))
+        return
+    st.dataframe(estimates_frame(out["rows"], L), width="stretch", hide_index=True)
+    if truth is not None:
+        st.caption(F("staggered.true_att", value=truth["true_att"]))
+    st.caption(F("cdid.caption", n=out["n_units"], treated=out["n_treated"]))
+    references_caption("conditional_did")
+
+
+@st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
+def cached_ddd_example(effect: float, state_trend: float, group_trend: float, seed: int):
+    df, truth = ddd_world(DDDWorldConfig(effect=effect, state_trend=state_trend, group_trend=group_trend, seed=seed))
+    return triple_difference(df, truth["treatment_period"])
+
+
+def ddd_section() -> None:
+    """Triple differences on their own simulated data (course lecture 12)."""
+    with st.expander(L("ddd.title")):
+        st.caption(L("ddd.intro"))
+        c1, c2, c3, c4 = st.columns(4)
+        effect = c1.number_input(L("ddd.effect"), -5.0, 5.0, 1.0, 0.1, key="ddd_effect")
+        state_trend = c2.number_input(L("ddd.state_trend"), -1.0, 1.0, 0.1, 0.01, key="ddd_state_trend")
+        group_trend = c3.number_input(L("ddd.group_trend"), -1.0, 1.0, 0.1, 0.01, key="ddd_group_trend")
+        seed = int(c4.number_input(L("ddd.seed"), 0, 10 ** 6, 42, 1, key="ddd_seed"))
+        out = cached_ddd_example(effect, state_trend, group_trend, seed)
+        st.dataframe(estimates_frame(out["rows"], L), width="stretch", hide_index=True)
+        st.caption(F("ddd.caption", df=out["n_states"] - 1))
+        references_caption("triple_diff")
+
+
+def bacon_section(df: pd.DataFrame) -> None:
+    """Goodman-Bacon decomposition of the TWFE coefficient (course lecture 13)."""
+    st.markdown(f"**{L('bacon.title')}**")
+    try:
+        bd = cached_bacon(df)
+    except LocalizedError as exc:
+        st.error(error_text(exc))
+        return
+    table = bd.by_kind.assign(kind=[L(f"bacon.kind.{k}") for k in bd.by_kind["kind"]])
+    st.dataframe(table.rename(columns={"kind": L("bacon.col.kind"), "weight": L("bacon.col.weight"),
+                                       "estimate": L("bacon.col.estimate")}).round(4),
+                 width="stretch", hide_index=True)
+    fig = go.Figure()
+    for kind, symbol in zip(("treated_vs_never", "earlier_vs_later", "later_vs_earlier"),
+                            ("circle", "triangle-up", "x")):
+        part = bd.comparisons[bd.comparisons["kind"] == kind]
+        if len(part):
+            fig.add_trace(go.Scatter(x=part["weight"], y=part["estimate"], mode="markers",
+                                     marker=dict(symbol=symbol, size=10), name=L(f"bacon.kind.{kind}")))
+    fig.add_hline(y=bd.twfe, line_dash="dot", line_color="gray", annotation_text=L("staggered.twfe"))
+    fig.update_layout(title=L("bacon.plot_title"), xaxis_title=L("bacon.col.weight"),
+                      yaxis_title=L("bacon.col.estimate"), height=380)
+    st.plotly_chart(fig, width="stretch")
+    forbidden = float(bd.by_kind.loc[bd.by_kind["kind"] == "later_vs_earlier", "weight"].sum())
+    st.caption(F("bacon.caption", twfe=bd.twfe, n=len(bd.comparisons), forbidden=forbidden, gap=bd.identity_gap))
 
 
 @st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
@@ -805,6 +917,8 @@ elif page == "estimation":
                 st.code(F("estimation.summary", att=result.att, se=result.se, t=result.t_stat,
                           p=result.p_value, lo=result.ci_low, hi=result.ci_high), language="text")
                 references_caption("did")
+                conditional_did_section(df, treatment_period, staggered, truth)
+                ddd_section()
 
         with tab2:
             # Staggered adoption: each unit's own adoption period is
@@ -828,6 +942,10 @@ elif page == "estimation":
             if pd.notna(es.pretrend_p):
                 st.caption(F("event_study.joint_test", f=es.pretrend_f, q=es.pretrend_df[0], g=es.pretrend_df[1],
                              p=es.pretrend_p))
+            if pd.notna(es.equivalence_bound):
+                att_ref = abs(cached_did(df).att)
+                st.caption(F("event_study.equivalence", c=es.equivalence_bound,
+                             share=es.equivalence_bound / att_ref if att_ref > 0 else float("nan")))
             references_caption("event_study")
             honest_section(df, treatment_period, staggered)
 
@@ -843,11 +961,43 @@ elif page == "estimation":
                 c1.metric(L("common.estimated_att"), f"{cs.att:.4f}")
                 c2.metric(F("staggered.se_label", df=cs.df) if cs.inference == "analytic" else L("staggered.bootstrap_se"), f"{cs.se:.4f}")
                 c3.metric(L("common.ci95"), f"[{cs.ci_low:.3f}, {cs.ci_high:.3f}]")
-                rows = [{L("staggered.col.estimator"): L("staggered.twfe"), "ATT": cached_did(df).att},
-                        {L("staggered.col.estimator"): L("staggered.cs"), "ATT": cs.att}]
+                did = cached_did(df)
+                rows = [estimate_row("att", Msg("est.did_twfe"), did.att, did.se, did.ci_low, did.ci_high,
+                                     did.p_value, n=did.n_units)]
+                if did.wild_p is not None:
+                    rows.append(estimate_row("att", Msg("est.did_twfe_wild", draws=did.wild_draws), did.att,
+                                             p_value=did.wild_p, n=did.n_units))
+                rows.append(estimate_row("att", Msg("est.did_cs", comparison=Msg(f"staggered.comparison.{cs.comparison}")),
+                                         cs.att, cs.se, cs.ci_low, cs.ci_high, cs.p_value, n=cs.n_units))
+                try:
+                    sa = cached_sun_abraham(df)
+                except LocalizedError as exc:
+                    sa = None
+                    st.caption(error_text(exc))
+                if sa is not None:
+                    rows.append(estimate_row("att", Msg("est.did_sa"), sa.att, sa.se, sa.ci_low, sa.ci_high,
+                                             sa.p_value, n=sa.n_units))
+                for fn, build in ((cached_imputation, lambda r: estimate_row(
+                                      "att", Msg("est.did_imputation"), r.att, r.se, r.ci_low, r.ci_high, r.p_value,
+                                      n=r.n_units)),
+                                  (cached_did_m, lambda r: estimate_row(
+                                      "att_switch", Msg("est.did_m"), r.estimate, r.se, r.ci_low, r.ci_high,
+                                      r.p_value, n=r.n_switchers))):
+                    try:
+                        rows.append(build(fn(df)))
+                    except LocalizedError as exc:
+                        st.caption(error_text(exc))
+                try:
+                    factor_rows = cached_factor_staggered(df)
+                except LocalizedError as exc:
+                    factor_rows = {}
+                    st.caption(error_text(exc))
+                rows.extend(factor_row(name, r) for name, r in factor_rows.items())
+                st.markdown(f"**{L('tbl.title')}**")
+                st.dataframe(estimates_frame(rows, L), width="stretch", hide_index=True)
+                st.caption(L("staggered.estimators_note"))
                 if truth is not None:
-                    rows.append({L("staggered.col.estimator"): L("common.true_att"), "ATT": truth["true_att"]})
-                st.dataframe(pd.DataFrame(rows).round(4), width="stretch", hide_index=True)
+                    st.caption(F("staggered.true_att", value=truth["true_att"]))
                 st.caption(F("staggered.details", cohorts=cs.n_cohorts, units=cs.n_units,
                              comparison=L(f"staggered.comparison.{cs.comparison}")))
                 references_caption("staggered")
@@ -862,11 +1012,20 @@ elif page == "estimation":
                     x=es_cs["rel_period"], y=es_cs["estimate"],
                     error_y=dict(type="data", array=es_cs["ci_high"] - es_cs["estimate"], visible=True),
                     mode="markers+lines", name=L("staggered.cs")))
+                if sa is not None:
+                    es_sa = sa.event_study
+                    fig.add_trace(go.Scatter(
+                        x=es_sa["rel_period"] + 0.15, y=es_sa["estimate"],
+                        error_y=dict(type="data", array=es_sa["ci_high"] - es_sa["estimate"], visible=True),
+                        mode="markers+lines", line=dict(dash="dash"), name=L("staggered.sa")))
                 fig.add_hline(y=0, line_dash="dot", line_color="gray")
                 fig.add_vline(x=-0.5, line_dash="dash", line_color=style.MARKER, annotation_text=L("common.treatment"))
                 fig.update_layout(title=L("staggered.event_title"), xaxis_title=L("event_study.x_axis"),
                                   yaxis_title=L("event_study.y_axis"), height=400)
                 st.plotly_chart(fig, width="stretch")
+                if sa is not None:
+                    st.caption(F("staggered.sa_caption", clusters=sa.n_clusters))
+            bacon_section(df)
 
 # --------------------------------------------------------------------------
 # GUIDED DEMO (simulation study and Card & Krueger replication)

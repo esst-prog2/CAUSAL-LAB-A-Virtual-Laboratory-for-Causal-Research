@@ -25,6 +25,12 @@ import streamlit as st
 
 from estimators.common import Z_95, MethodResult
 from code_generator.methods import code_options, generate_method_code
+from estimators import power
+from estimators.rct import fisher_message
+from estimators.blocked import design_study
+from estimators.interference import network_experiment, two_stage
+from estimators.mediation import mediation
+from estimators.rd_kink import estimate_kink
 from estimators.rdd import APP_INFERENCE, INFERENCES
 from estimators.registry import run_method, virtual_options
 from robustness_engine.method_stress import run_method_stress_test
@@ -55,7 +61,8 @@ METHODS: dict[str, MethodSpec] = {
     "rct": MethodSpec(mw.RCTWorldConfig, mw.rct_world,
                       (Param("n", 50, 20000, 50), Param("ate", -5.0, 5.0, 0.1),
                        Param("effect_heterogeneity", 0.0, 3.0, 0.1), Param("covariate_strength", 0.0, 3.0, 0.1),
-                       Param("share_treated", 0.1, 0.9, 0.05))),
+                       Param("share_treated", 0.1, 0.9, 0.05), Param("attrition", 0.0, 0.8, 0.05),
+                       Param("other_outcomes", 0, 10, 1))),
     "matching": MethodSpec(mw.MatchingWorldConfig, mw.matching_world,
                            (Param("n", 100, 20000, 100), Param("att", -5.0, 5.0, 0.1),
                             Param("confounding_strength", 0.0, 3.0, 0.1),
@@ -73,7 +80,8 @@ METHODS: dict[str, MethodSpec] = {
                                      Param("noise_sd", 0.0, 3.0, 0.05), Param("n_covariates", 0, 10, 1))),
     "dml": MethodSpec(mw.DMLWorldConfig, mw.dml_world,
                       (Param("n", 200, 10000, 100), Param("theta", -5.0, 5.0, 0.1),
-                       Param("n_covariates", 3, 50, 1), Param("nonlinearity", 0.0, 3.0, 0.1))),
+                       Param("n_covariates", 3, 50, 1), Param("nonlinearity", 0.0, 3.0, 0.1),
+                       Param("binary_treatment", 0, 1, 1), Param("heterogeneity", 0.0, 2.0, 0.1))),
     "its": MethodSpec(mw.ITSWorldConfig, mw.its_world,
                       (Param("n_pre", 3, 300, 1), Param("n_post", 2, 300, 1), Param("level_change", -10.0, 10.0, 0.1),
                        Param("slope_change", -2.0, 2.0, 0.05), Param("pre_trend", -2.0, 2.0, 0.05),
@@ -195,6 +203,120 @@ def _upload_inputs(method: str, state: dict, L) -> None:
 # --------------------------------------------------------------------------
 # Results
 # --------------------------------------------------------------------------
+def estimates_frame(rows: list[dict], L) -> pd.DataFrame:
+    """The full estimation table, translated, numbers rounded for display."""
+    def num(v, digits=4):
+        return "" if v is None or not np.isfinite(v) else f"{v:.{digits}f}"
+    out = []
+    for r in rows:
+        ci = "" if r["ci_low"] is None else f"[{num(r['ci_low'], 3)}, {num(r['ci_high'], 3)}]"
+        out.append({L("tbl.col.estimand"): L(f"tbl.estimand.{r['estimand']}"), L("tbl.col.estimator"): R(r["estimator"]),
+                    L("tbl.col.estimate"): num(r["estimate"]), L("tbl.col.se"): num(r["se"]), L("common.ci95"): ci,
+                    L("tbl.col.p"): num(r["p_value"]), "N": "" if r["n"] is None else str(r["n"])})
+    return pd.DataFrame(out)
+
+
+def _estimates_table(result: MethodResult, L) -> None:
+    rows = result.details.get("estimates")
+    if not rows:
+        return
+    st.markdown(f"**{L('tbl.title')}**")
+    st.dataframe(estimates_frame(rows, L), width="stretch", hide_index=True)
+    st.caption(L("tbl.caption"))
+
+
+def _bounds_section(result: MethodResult, truth: dict | None, L) -> None:
+    """Partial identification: Manski bounds (matching) or Lee bounds (RCT with
+    missing outcomes), each with its Imbens-Manski 95% interval."""
+    d = result.details
+    if d.get("manski"):
+        m = d["manski"]
+        st.markdown(f"**{L('bounds.manski_title')}**")
+        rows = []
+        for a, b in m["bounds"].items():
+            rows.append({L("bounds.col.assumption"): L(f"bounds.assumption.{a}"),
+                         L("bounds.col.lower"): "" if b["empty"] else f"{b['low']:.4f}",
+                         L("bounds.col.upper"): "" if b["empty"] else f"{b['high']:.4f}",
+                         L("bounds.col.ci"): L("bounds.empty") if b["empty"] else f"[{b['ci_low']:.3f}, {b['ci_high']:.3f}]"})
+        st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
+        st.caption(F("bounds.manski_caption", low=m["y_min"], high=m["y_max"]))
+    if d.get("lee"):
+        lee = d["lee"]
+        st.markdown(f"**{L('bounds.lee_title')}**")
+        c1, c2 = st.columns(2)
+        c1.metric(L("bounds.lee_bounds"), f"[{lee['low']:.4f}, {lee['high']:.4f}]")
+        c2.metric(L("bounds.col.ci"), f"[{lee['ci_low']:.3f}, {lee['ci_high']:.3f}]")
+        st.caption(F("bounds.lee_caption", missing=lee["n_missing"], p1=lee["p1"], p0=lee["p0"], q=lee["q"],
+                     trimmed=L(f"bounds.trimmed.{lee['trimmed']}")))
+        if truth and "true_effect_always_observed" in truth:
+            st.caption(F("bounds.lee_truth", value=truth["true_effect_always_observed"]))
+
+
+MT_COLUMNS = ("p_raw", "p_bonferroni", "p_holm", "p_romano_wolf", "p_bh", "p_by")
+
+
+def family_frame(family: list[dict], L) -> pd.DataFrame:
+    """The multiple-outcome table, translated."""
+    return pd.DataFrame([{L("mt.col.outcome"): r["outcome"], L("tbl.col.estimate"): f"{r['estimate']:.4f}",
+                          L("tbl.col.se"): f"{r['se']:.4f}", **{L(f"mt.col.{c}"): f"{r[c]:.4f}" for c in MT_COLUMNS}}
+                         for r in family])
+
+
+def _power_section(result: MethodResult, L) -> None:
+    """Design calculator (course lectures 18-19): MDE of this sample and the
+    units needed for a chosen effect, under the design levers."""
+    d = result.details
+    if result.key != "rct" or "sd_treated" not in d:
+        return
+    with st.expander(L("power.title"), icon=":material/straighten:"):
+        n, p_obs = d["n_treated"] + d["n_control"], d["n_treated"] / (d["n_treated"] + d["n_control"])
+        c1, c2, c3 = st.columns(3)
+        sd1 = c1.number_input(L("power.sd1"), min_value=0.0, value=round(d["sd_treated"], 4), key="pw_sd1")
+        sd0 = c2.number_input(L("power.sd0"), min_value=0.0, value=round(d["sd_control"], 4), key="pw_sd0")
+        p = c3.number_input(L("power.p"), min_value=0.01, max_value=0.99, value=round(p_obs, 2), key="pw_p")
+        c1, c2, c3, c4 = st.columns(4)
+        r2 = c1.number_input(L("power.r2"), min_value=0.0, max_value=0.99, value=0.0, step=0.05, key="pw_r2")
+        m = c2.number_input(L("power.cluster"), min_value=1, value=1, key="pw_m")
+        icc = c3.number_input(L("power.icc"), min_value=0.0, max_value=1.0, value=0.0, step=0.01, key="pw_icc")
+        comp = c4.number_input(L("power.compliance"), min_value=0.01, max_value=1.0, value=1.0, step=0.05, key="pw_c")
+        target = st.number_input(L("power.target"), min_value=0.0001, value=round(0.2 * max(sd0, 1e-4), 4), key="pw_t")
+        try:
+            levers = dict(r2=r2, cluster_size=m, icc=icc, compliance=comp)
+            this_mde = power.mde(n, sd1, sd0, p, **levers)
+            needed = power.sample_size(target, sd1, sd0, p, **levers)
+            needed_neyman = power.sample_size(target, sd1, sd0, power.neyman_allocation(sd1, sd0), **levers)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        c1, c2, c3 = st.columns(3)
+        c1.metric(F("power.mde_label", n=n), f"{this_mde:.4f}")
+        c2.metric(F("power.needed_label", effect=target), f"{needed:,}")
+        c3.metric(F("power.neyman_label", p=power.neyman_allocation(sd1, sd0)), f"{needed_neyman:,}")
+        st.caption(L("power.caption"))
+
+
+def _family_section(result: MethodResult, L) -> None:
+    family = result.details.get("multiple_testing")
+    if not family:
+        return
+    st.markdown(f"**{L('mt.title')}**")
+    st.dataframe(family_frame(family, L), width="stretch", hide_index=True)
+    st.caption(F("mt.caption", m=len(family)))
+    references_caption("multiple_testing")
+    index = result.details.get("summary_indices")
+    if index is not None:
+        st.markdown(f"**{L('idx.title')}**")
+        table = index.table.assign(method=[L(f"idx.method.{m}") for m in index.table["method"]])
+        st.dataframe(table.rename(columns={c: L(f"idx.col.{c}") for c in table.columns}).round(4),
+                     width="stretch", hide_index=True)
+        weights = index.weights.rename(columns={c: L(f"idx.method.{c}") if c != "outcome" else L("idx.col.outcome")
+                                                for c in index.weights.columns})
+        st.markdown(f"**{L('idx.weights_title')}**")
+        st.dataframe(weights.round(3), width="stretch", hide_index=True)
+        st.caption(F("idx.caption", draws=index.draws))
+        references_caption("summary_index")
+
+
 def _metrics(result: MethodResult, truth: dict | None, L) -> None:
     c1, c2, c3 = st.columns(3)
     c1.metric(F("methods.estimate_of", estimand=R(result.estimand)), f"{result.estimate:.4f}")
@@ -249,6 +371,188 @@ def _translated_table(df: pd.DataFrame, L) -> pd.DataFrame:
     return df.rename(columns=lambda c: L(f"col.{c}"))
 
 
+@st.cache_data(show_spinner=False, max_entries=8)
+def _kink_example(cfg: mw.KinkWorldConfig):
+    df, truth = mw.kink_world(cfg)
+    fuzzy = cfg.benefit_noise > 0
+    result = estimate_kink(df, "Y", "X", truth["cutoff"], treatment_col="B" if fuzzy else None,
+                           rule_kink=truth["rule_kink"])
+    return df, truth, result
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def _mediation_example(cfg: mw.MediationWorldConfig):
+    df, truth = mw.mediation_world(cfg)
+    return truth, mediation(df, "Y", "T", "M", ["X"], ["Z"] if "Z" in df else None, m_ref=truth["m_ref"])
+
+
+def _mediation_section(L) -> None:
+    """Mediation analysis on its own simulated experiment (course lecture 20)."""
+    with st.expander(L("mediation.title")):
+        st.caption(L("mediation.intro"))
+        c = st.columns(4)
+        cfg = mw.MediationWorldConfig(
+            t_on_m=c[0].number_input(L("mediation.t_on_m"), -3.0, 3.0, 1.0, 0.1, key="med_a"),
+            m_on_y=c[1].number_input(L("mediation.m_on_y"), -3.0, 3.0, 0.5, 0.1, key="med_b"),
+            direct=c[2].number_input(L("mediation.direct"), -3.0, 3.0, 0.5, 0.1, key="med_d"),
+            interaction=c[3].number_input(L("mediation.interaction"), -3.0, 3.0, 0.0, 0.1, key="med_tm"),
+            binary_mediator=int(c[0].checkbox(L("mediation.binary"), False, key="med_binary")),
+            error_correlation=c[1].number_input(L("mediation.error_correlation"), -0.9, 0.9, 0.0, 0.1,
+                                                key="med_rho"),
+            post_treatment=c[2].number_input(L("mediation.post_treatment"), 0.0, 3.0, 0.0, 0.1, key="med_z"),
+            n=int(c[3].number_input(L("mediation.n"), 200, 20000, 1000, 100, key="med_n")),
+            seed=int(c[3].number_input(L("mediation.seed"), 0, 10 ** 6, 42, 1, key="med_seed")))
+        truth, result = _mediation_example(cfg)
+        table = result.table.copy()
+        table["truth"] = [truth.get(k) for k in table["estimand"]]
+        table["estimand"] = [L(f"mediation.estimand.{k}") for k in table["estimand"]]
+        st.dataframe(table.rename(columns={c: L(f"mediation.col.{c}") for c in table.columns}).round(4),
+                     width="stretch", hide_index=True)
+        st.caption(F("mediation.caption", draws=result.draws, m=truth["m_ref"]))
+        if result.sensitivity is not None:
+            s = result.sensitivity
+            fig = go.Figure([
+                go.Scatter(x=s["rho"], y=s["ci_high"], mode="lines", line=dict(width=0), showlegend=False),
+                go.Scatter(x=s["rho"], y=s["ci_low"], mode="lines", line=dict(width=0), fill="tonexty",
+                           name=L("common.ci95")),
+                go.Scatter(x=s["rho"], y=s["acme"], mode="lines", name="ACME(rho)")])
+            fig.add_hline(y=0, line_dash="dot", line_color="gray")
+            fig.update_layout(title=L("mediation.sensitivity_title"), xaxis_title="rho", yaxis_title="ACME",
+                              height=340, margin=dict(t=50, b=30))
+            st.plotly_chart(fig, width="stretch")
+            st.caption(F("mediation.sensitivity_caption", rho=result.rho_zero, sobel=result.sobel_se))
+        st.caption(L("mediation.validation"))
+        references_caption("mediation")
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def _design_study(n: int, tau: float, gamma: float, reps: int, seed: int) -> pd.DataFrame:
+    return design_study(n=n, tau=tau, gamma=gamma, reps=reps, seed=seed)
+
+
+def _design_section(L) -> None:
+    """Blocked and matched-pair designs (course lectures 18-19)."""
+    with st.expander(L("design.title")):
+        st.caption(L("design.intro"))
+        c = st.columns(5)
+        n = int(c[0].number_input(L("design.n"), 40, 2000, 200, 4, key="design_n"))
+        tau = c[1].number_input(L("design.tau"), -3.0, 3.0, 0.5, 0.1, key="design_tau")
+        gamma = c[2].number_input(L("design.gamma"), -3.0, 3.0, 1.5, 0.1, key="design_gamma")
+        reps = int(c[3].number_input(L("design.reps"), 50, 2000, 300, 50, key="design_reps"))
+        seed = int(c[4].number_input(L("design.seed"), 0, 10 ** 6, 0, 1, key="design_seed"))
+        try:
+            table = _design_study(n - n % 4, tau, gamma, reps, seed)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        table = table.assign(design=[L(f"design.design.{v}") for v in table["design"]],
+                             se_type=[L(f"design.se.{v}") for v in table["se_type"]])
+        st.dataframe(table.rename(columns={col: L(f"design.col.{col}") for col in table.columns}).round(3),
+                     width="stretch", hide_index=True)
+        st.caption(L("design.caption"))
+        references_caption("blocked_designs")
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def _network_example(cfg: mw.NetworkWorldConfig):
+    y, z, adjacency, truth = mw.network_world(cfg)
+    return truth, network_experiment(y, z, adjacency), float(adjacency.sum(axis=1).mean())
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def _two_stage_example(cfg: mw.TwoStageWorldConfig):
+    df, truth = mw.two_stage_world(cfg)
+    return truth, two_stage(df, "Y", "Z", "group", "saturation")
+
+
+def _interference_table(table: pd.DataFrame, truth: dict, L) -> pd.DataFrame:
+    out = table.assign(truth=[truth.get(e) for e in table["effect"]],
+                       effect=[L(f"interf.effect.{e}") for e in table["effect"]])
+    if "estimator" in out:
+        out["estimator"] = [L(f"interf.estimator.{e}") for e in out["estimator"]]
+    return out.rename(columns={c: L(f"interf.col.{c}") for c in out.columns}).round(4)
+
+
+def _interference_section(L) -> None:
+    """Experiments with spillovers between units (course lecture 21)."""
+    with st.expander(L("interf.title")):
+        st.caption(L("interf.intro"))
+        st.markdown(f"**{L('interf.network_title')}**")
+        c = st.columns(6)
+        cfg = mw.NetworkWorldConfig(
+            n=int(c[0].number_input(L("interf.n"), 50, 600, 300, 10, key="interf_n")),
+            n_treated=int(c[1].number_input(L("interf.m"), 5, 590, 100, 5, key="interf_m")),
+            radius=c[2].number_input(L("interf.radius"), 0.01, 0.3, 0.065, 0.005, format="%.3f", key="interf_r"),
+            direct=c[3].number_input(L("interf.direct"), -3.0, 3.0, 1.0, 0.1, key="interf_direct"),
+            spillover=c[4].number_input(L("interf.spillover"), -3.0, 3.0, 0.5, 0.1, key="interf_spill"),
+            seed=int(c[5].number_input(L("interf.seed"), 0, 10 ** 6, 42, 1, key="interf_seed")))
+        try:
+            truth, result, degree = _network_example(cfg)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+        else:
+            st.dataframe(_interference_table(result.table, truth, L), width="stretch", hide_index=True)
+            counts = result.counts.assign(exposure=[L(f"interf.exposure.{e}") for e in result.counts["exposure"]])
+            st.dataframe(counts.rename(columns={col: L(f"interf.col.{col}") for col in counts.columns}),
+                         width="stretch", hide_index=True)
+            st.caption(F("interf.network_caption", degree=degree, naive=result.naive[0], naive_se=result.naive[1]))
+        st.markdown(f"**{L('interf.two_stage_title')}**")
+        c = st.columns(7)
+        cfg2 = mw.TwoStageWorldConfig(
+            n_groups=int(c[0].number_input(L("interf.groups"), 4, 400, 40, 2, key="interf_groups")),
+            group_size=int(c[1].number_input(L("interf.group_size"), 2, 200, 20, 1, key="interf_size")),
+            low=c[2].number_input(L("interf.low"), 0.05, 0.95, 0.25, 0.05, key="interf_low"),
+            high=c[3].number_input(L("interf.high"), 0.05, 0.95, 0.75, 0.05, key="interf_high"),
+            direct=c[4].number_input(L("interf.direct"), -3.0, 3.0, 1.0, 0.1, key="interf_direct2"),
+            spillover=c[5].number_input(L("interf.spillover_share"), -3.0, 3.0, 1.0, 0.1, key="interf_spill2"),
+            seed=int(c[6].number_input(L("interf.seed"), 0, 10 ** 6, 42, 1, key="interf_seed2")))
+        try:
+            truth2, table2 = _two_stage_example(cfg2)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+        else:
+            st.dataframe(_interference_table(table2, truth2, L), width="stretch", hide_index=True)
+            st.caption(F("interf.two_stage_caption", low=table2.attrs["low"], high=table2.attrs["high"],
+                         g_low=table2.attrs["groups_low"], g_high=table2.attrs["groups_high"]))
+        st.caption(L("interf.validation"))
+        references_caption("interference")
+
+
+def _kink_section(L) -> None:
+    """Regression kink design on its own simulated benefit schedule (course lecture 17)."""
+    with st.expander(L("kink.title")):
+        st.caption(L("kink.intro"))
+        c = st.columns(6)
+        cfg = mw.KinkWorldConfig(
+            effect=c[0].number_input(L("kink.effect"), -5.0, 5.0, 1.5, 0.1, key="kink_effect"),
+            slope_below=c[1].number_input(L("kink.slope_below"), -2.0, 2.0, 0.8, 0.1, key="kink_below"),
+            slope_above=c[2].number_input(L("kink.slope_above"), -2.0, 2.0, 0.2, 0.1, key="kink_above"),
+            benefit_noise=c[3].number_input(L("kink.noise"), 0.0, 1.0, 0.0, 0.01, key="kink_noise"),
+            n=int(c[4].number_input(L("kink.n"), 500, 50000, 3000, 500, key="kink_n")),
+            seed=int(c[5].number_input(L("kink.seed"), 0, 10 ** 6, 42, 1, key="kink_seed")))
+        try:
+            df, truth, result = _kink_example(cfg)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        fig = go.Figure()
+        for column, axis, symbol in (("Y", "y", "circle"), ("B", "y2", "diamond")):
+            for side, mask in enumerate((df["X"] < 0, df["X"] >= 0)):
+                b = _binned(df.loc[mask, "X"], df.loc[mask, column])
+                fig.add_trace(go.Scatter(x=b["x"], y=b["y"], mode="markers", yaxis=axis, name=column,
+                                         marker=dict(symbol=symbol, size=8), legendgroup=column,
+                                         showlegend=side == 0))
+        fig.add_vline(x=0, line_dash="dash", line_color=style.MARKER)
+        fig.update_layout(title=L("kink.plot_title"), xaxis_title="X", yaxis=dict(title="Y"),
+                          yaxis2=dict(title="B", overlaying="y", side="right"), height=380,
+                          margin=dict(t=50, b=30))
+        st.plotly_chart(fig, width="stretch")
+        st.dataframe(estimates_frame(result.rows, L), width="stretch", hide_index=True)
+        st.caption(F("kink.truth", effect=truth["true_effect"], outcome=truth["outcome_kink"]))
+        st.caption(L("kink.caption"))
+        references_caption("rd_kink")
+
+
 def _plots(method: str, result: MethodResult, state: dict, L) -> None:
     d = result.details
     df, m = state["df"], state["mapping"]
@@ -260,6 +564,11 @@ def _plots(method: str, result: MethodResult, state: dict, L) -> None:
             st.dataframe(_translated_table(d["balance"].round(4), L), width="stretch")
         st.caption(F("methods.rct_caption", dim=d["difference_in_means"], se=d["difference_in_means_se"],
                      treated=d["n_treated"], control=d["n_control"]))
+        if d.get("fisher"):
+            st.caption(R(fisher_message(d["fisher"])) + ". " + L("methods.rct_fisher_note"))
+        _mediation_section(L)
+        _design_section(L)
+        _interference_section(L)
     elif method == "matching":
         c1, c2 = st.columns(2)
         ps = d["propensity"]
@@ -271,7 +580,10 @@ def _plots(method: str, result: MethodResult, state: dict, L) -> None:
                           xaxis_title=L("methods.propensity"), height=320, margin=dict(t=50, b=30))
         c1.plotly_chart(fig, width="stretch")
         c2.plotly_chart(_balance_chart(d["balance"], [("std_diff_before", L("methods.before_matching")),
-                                                      ("std_diff_after", L("methods.after_matching"))], L),
+                                                      ("std_diff_after", L("methods.after_matching")),
+                                                      ("std_diff_overlap", L("methods.after_overlap")),
+                                                      ("std_diff_entropy", L("methods.after_entropy")),
+                                                      ("std_diff_cem", L("methods.after_cem"))], L),
                         width="stretch")
         c1, c2, c3 = st.columns(3)
         c1.metric(L("methods.ipw_att"), f"{d['ipw_att']:.4f}", help=F("methods.bootstrap_se", se=d["ipw_se"], n=d["ipw_bootstrap_used"]))
@@ -279,6 +591,8 @@ def _plots(method: str, result: MethodResult, state: dict, L) -> None:
         c3.metric(L("methods.controls_used"), d["n_controls_used"])
         st.caption(F("methods.ess_caption", matched=d["ess_matched_controls"], ipw=d["ess_ipw_controls"],
                      n=d["n_control"]))
+        st.caption(F("methods.cem_caption", kept=d["cem"]["n_treated_kept"], treated=d["n_treated"],
+                     strata=d["cem"]["n_strata"], singletons=d["cem"]["n_singleton_strata"]))
         st.caption(R(d["notes"]))
     elif method == "iv":
         z = m["instruments"][0]
@@ -321,6 +635,7 @@ def _plots(method: str, result: MethodResult, state: dict, L) -> None:
         if d["first_stage"] is not None:
             fs = d["first_stage"]
             st.caption(F("methods.rdd_first_stage_caption", jump=fs["jump"], se=fs["se"], f=fs["f"]))
+        _kink_section(L)
     elif method == "synthetic_control":
         paths, tp = d["paths"], d["treatment_period"]
         c1, c2 = st.columns(2)
@@ -342,6 +657,8 @@ def _plots(method: str, result: MethodResult, state: dict, L) -> None:
         st.markdown(f"**{L('methods.donor_weights')}**")
         st.dataframe(_translated_table(d["weights"][d["weights"]["weight"] > 1e-3].round(4), L), width="stretch")
         st.caption(F("methods.sc_caption", pre=d["pre_rmspe"], ratio=d["rmspe_ratio"], units=d["n_donors"] + 1))
+        if d.get("factor_models"):
+            st.caption(L("methods.sc_factor_caption"))
         if d["predictors"] is not None:
             st.markdown(f"**{L('methods.sc_predictors_title')}**")
             st.dataframe(_translated_table(d["predictors"].round(4), L), width="stretch")
@@ -353,6 +670,13 @@ def _plots(method: str, result: MethodResult, state: dict, L) -> None:
         c1.metric(L("methods.r2_outcome"), f"{d['r2_outcome']:.3f}")
         c2.metric(L("methods.r2_treatment"), f"{d['r2_treatment']:.3f}")
         st.caption(F("methods.dml_caption", folds=d["n_folds"], learner=d["learner"]))
+        if d.get("aipw"):
+            a = d["aipw"]
+            c1, c2 = st.columns(2)
+            c1.metric(L("methods.aipw_ate"), f"{a['estimate']:.4f}", help=F("methods.its_se", se=a["se"]))
+            c2.metric(L("common.ci95"), f"[{a['ci_low']:.3f}, {a['ci_high']:.3f}]")
+            st.caption(F("methods.aipw_caption", clipped=a["n_clipped"], lo=a["propensity_range"][0],
+                         hi=a["propensity_range"][1]))
     elif method == "its":
         paths, tp = d["paths"], d["treatment_period"]
         pre, post = paths[paths["post"] == 0], paths[paths["post"] == 1]
@@ -437,6 +761,10 @@ def render(L) -> None:
         return
     st.divider()
     _metrics(result, state["truth"] if state["source"] == "virtual" else None, L)
+    _estimates_table(result, L)
+    _bounds_section(result, state["truth"] if state["source"] == "virtual" else None, L)
+    _family_section(result, L)
+    _power_section(result, L)
     _plots(method, result, state, L)
     with st.expander(L("methods.technical_summary")):
         st.code("\n".join(R(line) for line in result.summary_lines), language="text")

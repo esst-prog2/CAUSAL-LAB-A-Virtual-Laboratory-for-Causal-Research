@@ -35,6 +35,7 @@ METHOD_ROLES: dict[str, tuple[Role, ...]] = {
         Role("outcome", "role.outcome"),
         Role("treatment", "role.treatment_binary"),
         Role("covariates", "role.covariates", multi=True, required=False),
+        Role("other_outcomes", "role.other_outcomes", multi=True, required=False),
     ),
     "matching": (
         Role("outcome", "role.outcome"),

@@ -30,9 +30,9 @@ import numpy as np
 import pandas as pd
 import statsmodels.api as sm
 from scipy import optimize, stats
-from linearmodels.iv import IV2SLS
+from linearmodels.iv import IV2SLS, IVLIML
 
-from estimators.common import MethodResult, format_summary
+from estimators.common import MethodResult, estimate_row, format_summary
 from utils.i18n import LocalizedError, Msg
 
 WEAK_INSTRUMENT_F = 10.0
@@ -133,6 +133,28 @@ def estimate_iv(df: pd.DataFrame, outcome_col: str = "Y", treatment_col: str = "
     ar = anderson_rubin_set(data[outcome_col].to_numpy(float), data[treatment_col].to_numpy(float), x_ar,
                             len(instrument_cols), center=estimate, scale=max(se, 1e-8))
 
+    # Full estimation table: the effect by 2SLS and LIML (equal with one instrument;
+    # LIML is median-unbiased and less biased towards OLS with many or weak
+    # instruments), the Anderson-Rubin set, then the pieces of the IV ratio.
+    n = int(fitted.nobs)
+    liml = IVLIML(data[outcome_col], exog, data[[treatment_col]], data[instrument_cols]).fit(cov_type="robust")
+    rows = [estimate_row("late", Msg("est.iv_2sls"), estimate, se, float(ci["lower"]), float(ci["upper"]),
+                         float(fitted.pvalues[treatment_col]), n=n),
+            estimate_row("late", Msg("est.iv_liml"), float(liml.params[treatment_col]),
+                         float(liml.std_errors[treatment_col]), n=n),
+            estimate_row("late", Msg("est.iv_ar", kind=Msg(f"est.ar_kind.{ar['kind']}")), float("nan"),
+                         ci_low=ar["low"] if ar["kind"] == "interval" else None,
+                         ci_high=ar["high"] if ar["kind"] == "interval" else None, p_value=ar["p_zero"], n=n)]
+    exog_z = sm.add_constant(data[instrument_cols + control_cols], has_constant="add")
+    reduced = sm.OLS(data[outcome_col], exog_z).fit(cov_type="HC0")
+    for z in instrument_cols:
+        rows.append(estimate_row("first_stage", Msg("est.iv_first_stage", instrument=z),
+                                 float(first_stage.params[z]), float(first_stage.std_errors[z]), n=n))
+        rows.append(estimate_row("itt", Msg("est.iv_reduced_form", instrument=z),
+                                 float(reduced.params[z]), float(reduced.bse[z]), n=n))
+    rows.append(estimate_row("none", Msg("est.ols_confounded"), float(ols.params[treatment_col]),
+                             float(ols.bse[treatment_col]), n=n))
+
     warnings: list[str] = []
     if first_stage_f < WEAK_INSTRUMENT_F:
         warnings.append(Msg("warn.weak_instrument", f=first_stage_f, threshold=WEAK_INSTRUMENT_F))
@@ -146,7 +168,7 @@ def estimate_iv(df: pd.DataFrame, outcome_col: str = "Y", treatment_col: str = "
         p_value=float(fitted.pvalues[treatment_col]),
         n_obs=int(fitted.nobs),
         details=dict(
-            first_stage_f=first_stage_f, first_stage_coefs=first_stage_coefs,
+            first_stage_f=first_stage_f, first_stage_coefs=first_stage_coefs, estimates=rows,
             partial_r2=float(diag["partial.rsquared"]),
             ols_estimate=float(ols.params[treatment_col]), ols_se=float(ols.bse[treatment_col]),
             instruments=instrument_cols, controls=control_cols,

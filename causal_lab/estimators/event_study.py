@@ -51,6 +51,24 @@ class EventStudyResult:
     pretrend_f: float = float("nan")
     pretrend_df: tuple[int, int] = (0, 0)
     pretrend_p: float = float("nan")
+    # Equivalence (course lecture 12; Hartman & Hidalgo 2018, Bilinski & Hatfield
+    # 2026, Dette & Schumann 2024): the smallest bound c for which "every
+    # pre-treatment coefficient lies within (-c, c)" is shown at the 5% level,
+    # by the intersection-union test of two one-sided t-tests per coefficient:
+    #     c* = max_k (|b_k| + t_{0.95, G-1} se_k).
+    # The test reverses the null (H0: some |b_k| >= c), so a small c* is
+    # evidence that pre-trends are small; it keeps its size and is conservative
+    # next to Dette & Schumann's bootstrap test of the maximum.
+    equivalence_bound: float = float("nan")
+
+
+def equivalence_bound(estimates: np.ndarray, ses: np.ndarray, n_clusters: int, alpha: float = 0.05) -> float:
+    """c* of the intersection-union equivalence test of the pre-trend
+    coefficients, Student t with G - 1 degrees of freedom."""
+    if len(estimates) == 0:
+        return float("nan")
+    q = stats.t.ppf(1 - alpha, max(n_clusters - 1, 1))
+    return float(np.max(np.abs(estimates) + q * np.asarray(ses)))
 
 
 def estimate_event_study(df: pd.DataFrame, outcome_col: str = "Y",
@@ -129,6 +147,9 @@ def estimate_event_study(df: pd.DataFrame, outcome_col: str = "Y",
     pretrend = joint_wald_f(np.array([fitted.params[names[k]] for k in leads]), vcov.loc[leads, leads].to_numpy(),
                             n_clusters) if leads else (float("nan"), (0, 0), float("nan"))
 
+    lead_rows = [r for r in rows if r["rel_period"] < reference_period]
+    c_star = equivalence_bound(np.array([r["estimate"] for r in lead_rows]), np.array([r["se"] for r in lead_rows]),
+                               n_clusters)
     rows.append(dict(rel_period=reference_period, estimate=0.0, se=0.0,
                       ci_low=0.0, ci_high=0.0))
     coef_df = pd.DataFrame(rows).sort_values("rel_period").reset_index(drop=True)
@@ -141,6 +162,7 @@ def estimate_event_study(df: pd.DataFrame, outcome_col: str = "Y",
         n_clusters=n_clusters,
         binned=binned,
         pretrend_f=pretrend[0], pretrend_df=pretrend[1], pretrend_p=pretrend[2],
+        equivalence_bound=c_star,
     )
 
 

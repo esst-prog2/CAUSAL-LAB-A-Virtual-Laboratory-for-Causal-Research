@@ -1,0 +1,393 @@
+# Course coverage: the Causal Inference lectures against Causal Lab
+
+The 24 lecture PDFs of the Causal Inference course (ELTE, kept outside the
+repository) were read on 2026-12-14: each lecture's notions were listed from
+its slide titles and searched in the code, and the doubtful hits were opened.
+This is a map of what the app does with each notion, not a check of every
+derivation. Updated as notions are added; the author works on it after the
+demo of 15 December 2026, for their own use.
+
+Status: **done** (implemented and tested), **partial**, **absent**.
+
+| Lecture | Notion | Status | Where |
+|---|---|---|---|
+| 1-2 | Potential outcomes | done | every virtual world draws Y0 and Y1 |
+| 1-2, 6 | DAGs, backdoor criterion, colliders, post-treatment bias, bias amplification | absent | |
+| 3 | HC (Huber-Eicker-White) variance, agnostic regression | done | `estimators/rct.py` (HC2) |
+| 4 | Cluster-robust SE, small-sample G - 1, wild cluster bootstrap | done | `estimators/did.py` |
+| 5 | Neyman variance, Lin covariate adjustment | done | `estimators/rct.py` |
+| 5 | Fisher exact test of the sharp null | **done 2026-12-14** | `estimators/rct.py`, `tests/test_course_fisher.py` |
+| 5 | SATE vs PATE stated | absent | |
+| 7 | Nearest-neighbour matching, IPW, balance, effective sample size | done | `estimators/matching.py` |
+| 7 | Coarsened exact matching (exact matching when covariates are discrete), overlap weights (ATO), entropy balancing; balance after each | **done 2026-12-14** | `estimators/weighting.py`, `tests/test_course_weighting.py`; rows of the matching table |
+| 7 | Calipers, GenMatch, M > 1 neighbours, equivalence test of balance | absent | |
+| 8 | DML partially linear model with cross-fitting | done | `estimators/dml.py` |
+| 8 | AIPW (Neyman-orthogonal score for the ATE), cross-fitted | **done 2026-12-14** | `estimators/dml.py`, `tests/test_course_aipw.py`; binary treatment only |
+| 9 | 2SLS, first-stage F, Anderson-Rubin, LATE | done | `estimators/iv.py` |
+| 9 | Control function, complier characteristics | absent | |
+| 10 | Overidentification test | done | Break My Design |
+| 10 | Tests of the LATE assumptions, judge IV, shift-share | absent | |
+| 11, 23 | Manski bounds (no assumption, MTR, MTS, MTR + MTS) and Lee bounds, Imbens-Manski intervals | **done 2026-12-14** | `estimators/bounds.py`, `tests/test_course_bounds.py`; Manski on the matching page, Lee on the RCT page when outcomes are missing |
+| 11 | Balke-Pearl IV bounds | absent | |
+| 12 | TWFE, event study, joint pre-trend F, pre-test fallacy, Rambachan-Roth | done | `estimators/did.py`, `event_study.py`, `honest_did.py` |
+| 12 | Equivalence test of pre-trends (smallest bound shown at 5%) | **done 2026-12-14** | `estimators/event_study.py`, `tests/test_course_equivalence.py` |
+| 12 | Conditional parallel trends: regression with X × Post, outcome regression, IPW (Abadie 2005), doubly robust (Sant'Anna & Zhao 2020) | **done 2026-12-14** | `estimators/conditional_did.py`, `tests/test_course_conditional_did.py`; DiD tab and report |
+| 12 | Triple differences (worked example with its own simulated data) | **done 2026-12-14** | `estimators/triple_diff.py`, `tests/test_course_triple_diff.py`; DiD tab |
+| 12 | Bracketing, power, continuous treatment | absent | |
+| 13 | Callaway & Sant'Anna | done | `estimators/staggered_did.py` |
+| 13 | Goodman-Bacon decomposition | **done 2026-12-14** | `estimators/bacon.py`, `tests/test_course_staggered.py` |
+| 13 | Sun & Abraham interaction-weighted estimator | **done 2026-12-14** | `estimators/sun_abraham.py` (equal to R fixest sunab) |
+| 13 | Imputation (Borusyak, Jaravel & Spiess 2024), DID_M (de Chaisemartin & D'Haultfoeuille 2020) | **done 2026-12-14** | `estimators/imputation_did.py`, `tests/test_course_imputation.py`; staggered tab and report |
+| 13 | LP-DiD, matched DiD, Wooldridge extended TWFE | absent | |
+| 14 | Synthetic control, placebo-in-space inference, RMSPE | done | `estimators/synthetic_control.py` |
+| 14 | Conformal inference, prediction intervals | absent | |
+| 15 | Synthetic DiD (unit and time weights, placebo variance) | **done 2026-12-14** | `estimators/sdid.py`, `tests/test_course_sdid.py`; row of the synthetic control table |
+| 15 | Generalized synthetic control (interactive fixed effects), matrix completion | **done 2026-12-14** | `estimators/factor_models.py`, `tests/test_course_factor_models.py`; rows of the synthetic control table (placebo SE) and of the staggered table (unit bootstrap SE) |
+| 16-17 | Sharp and fuzzy RD (rdrobust), CJM density test, bandwidth sensitivity | done | `estimators/rdd.py` |
+| 17 | Regression kink design (sharp with known rule, fuzzy, reduced form; p = 1, 2) | **done 2026-12-15** | `estimators/rd_kink.py` (rdbwselect "mserd" port), `rd_fit(p, deriv)` in `estimators/rdd.py`, `tests/test_course_rd_kink.py`; expander on the RD page |
+| 17 | Discrete running variable, boundary (geographic) RD | absent | |
+| 18-19 | Power, MDE and sample size; Neyman allocation; covariates or blocks (R²), clusters (ICC), noncompliance (LATE) | **done 2026-12-14** | `estimators/power.py`, `tests/test_course_power.py`; design panel on the RCT page |
+| 18-19 | Blocked (Neyman by block, block fixed effects) and matched-pair estimators (paired, Fogarty 2018, Bai-Romano-Shaikh 2022 SEs), matched quartets | **done 2026-12-15** | `estimators/blocked.py`, `tests/test_course_blocked.py`; design simulation on the RCT page |
+| 18-19 | Factorial designs, cluster-randomized matched pairs | absent | |
+| 20 | Moderation | partial | heterogeneity supplement of the demo study |
+| 20 | Mediation (ACME, ANDE, ACDE by sequential g-estimation, Baron-Kenny/Sobel, rho sensitivity) | **done 2026-12-15** | `estimators/mediation.py`, `tests/test_course_mediation.py`; expander on the RCT page |
+| 21 | Interference: exposure mapping on a known network (Horvitz-Thompson, Hajek, Aronow-Samii variance), two-stage randomization (Hudgens-Halloran direct, indirect, total, overall effects) | **done 2026-12-15** | `estimators/interference.py`, `tests/test_course_interference.py`; simulated experiments on the RCT page. Spatial interference and contagion not done |
+| 22 | Bonferroni, Holm, Romano-Wolf (permutation), Benjamini-Hochberg, Benjamini-Yekutieli | **done 2026-12-14** | `estimators/multiple_testing.py`, `tests/test_course_multiple_testing.py`; RCT with other outcomes |
+| 22 | Summary indices: sum score, ICW (Anderson 2008, with bootstrap), latent outcome (one-factor MIMIC by ML), inverse regression (Wald with HC2, randomization p-value) | **done 2026-12-15** | `estimators/summary_index.py`, `tests/test_course_summary_index.py`; table under the multiple-testing family on the RCT page |
+| 23 | Attrition and missing data (bounds, MAR) | absent | |
+
+Order chosen for the additions (agent's proposal, to be confirmed): Fisher
+exact test; Goodman-Bacon decomposition and Sun & Abraham; AIPW in DML; Manski
+and Lee bounds; equivalence test of pre-trends; Holm and Benjamini-Hochberg;
+power and MDE.
+
+## Validation notes
+
+### Interference (lecture 21), 2026-12-15
+
+No R package for these estimators is installed. Exact checks: on a
+9-unit network every assignment of 4 treated units is enumerated, so the
+exposure probabilities are exact; the Horvitz-Thompson direct, spillover
+and total effects are then unbiased to 1e-12 and the mean of Aronow &
+Samii's variance estimator exceeds the true variance. This test found a
+defect, fixed before release: an effect was skipped when an exposure had
+no observed unit, although its HT total (zero) is defined and needed for
+unbiasedness. The lecture's three-unit exercise gives the expected
+exposure probabilities. Two-stage estimators are checked by hand.
+
+Design-based simulation (fixed potential outcomes, new randomization each
+time), random geometric network, direct effect 1, spillover 0.5:
+
+| Network | Estimator | Direct coverage | Spillover coverage | Total coverage |
+|---|---|---|---|---|
+| 80 units, 30 treated (1,000 draws) | Horvitz-Thompson | 90.3% | 98.1% | 99.5% |
+| | Hajek | 85.5% | 85.2% | 92.9% |
+| 300 units, 100 treated (500 draws) | Horvitz-Thompson | 96.0% | 96.4% | 98.6% |
+| | Hajek | 97.2% | 94.6% | 97.0% |
+
+With few units per exposure the normal approximation fails; with 300 units
+the intervals are conservative, as the variance estimator is designed to be.
+The joint exposure probabilities (10,000 draws of the design) are computed
+by matrix products: 1.2 s for 300 units.
+
+Two-stage randomization (groups of 20, saturations 0.25 and 0.75, 2,000
+worlds): with normal intervals, coverage was 94-95% with 40 groups but
+87-92% with 10; with Student t (C - 1 degrees of freedom, Welch for
+contrasts across saturations), 95.2-95.5% with 40 groups and 94.0-96.4%
+with 10.
+
+### Summary indices (lecture 22), 2026-12-15
+
+The latent-outcome model equals R lavaan (`eta =~ Y1 + ... + Y4; eta ~ D`,
+ML, expected information) to 2e-7 on the effect (lavaan's own optimizer
+tolerance), 1e-8 on its SE and 1e-6 on the loadings
+(`tests/data/latent_reference.csv`); the likelihood gradient is analytic and
+checked numerically. The inverse-regression Wald statistic equals
+statsmodels' HC2. The two recent papers the lecture cites for the latent
+index (Fu & Green 2026) and the inverse regression (Zhang, Li & Ding 2025)
+were not found on Crossref, so they are not in the bibliography; the
+methods follow the lecture's slides.
+
+Rejection rates of each index test at 5%, 500 RCT worlds per cell, four
+outcomes (Y with the effect, Y3 with a third of it, Y2 and Y4 without),
+correlated through a shared factor:
+
+| ATE | n | Sum score | ICW | ICW bootstrap | Latent | Inverse regression (randomization) | Inverse regression (chi-square) |
+|---|---|---|---|---|---|---|---|
+| 0 | 50 | 4.6% | 5.8% | 2.0% | 5.8% | 5.2% | 17.6% |
+| 0 | 100 | 5.4% | 5.6% | 4.8% | 5.4% | 5.6% | 12.2% |
+| 0 | 300 | 5.2% | 5.0% | 4.8% | 4.0% | 4.8% | 6.4% |
+| 0.2 | 300 | 7.6% | 5.4% | 5.6% | 16.0% | 19.0% | 22.4% |
+| 0.4 | 50 | 8.6% | 7.4% | 2.2% | 14.6% | 13.8% | 31.8% |
+| 0.4 | 100 | 8.6% | 6.2% | 4.8% | 20.4% | 20.4% | 32.4% |
+| 0.4 | 300 | 20.6% | 6.4% | 5.4% | 47.8% | 60.2% | 63.8% |
+
+As in the lecture, the inverse regression is the most powerful and ICW the
+least (it up-weights the null outcomes). The chi-square p-value of the
+inverse regression over-rejects in small samples, so the app reports the
+randomization p-value (1,000 re-randomizations); the ICW bootstrap is
+conservative at n = 50.
+
+### Blocked and matched-pair designs (lectures 18-19), 2026-12-15
+
+R reference: estimatr (difference_in_means with blocks; lm_robust with block
+fixed effects and HC2) on `tests/data/blocked_reference.csv`: the blocked
+estimate and Neyman SE, the paired SE and the fixed-effects SE agree to
+1e-10. Fogarty's SE with an intercept only is the paired SE; the
+pairs-of-pairs formula is checked by hand. Simulation of the lecture's
+example (X ~ N(0, 1), Y(0) = X + e, Y(1) = Y(0) + 0.5 + gamma X), 2,000
+samples of 200 units, each assigned four ways:
+
+| Design | SE | gamma = 1.5: SD around SATE | Mean SE | Coverage SATE | Coverage tau | gamma = 0: coverage |
+|---|---|---|---|---|---|---|
+| Complete | Neyman | 0.286 | 0.304 | 96.3% | 95.0% | 95.6% |
+| Blocks (quartiles) | Neyman by block | 0.170 | 0.174 | 95.3% | 91.2% | 95.0% |
+| Blocks (quartiles) | Block FE, HC2 | 0.170 | 0.200 | 98.0% | 95.0% | 94.9% |
+| Quartets | Neyman by block | 0.143 | 0.142 | 94.2% | 88.2% | 94.3% |
+| Quartets | Block FE, HC2 | 0.143 | 0.187 | 98.8% | 95.8% | 94.8% |
+| Pairs | Paired | 0.146 | 0.206 | 99.0% | 97.8% | 93.6% |
+| Pairs | Fogarty | 0.146 | 0.142 | 93.6% | 87.9% | 93.7% |
+| Pairs | Bai, Romano & Shaikh | 0.146 | 0.176 | 98.0% | 94.3% | 93.2% |
+
+The design-based variances (Neyman by block, Fogarty) refer to the sample
+average effect and undercover tau when effects vary with X, because the
+sample average itself varies across samples; Bai, Romano & Shaikh's refers
+to tau. The paired SE is conservative for both, as the lecture shows.
+
+### Mediation (lecture 20), 2026-12-15
+
+R reference: lavaan (`M ~ a*T + X; Y ~ b*M + T + X; ab := a*b`) gives the
+same a x b (1e-10) and, with ML variances, the same delta-method SE
+(`tests/data/mediation_reference.csv`). The R package mediation is not
+installed. Identities: total = ACME(1) + ANDE(0) = ACME(0) + ANDE(1);
+ACME(rho = 0) = a x b; ACME(rho~) = 0. True values in the simulations are
+sample averages of the potential outcomes Y(t, M(t')).
+
+300 simulated experiments per scenario (n = 1,000, a = 1, b = 0.5, direct
+0.5), percentile bootstrap intervals (1,000 draws):
+
+| Scenario | Total | ACME(1) | ACME(0) | ANDE(1) | ANDE(0) | ACDE |
+|---|---|---|---|---|---|---|
+| Sequential ignorability holds | 97.0% | 95.7% | 94.3% | 95.0% | 94.0% | 95.0% |
+| T x M interaction 0.4 | 97.0% | 95.0% | 94.3% | 95.3% | 95.0% | 95.0% |
+| Binary mediator, interaction 0.4 | 97.0% | 95.7% | 95.3% | 96.0% | 95.7% | 97.0% |
+| M and Y errors correlated 0.5 | 96.3% | 0% (bias +0.50) | 0% | 0% (bias -0.50) | 0% | 0% (bias -0.50) |
+| Post-treatment confounder Z | 95.7% | 2.0% (bias +0.30) | 2.0% | 9.3% (bias -0.30) | 11.3% | 94.7% |
+
+With correlated errors, the sensitivity curve evaluated at the true rho
+(0.5) covered the ACME 94.7% (bias +0.001). The Baron & Kenny product a x b
+with its Sobel interval covered 95.0% without interaction, 2.0% with one
+(it then targets neither ACME).
+
+### Regression kink design (lecture 17), 2026-12-15
+
+`rd_fit` now takes the polynomial order p and the derivative (rdrobust's
+`deriv`); the kink is the change in the first derivative. Against R 4.6.1
+rdrobust (vce = "hc1") on `tests/data/kink_reference.csv`: conventional and
+robust bias-corrected estimates and SEs at h = 0.5 (sharp p = 1, 2; fuzzy
+p = 2) to 1e-9, and the ported "mserd" bandwidths h and b of rdbwselect
+(p = 1, 2; level and slope; sharp and fuzzy) to 1e-8 relative. The R data:
+
+    set.seed(7); n <- 3000
+    x <- runif(n, -1, 1); b <- 0.5 + 0.8*pmin(x,0) + 0.2*pmax(x,0) + rnorm(n,0,0.05)
+    y <- 1 + 0.5*x + 0.4*x^2 + 1.5*b + rnorm(n,0,0.3)
+
+Coverage of the 95% intervals on 500 kink worlds per row (effect 1.5,
+benefit slopes 0.8 then 0.2, curvature 0.4, noise SD 0.3), each row at its
+own mserd bandwidth:
+
+| Benefit noise | n | Estimator | p | Bias | SD | Robust CI | Conventional CI |
+|---|---|---|---|---|---|---|---|
+| 0 | 3,000 | known rule | 1 | -0.30 | 0.87 | 96.0% | 91.4% |
+| 0 | 3,000 | known rule | 2 | -0.13 | 1.61 | 95.4% | 94.8% |
+| 0 | 10,000 | known rule | 1 | -0.17 | 0.55 | 94.4% | 86.6% |
+| 0 | 10,000 | known rule | 2 | +0.09 | 1.02 | 92.4% | 92.2% |
+| 0.05 | 3,000 | fuzzy | 1 | -0.26 | 0.74 | 96.0% | 94.4% |
+| 0.05 | 3,000 | fuzzy | 2 | -0.04 | 1.75 | 98.4% | 98.8% |
+| 0.05 | 10,000 | fuzzy | 1 | -0.26 | 0.41 | 96.0% | 86.4% |
+| 0.05 | 10,000 | fuzzy | 2 | -0.02 | 0.86 | 95.2% | 97.0% |
+
+The reduced-form rows have the same coverage as the known-rule rows (they
+differ by a constant factor). Local linear fits are biased by the curvature
+and their conventional intervals undercover as n grows; the robust ones do
+not (CCT 2014). Kinks are estimated far less precisely than jumps.
+
+### Generalized synthetic control and matrix completion (lecture 15), 2026-12-14
+
+No R reference (gsynth and MCPanel are not installed). Checks: with r = 0
+the generalized synthetic control is DiD (1e-10), and matrix completion with
+an infinite penalty is DiD with one treated unit and the BJS imputation
+estimator on a staggered panel (1e-7, i.e. R fixest's -0.9169235397); the
+control-unit fit is the rank-r least-squares fit (Bai 2009); the
+leave-one-out shortcut equals explicit refits; the matrix completion
+solution meets the KKT conditions of the nuclear-norm problem; without noise
+gsynth recovers the effect exactly (one treated unit and staggered), while
+matrix completion keeps a shrinkage bias (1.68 for 2 in the staggered test,
+against 0.99 for the TWFE imputation).
+
+One treated unit, placebo SE (200 draws, r and lambda fixed at their
+cross-validated values), 200 worlds per row, effect -2:
+
+| World | Estimator | Bias | SD | Mean SE | Coverage |
+|---|---|---|---|---|---|
+| App world (treated inside the donors' loadings) | gsynth | -0.02 | 0.27 | 0.43 | 95.5% |
+| | matrix completion | -0.03 | 0.32 | 0.46 | 99.0% |
+| | synthetic DiD | -0.02 | 0.30 | 0.39 | 98.5% |
+| | DiD | -0.08 | 0.74 | | |
+| Treated loadings outside the donors' range | gsynth | -0.02 | 0.35 | 0.25 | 87.0% |
+| | matrix completion | +0.05 | 1.49 | 0.43 | 39.5% |
+| | synthetic DiD | +0.02 | 1.10 | 0.35 | 61.0% |
+| | DiD | +0.07 | 3.58 | | |
+
+Staggered panel (100 units, 30 treated adopting in periods 10-15, 20
+periods, two random-walk factors, treated units loading 0.7 more on them,
+effect growing with exposure), unit bootstrap SE (200 draws), 200 worlds:
+
+| Estimator | Bias | SD | Mean SE | Coverage |
+|---|---|---|---|---|
+| gsynth | -0.02 | 0.34 | 0.19 | 78.0% |
+| matrix completion | -0.01 | 0.87 | 0.11 | 20.5% |
+| BJS imputation | -0.01 | 1.17 | 0.13 | 17.0% |
+
+Reading: the factor models cut the error of DiD and imputation (SD 0.34
+against 1.17), but neither the placebo nor the unit bootstrap measures the
+error of the factor structure itself, so their intervals undercover when the
+treated units differ from the controls in their loadings. Both shortfalls are
+stated in the app. Matrix completion's penalty shrinks large loadings, which
+is why it does worst when the treated unit is extreme. The cross-validation
+path stops three grid points past the minimum of the held-out error; a run
+of the same 400 one-treated-unit worlds with the full grid gave the same
+table and the same distribution of chosen ranks.
+
+### Synthetic DiD (lecture 15), 2026-12-14
+
+No R reference (synthdid is not installed). The unit and time weight problems
+of Algorithm 1 are solved exactly (active-set NNLS, then the KKT equations on
+the support) and reach the SLSQP minimum on test problems; with a huge penalty
+the weights are equal (plain DiD); without noise SDID recovers the effect
+exactly through the time weights even when the unit weights are off. Placebo
+variance (Algorithm 4, 200 draws) on 800 synthetic control worlds (20 donors,
+30 periods, effect -2):
+
+| Noise SD | SDID bias | SD | Mean SE | Coverage | Equal-weight DiD SD |
+|---|---|---|---|---|---|
+| 0.3 | -0.03 | 0.32 | 0.37 | 96.0-96.5% | 0.85 |
+| 1.0 | -0.02 | 0.72 | 0.82 | 95.0-95.5% | 0.89 |
+
+### Imputation and DID_M (lecture 13), 2026-12-14
+
+The imputation ATT equals the average coefficient of a TWFE regression with a
+dummy per treated observation (R fixest 0.14.2, three worlds, 1e-10), equals
+TWFE with one treatment date, and recovers a constant effect exactly without
+noise. DID_M equals the cohort-size-weighted Callaway & Sant'Anna ATT(g, g)
+with not-yet-treated controls (1e-12). No R reference for the standard errors:
+the packages didimputation and DIDmultiplegtDYN are not installed (installing
+them was not authorized in this session).
+
+Staggered worlds (100 units, 20 periods), 200 per row; target: the sample ATT
+for imputation, the mean effect in the period of switching for DID_M:
+
+| Effects | Imputation bias, SD, mean SE, coverage | DID_M bias, SD, mean SE, coverage |
+|---|---|---|
+| equal across units, constant in time | 0.000, 0.106, 0.109, 94.0% | +0.026, 0.261, 0.268, 92.5% |
+| unequal, constant | +0.008, 0.095, 0.180, 100% | -0.012, 0.234, 0.291, 97.0% |
+| unequal, growing | +0.011, 0.107, 0.262, 100% | +0.041, 0.262, 0.296, 96.5% |
+
+The first version subtracted each treated observation's cohort x period mean
+effect in the variance and covered 89.5% with equal effects (cells of a few
+units absorb part of the noise); the leave-out version of BJS (the cell mean
+without the observation itself, the cohort mean when it is alone in its cell)
+covers 94.0%. With unequal effects the variance is conservative by design: it
+counts the spread of unit effects inside a cell, which the sample ATT does not
+have.
+
+### Triple differences (lecture 12), 2026-12-14
+
+Equal to R fixest 0.14.2 (feols, clustered by state) on three worlds, the two
+simple DiDs and the triple difference, estimates and SEs to 1e-10; equal to the
+lecture's saturated regression Y ~ G * S * Post on the panel. On 500 worlds per
+row (40 states, half treated, true effect 1):
+
+| State drift, group drift | DiD across states | DiD within treated states | Triple difference |
+|---|---|---|---|
+| 0, 0 | bias -0.004, 94.2% | 0.000, 95.0% | 0.000, 94.8% |
+| 0.1, 0 | +0.496, 0.4% | 0.000, 95.0% | 0.000, 94.8% |
+| 0, 0.1 | -0.004, 94.2% | +0.500, 0% | 0.000, 94.8% |
+| 0.1, -0.1 | +0.496, 0.4% | -0.500, 0% | 0.000, 94.8% |
+
+The triple difference is less precise (SD 0.126 against 0.09-0.10): it spends
+data on removing both drifts.
+
+### Conditional DiD (lecture 12), 2026-12-14
+
+The panel is reduced to each unit's mean outcome before and after the
+treatment date. Outcome regression, normalized IPW and the doubly robust
+estimator equal R DRDID 1.3.0 (reg_did_panel, std_ipw_did_panel, drdid_panel)
+on three worlds, estimates and standard errors to 1e-10 (DRDID 1.3 divides the
+influence function's squares by n, so does Causal Lab). Without covariates the
+estimate equals TWFE; with X x Post it equals TWFE with that term (1e-10).
+
+500 DiD worlds per row (100 units, 20 periods, true ATT -0.5; the confounder X1
+drives selection and the untreated trend), nominal 95%:
+
+| Confounding | Unconditional bias / coverage | X x Post | Outcome regression | IPW | Doubly robust |
+|---|---|---|---|---|---|
+| none | 0.000 / 94.2% | 94.6% | 94.4% | 94.2% | 94.2% |
+| high | +0.097 / 84.0% | 94.4% | 94.2% | 94.2% | 94.6% |
+| severe | +0.235 / 45.6% | 95.6% | 94.4% | 93.4% | 94.2% |
+
+Double robustness, 20,000 units, true effect 1: with a trend in x², outcome
+regression 1.51, IPW 1.02, doubly robust 1.02; with a misspecified logit, IPW
+1.43, outcome regression 1.00, doubly robust 1.00.
+
+### Overlap weights, entropy balancing, CEM (lecture 7), 2026-12-14
+
+Checks against identities and R:
+
+- overlap weights with the logit propensity balance every covariate mean
+  exactly (gap below 1e-16; Li, Morgan & Zaslavsky 2018);
+- entropy weights balance the means exactly and match a general-purpose
+  optimizer (SLSQP) of the same divergence;
+- CEM equals the exact matching formula of slide 8 with discrete covariates,
+  and R MatchIt 4.8.1 (`method = "cem"`, ATT, default Sturges cutpoints) on three
+  matching worlds: same strata, same treated and controls kept, same
+  estimate to 1e-12.
+
+Coverage on 400 matching worlds (default settings: n = 1,000, effect varying
+with X1), nominal 95%:
+
+| Estimator | Target | Bias | Empirical SD | Mean SE | Coverage |
+|---|---|---|---|---|---|
+| Overlap weights, bootstrap SE (200) | true ATO | -0.005 | 0.076 | 0.073 | 93.8% |
+| Entropy balancing, bootstrap SE (200) | true ATT | -0.005 | 0.080 | 0.082 | 96.0% |
+| CEM, stratified SE | ATT of the treated kept | +0.039 | 0.102 | 0.100 | 92.7% |
+
+The CEM bias is the one the lecture warns about (slide 11): within a bin the
+covariates still differ, and the outcome depends strongly on them here. Sturges
+bins on three continuous covariates drop about a third of the treated units.
+
+In one of the 400 worlds, entropy balancing first failed to converge although
+the balance problem was feasible (checked by linear programming): Armijo's
+backtracking rejected the last Newton steps because the decrease was below
+floating-point resolution. The search now tolerates that resolution; all 400
+converge.
+
+### AIPW (lecture 8), 2026-12-14
+
+DML world with a binary treatment, n = 1,000, 10 covariates, 60 data sets per
+setting; true ATE 0.5.
+
+| Setting | AIPW bias | AIPW coverage | Partially linear bias | Partially linear coverage |
+|---|---|---|---|---|
+| Constant effect | -0.001 | 95% | -0.006 | 95% |
+| Effect varying with X2 (heterogeneity 1) | -0.017 | 95% | -0.061 | 92% |
+
+The first version used scikit-learn's classifier default for the propensity
+forest (sqrt(p) covariates per split): AIPW was biased by +0.05 and covered 88%.
+Comparing seven nuisance set-ups on 40 data sets showed the cause; the
+propensity forest now considers every covariate, as the regression forests do.
+
+R DoubleML (DoubleMLIRM, ranger, 5 folds, trimming 0.01) on 10 of these data
+sets: mean 0.63 with ranger's default mtry = sqrt(p), the same upward bias;
+0.44 with mtry = p; Causal Lab 0.51. The forests differ, so single data sets
+differ by up to about 0.2 and there is no exact reference.

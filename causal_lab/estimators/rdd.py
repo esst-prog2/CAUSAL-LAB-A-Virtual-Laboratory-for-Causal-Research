@@ -34,11 +34,13 @@ and the result says which test was used.
 """
 from __future__ import annotations
 
+import math
+
 import numpy as np
 import pandas as pd
 from scipy import stats
 
-from estimators.common import Z_95, MethodResult, format_summary, normal_inference
+from estimators.common import Z_95, MethodResult, estimate_row, format_summary, normal_inference
 from utils.i18n import LocalizedError, Msg
 
 MIN_OBS_PER_SIDE = 10
@@ -158,28 +160,31 @@ def _side(x: np.ndarray, d: np.ndarray, cutoff: float, h: float, b: float, p: in
                 n_h=int((w_h > 0).sum()))
 
 
-def _variance(side: dict, s: np.ndarray, robust: bool) -> float:
+def _variance(side: dict, s: np.ndarray, robust: bool, deriv: int = 0) -> float:
     design, res = (side["q_q"], side["res_b"]) if robust else (side["rw_p"], side["res_h"])
     score = design * (res @ s)[:, None]
     v = side["inv_g_p"] @ score.T @ score @ side["inv_g_p"]
-    return float(v[0, 0])
+    return float(v[deriv, deriv]) * math.factorial(deriv) ** 2
 
 
 def rd_fit(x: np.ndarray, y: np.ndarray, cutoff: float, h: float, treatment: np.ndarray | None = None,
-           b: float | None = None) -> dict:
+           b: float | None = None, p: int = 1, deriv: int = 0) -> dict:
     """Conventional and robust bias-corrected RD estimates at bandwidth h
-    (bias bandwidth b, default h), sharp or fuzzy."""
+    (bias bandwidth b, default h), sharp or fuzzy, from local polynomials of
+    order p. deriv = 0 estimates the jump in the level; deriv = 1 the change
+    in slope (kink design), as rdrobust's `deriv` argument."""
     b = h if b is None else b
     d = np.column_stack([y] if treatment is None else [y, treatment]).astype(float)
     below, above = x < cutoff, x >= cutoff
-    sides = [_side(x[below], d[below], cutoff, h, b), _side(x[above], d[above], cutoff, h, b)]
+    sides = [_side(x[below], d[below], cutoff, h, b, p), _side(x[above], d[above], cutoff, h, b, p)]
     left, right = sides
     n_left, n_right = left["n_h"], right["n_h"]
     if n_left < MIN_OBS_PER_SIDE or n_right < MIN_OBS_PER_SIDE:
         raise LocalizedError("err.rdd_bandwidth_sides", h=h, cutoff=cutoff, left=n_left, right=n_right,
                              minimum=MIN_OBS_PER_SIDE)
-    jump = right["beta_p"][0] - left["beta_p"][0]          # per column: Y, and D if fuzzy
-    jump_bc = right["beta_bc"][0] - left["beta_bc"][0]
+    scale = math.factorial(deriv)                          # derivative = deriv! x coefficient
+    jump = scale * (right["beta_p"][deriv] - left["beta_p"][deriv])    # per column: Y, and D if fuzzy
+    jump_bc = scale * (right["beta_bc"][deriv] - left["beta_bc"][deriv])
     if treatment is None:
         s = np.array([1.0])
         tau, tau_bc = float(jump[0]), float(jump_bc[0])
@@ -190,10 +195,10 @@ def rd_fit(x: np.ndarray, y: np.ndarray, cutoff: float, h: float, treatment: np.
         s = np.array([1 / jump[1], -jump[0] / jump[1] ** 2])          # delta method
         tau = float(jump[0] / jump[1])
         tau_bc = float(tau - s @ (jump - jump_bc))
-        t_se = np.sqrt(sum(_variance(side, np.array([0.0, 1.0]), robust=False) for side in sides))
+        t_se = np.sqrt(sum(_variance(side, np.array([0.0, 1.0]), robust=False, deriv=deriv) for side in sides))
         first_stage = dict(jump=float(jump[1]), se=float(t_se), f=float((jump[1] / t_se) ** 2))
-    se = np.sqrt(sum(_variance(side, s, robust=False) for side in sides))
-    se_rb = np.sqrt(sum(_variance(side, s, robust=True) for side in sides))
+    se = np.sqrt(sum(_variance(side, s, robust=False, deriv=deriv) for side in sides))
+    se_rb = np.sqrt(sum(_variance(side, s, robust=True, deriv=deriv) for side in sides))
     p_rb = float(2 * stats.norm.sf(abs(tau_bc / se_rb)))
     return dict(estimate=tau, se=float(se), estimate_bc=tau_bc, se_robust=float(se_rb),
                 ci_robust=(tau_bc - Z_95 * se_rb, tau_bc + Z_95 * se_rb), p_robust=p_rb,
@@ -238,6 +243,24 @@ def estimate_rdd(df: pd.DataFrame, outcome_col: str = "Y", running_col: str = "X
             sensitivity.append(dict(bandwidth=h * factor, factor=factor,
                                     estimate=float("nan"), se=float("nan")))
 
+    # Full estimation table: conventional and robust bias-corrected inference at h,
+    # the bandwidth sensitivity, and for a fuzzy design the two jumps of the ratio.
+    est_key = "rd_fuzzy" if t is not None else "rd_sharp"
+    n_used = fit["n_left"] + fit["n_right"]
+    rows = [estimate_row(est_key, Msg("est.rd_conventional", h=h), estimate, fit["se"], n=n_used),
+            estimate_row(est_key, Msg("est.rd_robust", h=h), fit["estimate_bc"], fit["se_robust"],
+                         fit["ci_robust"][0], fit["ci_robust"][1], fit["p_robust"], n=n_used)]
+    for s in sensitivity:
+        if s["factor"] != 1.0 and np.isfinite(s["estimate"]):
+            rows.append(estimate_row(est_key, Msg("est.rd_bandwidth", factor=s["factor"], h=s["bandwidth"]),
+                                     s["estimate"], s["se"]))
+    if t is not None and fit["first_stage"] is not None:
+        rows.append(estimate_row("first_stage_rd", Msg("est.rd_first_stage", h=h), fit["first_stage"]["jump"],
+                                 fit["first_stage"]["se"], n=n_used))
+        reduced = rd_fit(x, y, cutoff, h)
+        rows.append(estimate_row("itt_rd", Msg("est.rd_reduced_form", h=h), reduced["estimate"], reduced["se"],
+                                 n=n_used))
+
     warnings: list[Msg] = []
     manipulation = density_test(x, cutoff, h)
     if manipulation["p_value"] < 0.05:
@@ -261,7 +284,7 @@ def estimate_rdd(df: pd.DataFrame, outcome_col: str = "Y", running_col: str = "X
             conventional=dict(estimate=estimate, se=fit["se"]),
             robust=dict(estimate_bc=fit["estimate_bc"], se=fit["se_robust"], ci_low=fit["ci_robust"][0],
                         ci_high=fit["ci_robust"][1], p_value=fit["p_robust"], bias_bandwidth=fit["bias_bandwidth"]),
-            first_stage=fit["first_stage"],
+            first_stage=fit["first_stage"], estimates=rows,
             sensitivity=pd.DataFrame(sensitivity),
             manipulation=manipulation,
             plot_data=pd.DataFrame({"x": x, "y": y}),

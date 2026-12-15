@@ -55,9 +55,11 @@ def virtual_options(method: str, truth: dict) -> dict:
 
 def run_method(method: str, df: pd.DataFrame, m: dict, options: dict, light: bool = False) -> MethodResult:
     """Run `method` on `df` with the column mapping `m` and its options.
-    `light` skips side results the Monte Carlo does not use (the IPW bootstrap)."""
+    `light` skips side results the Monte Carlo does not use (the IPW bootstrap,
+    the factor-model rows of the synthetic control table)."""
     if method == "rct":
-        return estimate_rct(df, m["outcome"], m["treatment"], m.get("covariates"))
+        return estimate_rct(df, m["outcome"], m["treatment"], m.get("covariates"),
+                            other_outcome_cols=None if light else m.get("other_outcomes"))
     if method == "matching":
         return estimate_matching(df, m["outcome"], m["treatment"], m.get("covariates"),
                                  n_bootstrap=0 if light else None)
@@ -69,7 +71,7 @@ def run_method(method: str, df: pd.DataFrame, m: dict, options: dict, light: boo
     if method == "synthetic_control":
         return estimate_synthetic_control(df, m["unit"], m["period"], m["outcome"],
                                           options["treated_unit"], options["treatment_period"],
-                                          covariate_cols=m.get("covariates"))
+                                          covariate_cols=m.get("covariates"), factor_models=not light)
     if method == "dml":
         return estimate_dml(df, m["outcome"], m["treatment"], m.get("covariates"))
     if method == "its":

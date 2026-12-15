@@ -1,0 +1,208 @@
+"""
+Blocked and matched-pair experiments (course lectures 18-19).
+
+Blocked (stratified) randomization, blocks b with N_b units, n_1b treated
+and n_0b controls:
+    tau_block = sum_b (N_b / N) (Ybar_1b - Ybar_0b),
+    V_block   = sum_b (N_b / N)^2 (s_1b^2 / n_1b + s_0b^2 / n_0b)     (Neyman, by block),
+which needs two units per arm in every block. The regression of Y on D with
+block fixed effects weights the blocks by N_b p_b (1 - p_b) instead; it is
+shown for comparison (HC2 standard error). It equals tau_block when every
+block has the same treated share.
+
+Matched pairs (blocks of two, one treated), pair differences d_k, k = 1..M,
+pairs ordered by the matching covariate:
+    tau_pair = mean_k d_k;
+    paired SE      sqrt( sum_k (d_k - tau_pair)^2 / (M (M - 1)) ),
+                   conservative when effects differ across pairs (it adds
+                   the spread of the pair effects);
+    Fogarty (2018) S^2(Q) = (1 / M^2) sum_k e_k^2 / (1 - h_kk), e the residuals
+                   of the pair differences regressed on Q = (1, pair covariate
+                   means), h the leverages: less conservative when the
+                   covariates predict the pair effects; with Q = 1 it is the
+                   paired SE;
+    Bai, Romano & Shaikh (2022): pairs of adjacent pairs,
+                   v^2 = (1/M) sum d_k^2 - (1/2) [ (2/M) sum_l d_{2l-1} d_{2l} + tau_pair^2 ],
+                   SE = v / sqrt(M); consistent, the t-test asymptotically exact.
+                   With an odd number of pairs the last one is left out of
+                   the cross-products (and M counts the pairs used there).
+Matched quartets (two treated, two controls) are blocks: the Neyman blocked
+variance applies.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+import pandas as pd
+from scipy import stats
+
+from utils.i18n import LocalizedError
+
+Z = stats.norm.ppf(0.975)
+
+
+@dataclass
+class DesignEstimate:
+    estimate: float
+    se: float
+
+    @property
+    def ci(self) -> tuple[float, float]:
+        return self.estimate - Z * self.se, self.estimate + Z * self.se
+
+
+def neyman(y: np.ndarray, d: np.ndarray) -> DesignEstimate:
+    """Difference in means with the Neyman variance (complete randomization)."""
+    y1, y0 = y[d == 1], y[d == 0]
+    return DesignEstimate(float(y1.mean() - y0.mean()),
+                          float(np.sqrt(y1.var(ddof=1) / len(y1) + y0.var(ddof=1) / len(y0))))
+
+
+def blocked(y: np.ndarray, d: np.ndarray, block: np.ndarray) -> DesignEstimate:
+    est, var, n = 0.0, 0.0, len(y)
+    for b in np.unique(block):
+        inb = block == b
+        y1, y0 = y[inb & (d == 1)], y[inb & (d == 0)]
+        if len(y1) < 2 or len(y0) < 2:
+            raise LocalizedError("err.block_arm_size", block=str(b))
+        w = inb.sum() / n
+        est += w * (y1.mean() - y0.mean())
+        var += w ** 2 * (y1.var(ddof=1) / len(y1) + y0.var(ddof=1) / len(y0))
+    return DesignEstimate(float(est), float(np.sqrt(var)))
+
+
+def block_fixed_effects(y: np.ndarray, d: np.ndarray, block: np.ndarray) -> DesignEstimate:
+    """OLS of Y on D and block dummies, HC2 standard error."""
+    dummies = pd.get_dummies(pd.Series(block).astype(str)).to_numpy(float)
+    x = np.column_stack([d, dummies])
+    xtx_inv = np.linalg.pinv(x.T @ x)
+    beta = xtx_inv @ x.T @ y
+    resid = y - x @ beta
+    leverage = np.einsum("ij,jk,ik->i", x, xtx_inv, x)
+    meat = (x * (resid ** 2 / np.clip(1 - leverage, 1e-12, None))[:, None]).T @ x
+    return DesignEstimate(float(beta[0]), float(np.sqrt((xtx_inv @ meat @ xtx_inv)[0, 0])))
+
+
+@dataclass
+class PairEstimates:
+    estimate: float
+    se_paired: float
+    se_fogarty: float
+    se_brs: float
+    n_pairs: int
+
+
+def pair_differences(y, d, pair, x=None):
+    """Pair differences (treated minus control) and pair covariate means, pairs
+    ordered by the mean covariate (if given) or by their label."""
+    frame = pd.DataFrame({"y": y, "d": d, "pair": pair})
+    if x is not None:
+        frame["x"] = x
+    sizes = frame.groupby("pair")["d"].agg(["size", "sum"])
+    if not ((sizes["size"] == 2) & (sizes["sum"] == 1)).all():
+        raise LocalizedError("err.pair_structure")
+    treated = frame[frame.d == 1].set_index("pair")["y"]
+    control = frame[frame.d == 0].set_index("pair")["y"]
+    diff = (treated - control.reindex(treated.index))
+    means = frame.groupby("pair")["x"].mean().reindex(diff.index) if x is not None else None
+    if means is not None:
+        order = np.argsort(means.to_numpy(), kind="stable")
+        return diff.to_numpy()[order], means.to_numpy()[order]
+    return diff.to_numpy(), None
+
+
+def pairs(y, d, pair, x=None) -> PairEstimates:
+    diffs, xbar = pair_differences(y, d, pair, x)
+    m = len(diffs)
+    if m < 4:
+        raise LocalizedError("err.pair_count", pairs=m)
+    tau = float(diffs.mean())
+    se_paired = float(np.sqrt(((diffs - tau) ** 2).sum() / (m * (m - 1))))
+    se_fogarty = fogarty_se(diffs, xbar) if xbar is not None else se_paired
+    return PairEstimates(tau, se_paired, se_fogarty, brs_se(diffs), m)
+
+
+def fogarty_se(diffs: np.ndarray, xbar: np.ndarray) -> float:
+    q = np.column_stack([np.ones(len(diffs)), xbar])
+    h = q @ np.linalg.pinv(q.T @ q) @ q.T
+    resid = diffs - h @ diffs
+    return float(np.sqrt((resid ** 2 / (1 - np.diag(h))).sum()) / len(diffs))
+
+
+def brs_se(diffs: np.ndarray) -> float:
+    """Bai, Romano & Shaikh (2022) pairs-of-pairs SE; diffs in matching order."""
+    m = len(diffs)
+    tau = diffs.mean()
+    k = m // 2
+    cross = 2 / (2 * k) * float((diffs[0:2 * k:2] * diffs[1:2 * k:2]).sum())
+    v2 = float((diffs ** 2).mean() - 0.5 * (cross + tau ** 2))
+    return float(np.sqrt(max(v2, 0.0) / m))
+
+
+# --------------------------------------------------------------------------
+# Design study (lecture 18, slide 40): X ~ N(0, 1), Y(0) = X + e,
+# Y(1) = Y(0) + tau + gamma X
+# --------------------------------------------------------------------------
+DESIGNS = ("complete", "blocks", "quartets", "pairs")
+
+
+def _assign(design: str, x: np.ndarray, rng, n_blocks: int) -> tuple[np.ndarray, np.ndarray]:
+    n = len(x)
+    order = np.argsort(x, kind="stable")
+    group = np.empty(n, dtype=int)
+    if design == "complete":
+        group[:] = 0
+    elif design == "blocks":
+        group[order] = np.arange(n) * n_blocks // n
+    else:
+        size = 4 if design == "quartets" else 2
+        group[order] = np.arange(n) // size
+    d = np.zeros(n)
+    for g in np.unique(group):
+        members = np.flatnonzero(group == g)
+        d[rng.permutation(members)[:len(members) // 2]] = 1
+    return d, group
+
+
+def design_study(n: int = 200, tau: float = 0.5, gamma: float = 1.5, reps: int = 500, n_blocks: int = 4,
+                 seed: int = 0) -> pd.DataFrame:
+    """Superpopulation simulation: a new sample in each replication, each design
+    applied to it. One row per (design, estimator, SE): SD of the estimates,
+    mean SE, and the coverage of the 95% interval for two targets: the sample
+    average effect (SATE, tau + gamma mean(X), what the design-based variances
+    of the lecture refer to) and the population effect (PATE = tau, what Bai,
+    Romano & Shaikh's variance refers to)."""
+    if n % 4:
+        raise LocalizedError("err.design_n", n=n)
+    rng = np.random.default_rng(seed)
+    records = []
+    for _ in range(reps):
+        x = rng.normal(size=n)
+        y0 = x + rng.normal(size=n)
+        y1 = y0 + tau + gamma * x
+        sate = float(np.mean(y1 - y0))
+        for design in DESIGNS:
+            d, group = _assign(design, x, rng, n_blocks)
+            y = np.where(d == 1, y1, y0)
+            if design == "complete":
+                e = neyman(y, d)
+                records.append(("complete", "neyman", e.estimate, e.se, sate))
+            elif design in ("blocks", "quartets"):
+                e = blocked(y, d, group)
+                records.append((design, "neyman_blocked", e.estimate, e.se, sate))
+                f = block_fixed_effects(y, d, group)
+                records.append((design, "fixed_effects_hc2", f.estimate, f.se, sate))
+            else:
+                p = pairs(y, d, group, x)
+                for name, se in (("paired", p.se_paired), ("fogarty", p.se_fogarty), ("brs", p.se_brs)):
+                    records.append(("pairs", name, p.estimate, se, sate))
+    raw = pd.DataFrame(records, columns=["design", "se_type", "estimate", "se", "sate"])
+    low, high = raw["estimate"] - Z * raw["se"], raw["estimate"] + Z * raw["se"]
+    raw["covers_sate"] = (low <= raw["sate"]) & (raw["sate"] <= high)
+    raw["covers_pate"] = (low <= tau) & (tau <= high)
+    raw["error_sate"] = raw["estimate"] - raw["sate"]
+    return (raw.groupby(["design", "se_type"], sort=False)
+            .agg(sd_pate=("estimate", "std"), sd_sate=("error_sate", "std"), mean_se=("se", "mean"),
+                 coverage_sate=("covers_sate", "mean"), coverage_pate=("covers_pate", "mean"))
+            .reset_index())
