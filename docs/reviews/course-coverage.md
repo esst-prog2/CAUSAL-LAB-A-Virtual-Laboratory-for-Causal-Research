@@ -12,7 +12,7 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | Lecture | Notion | Status | Where |
 |---|---|---|---|
 | 1-2 | Potential outcomes | done | every virtual world draws Y0 and Y1 |
-| 1-2, 6 | DAGs, backdoor criterion, colliders, post-treatment bias, bias amplification | absent | |
+| 1-2, 6 | DAGs, d-separation, back-door criterion and adjustment criterion, all valid / minimal / optimal adjustment sets; colliders (M-bias), post-treatment and overcontrol bias, selection and case-control bias, bias amplification (catalogue of Cinelli, Forney & Pearl 2024), with exact bias and precision in linear models | **done 2026-12-16** | `estimators/dag.py`, `tests/test_course_dag.py`; expander on the Matching page. Heckman selection model and the do-calculus beyond adjustment not done |
 | 3 | HC (Huber-Eicker-White) variance, agnostic regression | done | `estimators/rct.py` (HC2) |
 | 4 | Cluster-robust SE, small-sample G - 1, wild cluster bootstrap | done | `estimators/did.py` |
 | 5 | Neyman variance, Lin covariate adjustment | done | `estimators/rct.py` |
@@ -62,6 +62,51 @@ and Lee bounds; equivalence test of pre-trends; Holm and Benjamini-Hochberg;
 power and MDE.
 
 ## Validation notes
+
+### DAGs and the choice of controls (lectures 2 and 6), 2026-12-16
+
+No R graph package (dagitty, pcalg) is installed. Exact checks
+(`tests/test_course_dag.py`):
+
+- d-separation computed two ways, from the list of paths and from the moral
+  graph of the ancestors, agreed on 900 random queries (150 random DAGs of 7
+  nodes with latent nodes).
+- The adjustment criterion computed two ways (paths; d-separation in the
+  proper back-door graph) agreed on every subset of observed nodes of 200
+  random DAGs.
+- In linear Gaussian models with random coefficients (|b| in [0.3, 1]), every
+  valid set gave the total effect exactly (1e-9) and every invalid set did not
+  (more than 1e-8 away): 3,585 graph-set pairs in a first run, every subset of
+  200 graphs in the test.
+- The optimal set O = pa(cn) - forb never had a larger asymptotic variance
+  than another valid set (Henckel, Perkovic & Maathuis 2022, theorem 3.10).
+- Every back-door set was also a valid adjustment set; Model 14 shows the
+  converse fails.
+- The catalogue's verdicts are those of Cinelli, Forney & Pearl (2024), whose
+  edges were read from the covariances of their appendix; Model 10 amplified
+  the bias for 50 random coefficient draws, as their appendix proves. Model 15
+  (selection on W) is left out.
+
+Coverage of the 95% OLS interval (HC2) by adjustment set, every edge
+coefficient 0.7, 2,000 samples per row:
+
+| Graph | Set | n = 200 bias, coverage | n = 1,000 bias, coverage |
+|---|---|---|---|
+| Model 1 | {} (invalid) | +0.333, 0.1% | +0.330, 0.0% |
+| | {Z} | +0.003, 94.0% | +0.001, 94.5% |
+| Model 7 | {} | -0.003, 93.9% | 0.000, 95.1% |
+| | {Z} (invalid) | -0.092, 74.2% | -0.088, 20.3% |
+| Model 8 | {} | +0.001, 95.8% | 0.000, 95.4% |
+| | {Z} (SD 0.069 against 0.084) | 0.000, 95.0% | 0.000, 95.0% |
+| Model 9 | {} | +0.003, 94.1% | +0.001, 94.5% |
+| | {Z} (SD 0.073 against 0.059) | +0.003, 94.0% | +0.001, 94.5% |
+| Model 18 | {} | 0.000, 95.0% | 0.000, 95.0% |
+| | {Z} (invalid) | -0.230, 4.8% | -0.230, 0.0% |
+| App's own DAG | {X, W} (optimal) | -0.001, 94.7% | -0.001, 94.8% |
+| | every observed covariate (invalid) | -0.819, 0.0% | -0.818, 0.0% |
+
+The mean HC2 SE matched the Monte Carlo SD and the exact asymptotic SD to
+within 0.002 in every row.
 
 ### Interference (lecture 21), 2026-12-15
 

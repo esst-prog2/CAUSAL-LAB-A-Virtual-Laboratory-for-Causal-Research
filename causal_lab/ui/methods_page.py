@@ -28,6 +28,7 @@ from code_generator.methods import code_options, generate_method_code
 from estimators import power
 from estimators.rct import fisher_message
 from estimators.blocked import design_study
+from estimators import dag as dagmod
 from estimators.interference import network_experiment, two_stage
 from estimators.mediation import mediation
 from estimators.rd_kink import estimate_kink
@@ -518,6 +519,84 @@ def _interference_section(L) -> None:
         references_caption("interference")
 
 
+DAG_DEFAULT = "U -> D; U -> X; X -> Y; D -> M; M -> Y; W -> D; W -> Y; D -> C; Y -> C"
+
+
+@st.cache_data(show_spinner=False, max_entries=16)
+def _dag_report(edges: str, latent: str, d: str, y: str, z: tuple, strength: float, n: int, seed: int):
+    g = dagmod.parse_dag(edges, latent)
+    return dagmod.analyse(g, d, y, z, strength=strength, n=n, seed=seed), dagmod.to_dot(g, d, y, z)
+
+
+def _set_text(s) -> str:
+    return "{" + ", ".join(sorted(s)) + "}"
+
+
+def _dag_section(L) -> None:
+    """Which covariates to condition on: DAGs, back-door and adjustment criteria (course lectures 2 and 6)."""
+    with st.expander(L("dag.title")):
+        st.caption(L("dag.intro"))
+        keys = list(dagmod.CATALOGUE) + ["custom"]
+        model = st.selectbox(L("dag.model"), keys, format_func=lambda k: L(f"dag.model.{k}"), key="dag_model")
+        if model == "custom":
+            c = st.columns([3, 1])
+            edges = c[0].text_area(L("dag.edges"), DAG_DEFAULT, key="dag_edges", help=L("dag.edges_help"))
+            latent = c[1].text_input(L("dag.latent"), "U", key="dag_latent")
+            try:
+                g = dagmod.parse_dag(edges, latent)
+            except LocalizedError as exc:
+                st.error(error_text(exc))
+                return
+            obs = list(g.observed)
+            c = st.columns(2)
+            d = c[0].selectbox(L("dag.treatment"), obs, index=obs.index("D") if "D" in obs else 0, key="dag_d")
+            rest = [v for v in obs if v != d]
+            y = c[1].selectbox(L("dag.outcome"), rest, index=rest.index("Y") if "Y" in rest else 0, key="dag_y")
+            default: list[str] = []
+        else:
+            entry = dagmod.CATALOGUE[model]
+            edges, latent = entry["edges"], entry["latent"]
+            g, d, y, control = dagmod.catalogue_dag(model)
+            default = [control]
+        options = [v for v in g.observed if v not in (d, y)]
+        c = st.columns([3, 1, 1, 1])
+        z = c[0].multiselect(L("dag.conditioned"), options, default=[v for v in default if v in options],
+                             key=f"dag_z_{model}_{d}_{y}")
+        strength = c[1].number_input(L("dag.strength"), -2.0, 2.0, 0.7, 0.1, key="dag_strength")
+        n = int(c[2].number_input(L("dag.n"), 100, 100000, 1000, 100, key="dag_n"))
+        seed = int(c[3].number_input(L("dag.seed"), 0, 10 ** 6, 42, 1, key="dag_seed"))
+        try:
+            rep, dot = _dag_report(edges, latent, d, y, tuple(z), strength, n, seed)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        st.graphviz_chart(dot)
+        st.caption(L("dag.legend"))
+        if model != "custom":
+            st.info(L(f"dag.verdict.{dagmod.CATALOGUE[model]['verdict']}") + " " + L(f"dag.why.{model}"))
+        st.markdown(F("dag.status", set=_set_text(z),
+                      backdoor=L("dag.yes") if rep.backdoor else L("dag.no"),
+                      adjustment=L("dag.yes") if rep.adjustment else L("dag.no")))
+        table = rep.paths.assign(kind=[L(f"dag.kind.{k}") for k in rep.paths["kind"]],
+                                 open=[L("dag.open") if o else L("dag.blocked") for o in rep.paths["open"]])
+        st.dataframe(table.rename(columns={col: L(f"dag.col.{col}") for col in table.columns}),
+                     width="stretch", hide_index=True)
+        if rep.valid:
+            st.caption(F("dag.sets", count=len(rep.valid), minimal="; ".join(_set_text(s) for s in rep.minimal),
+                         optimal=_set_text(rep.optimal) if rep.optimal is not None else L("dag.no_optimal")))
+        else:
+            st.warning(L("dag.not_identified"))
+        comp = rep.comparison.assign(
+            role=[", ".join(L(f"dag.role.{r}") for r in roles.split(", ")) for roles in rep.comparison["role"]],
+            valid=[L("dag.yes") if v else L("dag.no") for v in rep.comparison["valid"]],
+            backdoor=[L("dag.yes") if v else L("dag.no") for v in rep.comparison["backdoor"]])
+        st.dataframe(comp.rename(columns={col: L(f"dag.ccol.{col}") for col in comp.columns}).round(4),
+                     width="stretch", hide_index=True)
+        st.caption(F("dag.caption", truth=rep.truth, strength=strength, n=n))
+        st.caption(L("dag.validation"))
+        references_caption("dag")
+
+
 def _kink_section(L) -> None:
     """Regression kink design on its own simulated benefit schedule (course lecture 17)."""
     with st.expander(L("kink.title")):
@@ -594,6 +673,7 @@ def _plots(method: str, result: MethodResult, state: dict, L) -> None:
         st.caption(F("methods.cem_caption", kept=d["cem"]["n_treated_kept"], treated=d["n_treated"],
                      strata=d["cem"]["n_strata"], singletons=d["cem"]["n_singleton_strata"]))
         st.caption(R(d["notes"]))
+        _dag_section(L)
     elif method == "iv":
         z = m["instruments"][0]
         first = _binned(df[z], df[m["treatment"]])
