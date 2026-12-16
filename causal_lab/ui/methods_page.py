@@ -29,6 +29,7 @@ from estimators import power
 from estimators.rct import fisher_message
 from estimators.blocked import design_study
 from estimators import dag as dagmod
+from estimators import conformal as cf
 from estimators.interference import network_experiment, two_stage
 from estimators.mediation import mediation
 from estimators.rd_kink import estimate_kink
@@ -597,6 +598,68 @@ def _dag_section(L) -> None:
         references_caption("dag")
 
 
+@st.cache_data(show_spinner=False, max_entries=8)
+def _conformal(df: pd.DataFrame, unit: str, period: str, outcome: str, treated, start, alpha: float, q: float):
+    y1, y0, n_pre, periods = cf.panel_arrays(df, unit, period, outcome, treated, start)
+    return cf.conformal(y1, y0, n_pre, periods, alpha=alpha, q=q)
+
+
+def _bound(v: float) -> str:
+    return "-inf" if v == -np.inf else "+inf" if v == np.inf else ("" if not np.isfinite(v) else f"{v:.4f}")
+
+
+def _conformal_section(state: dict, d: dict, L) -> None:
+    """Conformal inference for the synthetic control (course lecture 14)."""
+    with st.expander(L("conformal.title")):
+        st.caption(L("conformal.intro"))
+        m = state["mapping"]
+        c = st.columns(2)
+        alpha = c[0].selectbox(L("conformal.alpha"), [0.05, 0.10], key="conf_alpha")
+        q = c[1].selectbox(L("conformal.q"), [1.0, 2.0, np.inf], format_func=lambda v: "inf" if np.isinf(v) else f"{v:g}",
+                           key="conf_q")
+        try:
+            r = _conformal(state["df"], m["unit"], m["period"], m["outcome"], d["treated_unit"],
+                           d["treatment_period"], alpha, q)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        p0 = r.p_zero.assign(method=[L(f"conformal.method.{v}") for v in r.p_zero["method"]],
+                             scheme=[L(f"conformal.scheme.{v}") for v in r.p_zero["scheme"]],
+                             q=["inf" if np.isinf(v) else f"{v:g}" for v in r.p_zero["q"]])
+        st.markdown(f"**{L('conformal.p_title')}**")
+        st.dataframe(p0.rename(columns={col: L(f"conformal.col.{col}") for col in p0.columns}).round(4),
+                     width="stretch", hide_index=True)
+        st.markdown(f"**{F('conformal.constant_title', level=round(100 * (1 - alpha)))}**")
+        const = r.constant.assign(method=[L(f"conformal.method.{v}") for v in r.constant["method"]],
+                                  ci_low=[_bound(v) for v in r.constant["ci_low"]],
+                                  ci_high=[_bound(v) for v in r.constant["ci_high"]],
+                                  hole=[L("dag.yes") if v else L("dag.no") for v in r.constant["hole"]])
+        st.dataframe(const.rename(columns={col: L(f"conformal.col.{col}") for col in const.columns}).round(4),
+                     width="stretch", hide_index=True)
+        per = r.per_period[r.per_period["method"] == "sc"]
+        finite = per[np.isfinite(per["ci_low"]) & np.isfinite(per["ci_high"])]
+        fig = go.Figure([
+            go.Scatter(x=finite["period"], y=finite["ci_high"], mode="lines", line=dict(width=0), showlegend=False),
+            go.Scatter(x=finite["period"], y=finite["ci_low"], mode="lines", line=dict(width=0), fill="tonexty",
+                       name=F("conformal.band", level=round(100 * (1 - alpha)))),
+            go.Scatter(x=per["period"], y=per["gap"], mode="lines+markers", name=L("methods.treated_gap"))])
+        fig.add_hline(y=0, line_dash="dot", line_color="gray")
+        fig.update_layout(title=L("conformal.plot_title"), height=340, margin=dict(t=50, b=30))
+        st.plotly_chart(fig, width="stretch")
+        table = r.per_period.assign(method=[L(f"conformal.method.{v}") for v in r.per_period["method"]],
+                                    ci_low=[_bound(v) for v in r.per_period["ci_low"]],
+                                    ci_high=[_bound(v) for v in r.per_period["ci_high"]],
+                                    hole=[L("dag.yes") if v else L("dag.no") for v in r.per_period["hole"]])
+        st.dataframe(table.rename(columns={col: L(f"conformal.col.{col}") for col in table.columns}).round(4),
+                     width="stretch", hide_index=True)
+        st.caption(F("conformal.caption", pre=r.n_pre, post=r.n_post, total=r.n_pre + r.n_post,
+                     min_p=1 / (r.n_pre + 1), shifts=r.n_pre + r.n_post, draws=cf.PERMUTATIONS))
+        if 1 / (r.n_pre + 1) > alpha:
+            st.warning(F("conformal.unbounded", min_p=1 / (r.n_pre + 1), alpha=alpha))
+        st.caption(L("conformal.validation"))
+        references_caption("conformal")
+
+
 def _kink_section(L) -> None:
     """Regression kink design on its own simulated benefit schedule (course lecture 17)."""
     with st.expander(L("kink.title")):
@@ -743,6 +806,7 @@ def _plots(method: str, result: MethodResult, state: dict, L) -> None:
             st.markdown(f"**{L('methods.sc_predictors_title')}**")
             st.dataframe(_translated_table(d["predictors"].round(4), L), width="stretch")
             st.caption(L("methods.sc_predictors_caption"))
+        _conformal_section(state, d, L)
     elif method == "dml":
         st.plotly_chart(_comparison_chart(result, "DML", d["ols_estimate"], d["ols_se"],
                                           L("methods.naive_ols_linear"), truth, L), width="stretch")

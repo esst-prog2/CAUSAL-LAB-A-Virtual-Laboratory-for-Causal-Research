@@ -40,7 +40,8 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 13 | Imputation (Borusyak, Jaravel & Spiess 2024), DID_M (de Chaisemartin & D'Haultfoeuille 2020) | **done 2026-12-14** | `estimators/imputation_did.py`, `tests/test_course_imputation.py`; staggered tab and report |
 | 13 | LP-DiD, matched DiD, Wooldridge extended TWFE | absent | |
 | 14 | Synthetic control, placebo-in-space inference, RMSPE | done | `estimators/synthetic_control.py` |
-| 14 | Conformal inference, prediction intervals | absent | |
+| 14 | Conformal inference (Chernozhukov, Wüthrich & Zhu 2021): sharp-null tests with q = 1, 2, inf, moving-block and i.i.d. permutations, confidence sets for a constant effect and per period, with synthetic control and DiD counterfactuals | **done 2026-12-16** | `estimators/conformal.py`, `tests/test_course_conformal.py`; expander on the Synthetic control page |
+| 14 | Prediction intervals (Cattaneo, Feng & Titiunik 2021), subsampling (Li 2020) | absent | |
 | 15 | Synthetic DiD (unit and time weights, placebo variance) | **done 2026-12-14** | `estimators/sdid.py`, `tests/test_course_sdid.py`; row of the synthetic control table |
 | 15 | Generalized synthetic control (interactive fixed effects), matrix completion | **done 2026-12-14** | `estimators/factor_models.py`, `tests/test_course_factor_models.py`; rows of the synthetic control table (placebo SE) and of the staggered table (unit bootstrap SE) |
 | 16-17 | Sharp and fuzzy RD (rdrobust), CJM density test, bandwidth sensitivity | done | `estimators/rdd.py` |
@@ -62,6 +63,40 @@ and Lee bounds; equivalence test of pre-trends; Holm and Benjamini-Hochberg;
 power and MDE.
 
 ## Validation notes
+
+### Conformal inference (lecture 14), 2026-12-16
+
+No implementation is installed (the authors' R code is not on CRAN). Exact
+checks (`tests/test_course_conformal.py`): the moving-block p-value is the
+rank among the T cyclic shifts; without noise the true effect has p = 1; the
+DiD residuals ignore unit levels and common shocks; the bounds of each
+confidence set are accepted and points just outside are rejected.
+
+Size at alpha = 0.1, two-way fixed-effects panels (30 periods, 10 after, 10
+donors), 1,000 panels, null true:
+
+| Shocks | Model | Moving block, q = 1 | i.i.d., q = 1 |
+|---|---|---|---|
+| i.i.d. | DiD | 10.5% | 10.9% |
+| | synthetic control | 10.7% | 10.3% |
+| AR(1), rho = 0.6 | DiD | 10.9% | 15.5% |
+| | synthetic control | 11.6% | 16.3% |
+
+With q = inf no test rejected: the p-value cannot fall below about T*/T =
+1/3, the chance that the largest residual falls in the post block (stated
+in the app).
+
+The app's synthetic control world (factor model, 20 donors, 20 + 10
+periods, effect -2), 200 worlds, 95% sets:
+
+| Model | Constant effect: coverage, median length | Per period: coverage, median length | Rejects "no effect" (moving block / i.i.d., q = 1) |
+|---|---|---|---|
+| synthetic control | 94.5%, 8.29 | 96.0%, 1.87 | 22.5% / 54.0% |
+| DiD (misspecified) | 92.5%, 3.73 | 81.5%, 1.95 | 55.0% / 88.0% |
+
+The moving-block test has little power for a long post period: shifts that
+overlap most of the post block give nearly the same statistic, so the
+constant-effect set is wide. The per-period sets (T* = 1) are short.
 
 ### DAGs and the choice of controls (lectures 2 and 6), 2026-12-16
 
