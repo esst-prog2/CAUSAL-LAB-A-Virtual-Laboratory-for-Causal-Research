@@ -28,7 +28,7 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 10 | Overidentification test | done | Break My Design |
 | 10 | Tests of the LATE assumptions, judge IV, shift-share | absent | |
 | 11, 23 | Manski bounds (no assumption, MTR, MTS, MTR + MTS) and Lee bounds, Imbens-Manski intervals | **done 2026-12-14** | `estimators/bounds.py`, `tests/test_course_bounds.py`; Manski on the matching page, Lee on the RCT page when outcomes are missing |
-| 11 | Balke-Pearl IV bounds | absent | |
+| 11 | Balke-Pearl IV bounds: sharp bounds by linear program and closed form, with monotonicity, natural and worst-case bounds, Pearl's instrumental inequality, Imbens-Manski intervals | **done 2026-12-16** | `estimators/iv_bounds.py`, `tests/test_course_balke_pearl.py`; expander on the IV page (on the page's data when Y, D, Z are binary, and on a simulated world) |
 | 12 | TWFE, event study, joint pre-trend F, pre-test fallacy, Rambachan-Roth | done | `estimators/did.py`, `event_study.py`, `honest_did.py` |
 | 12 | Equivalence test of pre-trends (smallest bound shown at 5%) | **done 2026-12-14** | `estimators/event_study.py`, `tests/test_course_equivalence.py` |
 | 12 | Conditional parallel trends: regression with X × Post, outcome regression, IPW (Abadie 2005), doubly robust (Sant'Anna & Zhao 2020) | **done 2026-12-14** | `estimators/conditional_did.py`, `tests/test_course_conditional_did.py`; DiD tab and report |
@@ -63,6 +63,32 @@ and Lee bounds; equivalence test of pre-trends; Holm and Benjamini-Hochberg;
 power and MDE.
 
 ## Validation notes
+
+### Balke-Pearl bounds (lecture 11), 2026-12-16
+
+No R package (causaloptim, bpbounds) is installed. Exact checks
+(`tests/test_course_balke_pearl.py`): on 500 random distributions of the 16
+response types the closed form of Balke & Pearl (1997) equalled the linear
+program (1e-6), every true ATE lay inside its bounds and the lower bound was
+attained by a type distribution reproducing the data; on 600 random
+distributions of (Y, D) given Z the program was infeasible exactly when
+Pearl's instrumental inequality failed; without defiers, monotonicity never
+narrowed the bounds and the Wald estimate equalled the compliers' LATE. The
+sharp bounds were narrower than the natural (mean-independence) bounds for
+only 2.4% of 2,000 random type distributions, by at most 0.17; in the app's
+simulated worlds the two coincide.
+
+Bootstrap (200 draws) coverage of the population bounds by estimate ± 1.96
+SE, 300 worlds per row (population bounds computed from the type shares):
+
+| World | Population bounds | Lower covered | Upper covered |
+|---|---|---|---|
+| default, n = 2,000 | [0.060, 0.660] | 93.0% | 95.3% |
+| default, n = 500 | [0.060, 0.660] | 93.3% | 92.0% |
+| compliers 0.1, n = 2,000 | [-0.060, 0.840] | 92.0% | 94.7% |
+
+The Imbens-Manski interval covered the true ATE (inside the set) in 100% of
+worlds in every scenario, as expected when the ATE is not near a bound.
 
 ### Conformal inference (lecture 14), 2026-12-16
 

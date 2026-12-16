@@ -30,6 +30,7 @@ from estimators.rct import fisher_message
 from estimators.blocked import design_study
 from estimators import dag as dagmod
 from estimators import conformal as cf
+from estimators import iv_bounds as ivb
 from estimators.interference import network_experiment, two_stage
 from estimators.mediation import mediation
 from estimators.rd_kink import estimate_kink
@@ -252,6 +253,7 @@ def _bounds_section(result: MethodResult, truth: dict | None, L) -> None:
                      trimmed=L(f"bounds.trimmed.{lee['trimmed']}")))
         if truth and "true_effect_always_observed" in truth:
             st.caption(F("bounds.lee_truth", value=truth["true_effect_always_observed"]))
+        references_caption("bounds")
 
 
 MT_COLUMNS = ("p_raw", "p_bonferroni", "p_holm", "p_romano_wolf", "p_bh", "p_by")
@@ -660,6 +662,67 @@ def _conformal_section(state: dict, d: dict, L) -> None:
         references_caption("conformal")
 
 
+@st.cache_data(show_spinner=False, max_entries=8)
+def _bp_example(cfg: ivb.BinaryIVWorldConfig):
+    df, truth = ivb.binary_iv_world(cfg)
+    return truth, ivb.iv_bounds(df["Y"], df["D"], df["Z"])
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def _bp_on_data(y: np.ndarray, d: np.ndarray, z: np.ndarray):
+    return ivb.iv_bounds(y, d, z)
+
+
+def _bp_table(r: ivb.IVBoundsResult, L) -> pd.DataFrame:
+    t = r.table.assign(assumption=[L(f"bp.assumption.{a}") for a in r.table["assumption"]])
+    return t.rename(columns={col: L(f"bp.col.{col}") for col in t.columns}).round(4)
+
+
+def _bp_report(r: ivb.IVBoundsResult, L) -> None:
+    st.dataframe(_bp_table(r, L), width="stretch", hide_index=True)
+    st.caption(F("bp.caption", wald=r.wald, first=r.first_stage, ineq=r.inequality, low=r.closed_form[0],
+                 high=r.closed_form[1], draws=r.draws))
+    if r.inequality > 1 + 1e-12:
+        st.warning(F("bp.refuted", ineq=r.inequality))
+
+
+def _bp_section(state: dict, L) -> None:
+    """Sharp bounds on the ATE with a binary instrument (course lecture 11)."""
+    with st.expander(L("bp.title")):
+        st.caption(L("bp.intro"))
+        m, df = state["mapping"], state["df"]
+        cols = [m.get("outcome"), m.get("treatment")] + list(m.get("instruments") or [])[:1]
+        if len(m.get("instruments") or []) == 1 and all(c in df for c in cols):
+            sub = df[cols].dropna()
+            if all(set(np.unique(sub[c])) <= {0, 1} for c in cols) and sub[cols[2]].nunique() == 2:
+                st.markdown(f"**{L('bp.data_title')}**")
+                try:
+                    _bp_report(_bp_on_data(*(sub[c].to_numpy(int) for c in cols)), L)
+                except LocalizedError as exc:
+                    st.error(error_text(exc))
+            else:
+                st.caption(L("bp.data_not_binary"))
+        st.markdown(f"**{L('bp.world_title')}**")
+        c = st.columns(7)
+        cfg = ivb.BinaryIVWorldConfig(
+            n=int(c[0].number_input(L("bp.n"), 100, 50000, 2000, 100, key="bp_n")),
+            compliers=c[1].number_input(L("bp.compliers"), 0.0, 1.0, 0.4, 0.05, key="bp_c"),
+            always_takers=c[2].number_input(L("bp.always"), 0.0, 1.0, 0.2, 0.05, key="bp_a"),
+            defiers=c[3].number_input(L("bp.defiers"), 0.0, 1.0, 0.0, 0.05, key="bp_d"),
+            effect=c[4].number_input(L("bp.effect"), -1.0, 1.0, 0.3, 0.05, key="bp_effect"),
+            confounding=c[5].number_input(L("bp.confounding"), 0.0, 0.5, 0.25, 0.05, key="bp_conf"),
+            seed=int(c[6].number_input(L("bp.seed"), 0, 10 ** 6, 42, 1, key="bp_seed")))
+        try:
+            truth, r = _bp_example(cfg)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        _bp_report(r, L)
+        st.caption(F("bp.truth", ate=truth["ate"], late=truth["late"], sample=truth["sample_ate"]))
+        st.caption(L("bp.validation"))
+        references_caption("iv_bounds")
+
+
 def _kink_section(L) -> None:
     """Regression kink design on its own simulated benefit schedule (course lecture 17)."""
     with st.expander(L("kink.title")):
@@ -748,6 +811,7 @@ def _plots(method: str, result: MethodResult, state: dict, L) -> None:
         c2.plotly_chart(_comparison_chart(result, "2SLS", d["ols_estimate"], d["ols_se"], L("methods.naive_ols"),
                                           truth, L), width="stretch")
         st.caption(F("methods.iv_caption", f=d["first_stage_f"], r2=d["partial_r2"]))
+        _bp_section(state, L)
     elif method == "rdd":
         plot = d["plot_data"]
         cutoff, h = d["cutoff"], d["bandwidth"]
