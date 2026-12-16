@@ -31,6 +31,7 @@ from estimators.blocked import design_study
 from estimators import dag as dagmod
 from estimators import conformal as cf
 from estimators import iv_bounds as ivb
+from estimators import rd_discrete as rdd_d
 from estimators.interference import network_experiment, two_stage
 from estimators.mediation import mediation
 from estimators.rd_kink import estimate_kink
@@ -723,6 +724,69 @@ def _bp_section(state: dict, L) -> None:
         references_caption("iv_bounds")
 
 
+@st.cache_data(show_spinner=False, max_entries=8)
+def _rdd_d_example(cfg: rdd_d.DiscreteRDWorldConfig, h: float, m: float | None, k: int):
+    df, truth = rdd_d.discrete_rd_world(cfg)
+    return truth, rdd_d.discrete_rd(df["X"], df["Y"], truth["cutoff"], h, m, k)
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def _rdd_d_on_data(x: np.ndarray, y: np.ndarray, cutoff: float, h: float):
+    return rdd_d.discrete_rd(x, y, cutoff, h)
+
+
+def _rdd_d_report(r: rdd_d.DiscreteRDResult, L) -> None:
+    t = r.table.assign(inference=[L(f"rdd_d.inference.{i}") for i in r.table["inference"]])
+    st.dataframe(t.rename(columns={c: L(f"rdd_d.col.{c}") for c in t.columns}).round(4), width="stretch",
+                 hide_index=True)
+    lr = r.randomization
+    st.caption(F("rdd_d.caption", h=r.h, left=r.points_left, right=r.points_right, n_left=r.n_left,
+                 n_right=r.n_right, m=r.m, rule=L(f"rdd_d.m_rule.{r.m_rule}"), k=lr["k"], lo=lr["window"][0],
+                 hi=lr["window"][1], perms=lr["permutations"]))
+
+
+def _rdd_d_section(d: dict | None, L) -> None:
+    """Discrete running variable: clustered, honest and local randomization inference (course lecture 17)."""
+    with st.expander(L("rdd_d.title")):
+        st.caption(L("rdd_d.intro"))
+        if d is not None:
+            plot = d["plot_data"]
+            distinct = int(plot["x"].nunique())
+            if d["design"] != "sharp":
+                st.caption(L("rdd_d.data_fuzzy"))
+            elif distinct > rdd_d.MAX_DATA_POINTS:
+                st.caption(F("rdd_d.data_continuous", points=distinct, limit=rdd_d.MAX_DATA_POINTS))
+            else:
+                st.markdown(f"**{F('rdd_d.data_title', points=distinct)}**")
+                try:
+                    _rdd_d_report(_rdd_d_on_data(plot["x"].to_numpy(), plot["y"].to_numpy(), float(d["cutoff"]),
+                                                 float(d["bandwidth"])), L)
+                except LocalizedError as exc:
+                    st.error(error_text(exc))
+        st.markdown(f"**{L('rdd_d.world_title')}**")
+        c = st.columns(5)
+        cfg = rdd_d.DiscreteRDWorldConfig(
+            points=int(c[0].number_input(L("rdd_d.points"), 2, 200, 10, 1, key="rdd_d_points")),
+            effect=c[1].number_input(L("rdd_d.effect"), -5.0, 5.0, 0.5, 0.1, key="rdd_d_effect"),
+            slope=c[2].number_input(L("rdd_d.slope"), -5.0, 5.0, 0.5, 0.1, key="rdd_d_slope"),
+            curvature=c[3].number_input(L("rdd_d.curvature"), -10.0, 10.0, 1.0, 0.5, key="rdd_d_curv"),
+            noise=c[4].number_input(L("rdd_d.noise"), 0.1, 5.0, 1.0, 0.1, key="rdd_d_noise"),
+            n=int(c[0].number_input(L("rdd_d.n"), 200, 50000, 2000, 100, key="rdd_d_n")),
+            seed=int(c[4].number_input(L("rdd_d.seed"), 0, 10 ** 6, 42, 1, key="rdd_d_seed")))
+        h = c[1].number_input(L("rdd_d.bandwidth"), 0.05, 2.0, 0.6, 0.05, key="rdd_d_h")
+        m = c[2].number_input(L("rdd_d.m"), 0.0, 100.0, 0.0, 0.5, key="rdd_d_m", help=L("rdd_d.m_help"))
+        k = int(c[3].number_input(L("rdd_d.k"), 1, 20, 1, 1, key="rdd_d_k"))
+        try:
+            truth, r = _rdd_d_example(cfg, h, m or None, k)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        _rdd_d_report(r, L)
+        st.caption(F("rdd_d.truth", effect=truth["effect"], m=truth["m"], bias=truth["window_bias"]))
+        st.caption(L("rdd_d.validation"))
+        references_caption("rd_discrete")
+
+
 def _kink_section(L) -> None:
     """Regression kink design on its own simulated benefit schedule (course lecture 17)."""
     with st.expander(L("kink.title")):
@@ -842,6 +906,7 @@ def _plots(method: str, result: MethodResult, state: dict, L) -> None:
         if d["first_stage"] is not None:
             fs = d["first_stage"]
             st.caption(F("methods.rdd_first_stage_caption", jump=fs["jump"], se=fs["se"], f=fs["f"]))
+        _rdd_d_section(d, L)
         _kink_section(L)
     elif method == "synthetic_control":
         paths, tp = d["paths"], d["treatment_period"]

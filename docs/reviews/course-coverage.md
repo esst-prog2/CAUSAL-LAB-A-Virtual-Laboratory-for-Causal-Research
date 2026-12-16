@@ -46,7 +46,8 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 15 | Generalized synthetic control (interactive fixed effects), matrix completion | **done 2026-12-14** | `estimators/factor_models.py`, `tests/test_course_factor_models.py`; rows of the synthetic control table (placebo SE) and of the staggered table (unit bootstrap SE) |
 | 16-17 | Sharp and fuzzy RD (rdrobust), CJM density test, bandwidth sensitivity | done | `estimators/rdd.py` |
 | 17 | Regression kink design (sharp with known rule, fuzzy, reduced form; p = 1, 2) | **done 2026-12-15** | `estimators/rd_kink.py` (rdbwselect "mserd" port), `rd_fit(p, deriv)` in `estimators/rdd.py`, `tests/test_course_rd_kink.py`; expander on the RD page |
-| 17 | Discrete running variable, boundary (geographic) RD | absent | |
+| 17 | Discrete running variable: EHW and clustered-by-value SEs (Lee & Card 2008), honest intervals with the exact worst-case bias for |f''| <= M (Kolesár & Rothe 2018; Armstrong & Kolesár 2020), local randomization (Cattaneo, Frandsen & Titiunik 2015) | **done 2026-12-16** | `estimators/rd_discrete.py`, `tests/test_course_rd_discrete.py`; expander on the RD page (on the page's data when the running variable has at most 100 values and the design is sharp, and on a simulated world) |
+| 17 | Boundary (geographic) RD | absent | |
 | 18-19 | Power, MDE and sample size; Neyman allocation; covariates or blocks (R²), clusters (ICC), noncompliance (LATE) | **done 2026-12-14** | `estimators/power.py`, `tests/test_course_power.py`; design panel on the RCT page |
 | 18-19 | Blocked (Neyman by block, block fixed effects) and matched-pair estimators (paired, Fogarty 2018, Bai-Romano-Shaikh 2022 SEs), matched quartets | **done 2026-12-15** | `estimators/blocked.py`, `tests/test_course_blocked.py`; design simulation on the RCT page |
 | 18-19 | Factorial designs, cluster-randomized matched pairs | absent | |
@@ -63,6 +64,45 @@ and Lee bounds; equivalence test of pre-trends; Holm and Benjamini-Hochberg;
 power and MDE.
 
 ## Validation notes
+
+### Discrete running variable (lecture 17), 2026-12-16
+
+No R package is installed (RDHonest, rdlocrand). Exact checks
+(`tests/test_course_rd_discrete.py`): the point estimate and EHW standard
+error equal those of `rd_fit` on the RD page (300 fits, largest gap 4e-15);
+the worst-case bias B(M), computed as M times the integral of the absolute
+weight function, is attained by the least-favourable function whose second
+derivative is the sign of that function (200 random designs, relative gap
+1e-7), and is on average 0.51 times the simple bound (M/2) Σ|w|(x - c)².
+
+Coverage of the true effect (0.5), 500 worlds of 1,000 observations per row,
+slope 0.5, noise SD 1, bandwidth 0.6 unless stated; median CI length in
+brackets. "Honest, true M" uses M = |f''| of the world; "rule of thumb" the
+global-quartic M of Armstrong & Kolesár (2020).
+
+| Values per side | f'' | h | EHW | Clustered by value | Honest, true M | Honest, rule of thumb | Local randomization (k = 1) |
+|---|---|---|---|---|---|---|---|
+| 5 | 0 | 0.6 | 96.0% (0.95) | 15.0% (0.08) | 96.0% (0.95) | 100.0% (4.51) | 88.2% (0.55) |
+| 5 | 2 | 0.6 | 93.8% (0.95) | 16.8% (0.09) | 95.6% (1.01) | 100.0% (4.49) | 92.6% (0.55) |
+| 10 | 0 | 0.6 | 96.2% (0.74) | 67.2% (0.38) | 96.2% (0.74) | 100.0% (2.86) | 93.6% (0.79) |
+| 10 | 2 | 0.6 | 95.6% (0.74) | 69.2% (0.39) | 96.6% (0.80) | 100.0% (2.86) | 94.2% (0.79) |
+| 25 | 0 | 0.6 | 96.0% (0.70) | 86.4% (0.57) | 96.0% (0.70) | 100.0% (2.74) | 95.2% (1.26) |
+| 25 | 2 | 0.6 | 95.2% (0.70) | 85.8% (0.57) | 96.8% (0.76) | 100.0% (2.71) | 95.2% (1.26) |
+| 10 | 8 | 0.6 | 87.4% (0.75) | 66.8% (0.49) | 99.2% (1.24) | 100.0% (2.94) | |
+| 10 | 8 | 1.0 | 63.0% (0.57) | 90.6% (0.91) | 100.0% (2.11) | 100.0% (6.69) | |
+| 25 | 8 | 1.0 | 89.6% (0.56) | 96.2% (0.74) | 100.0% (2.08) | 100.0% (6.82) | |
+
+Reading: clustering by value under-covers badly with few values (with two
+values on a side the local line runs through both cell means and that side's
+clustered variance is zero, a test checks it), as Kolesár & Rothe (2018)
+warn; EHW intervals fail when the curvature is large relative to the
+bandwidth; honest intervals with the true M always cover. The rule-of-thumb
+M was far above the truth (median 30 for f'' = 8, and large for f'' = 0
+because the quartic's second derivative is noisy at the ends of the support),
+so its intervals over-cover and are 3 to 6 times longer. The local
+randomization difference in means is biased by the slope between the two
+values (mean bias +0.105 for a predicted +0.100 with 5 values per side), so
+its coverage drops when the values are far apart.
 
 ### Balke-Pearl bounds (lecture 11), 2026-12-16
 
