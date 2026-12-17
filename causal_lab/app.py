@@ -39,6 +39,9 @@ from estimators.conditional_did import conditional_did, time_invariant_covariate
 from estimators.triple_diff import triple_difference
 from estimators import did_bracketing as brk
 from estimators import did_continuous as cdd
+from estimators import did_lp_etwfe as lpe
+from estimators import matched_did as mdid
+from estimators.conditional_did import time_invariant_covariates as _tic
 from estimators.factor_models import factor_row, factor_staggered
 from estimators.imputation_did import did_m, imputation_did
 from simulation_engine.method_worlds import DDDWorldConfig, ddd_world
@@ -350,6 +353,134 @@ def cdose_section() -> None:
         st.caption(F("cdose.truth", att_o=truth["att_o"], slope=truth["acrt_o_slope"], causal=truth["acrt_o_causal"]))
         st.caption(L("cdose.validation"))
         references_caption("did_continuous")
+
+
+@st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
+def cached_etwfe(df: pd.DataFrame):
+    return lpe.etwfe(df)
+
+
+@st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
+def cached_lp_vw(df: pd.DataFrame):
+    return lpe.lp_did(df)
+
+
+@st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
+def cached_lp_rw(df: pd.DataFrame):
+    return lpe.lp_did(df, reweight=True)
+
+
+def lp_etwfe_section(df: pd.DataFrame) -> None:
+    """Event studies of the extended TWFE regression and of LP-DiD (course lecture 13)."""
+    with st.expander(L("lpe.title")):
+        st.caption(L("lpe.intro"))
+        fig = go.Figure()
+        tables = []
+        for offset, (name, fn) in enumerate((("etwfe", cached_etwfe), ("lp_vw", cached_lp_vw), ("lp_rw", cached_lp_rw))):
+            try:
+                es = fn(df).event_study
+            except LocalizedError as exc:
+                st.caption(error_text(exc))
+                continue
+            fig.add_trace(go.Scatter(x=es["rel_period"] + 0.12 * offset, y=es["estimate"], mode="markers+lines",
+                                     error_y=dict(type="data", array=es["ci_high"] - es["estimate"],
+                                                  arrayminus=es["estimate"] - es["ci_low"]),
+                                     name=L(f"lpe.series.{name}")))
+            tables.append(es.assign(estimator=L(f"lpe.series.{name}")))
+        if not tables:
+            return
+        fig.add_hline(y=0, line_dash="dot", line_color="gray")
+        fig.add_vline(x=-0.5, line_dash="dash", line_color=style.MARKER)
+        fig.update_layout(title=L("lpe.plot_title"), xaxis_title=L("event_study.x_axis"),
+                          yaxis_title=L("event_study.y_axis"), height=380)
+        st.plotly_chart(fig, width="stretch")
+        table = pd.concat(tables, ignore_index=True)[["estimator", "rel_period", "estimate", "se", "ci_low", "ci_high"]]
+        st.dataframe(table.rename(columns={k: L(f"lpe.col.{k}") for k in table.columns}).round(4), width="stretch",
+                     hide_index=True)
+        st.caption(L("lpe.validation"))
+        references_caption("did_lp_etwfe")
+
+
+def _panel_matrix(df: pd.DataFrame, treatment_period: int):
+    wide = df.pivot_table(index="unit", columns="period", values="Y").dropna()
+    periods = list(wide.columns)
+    treated = df.groupby("unit")["D"].max().reindex(wide.index).to_numpy() == 1
+    return wide.to_numpy(float), treated, periods.index(treatment_period) if treatment_period in periods else -1, \
+        wide.index
+
+
+@st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
+def cached_matched_page(df: pd.DataFrame, treatment_period: int, covariates: tuple[str, ...], match_on: str):
+    y, treated, event, units = _panel_matrix(df, treatment_period)
+    x = df.groupby("unit")[list(covariates)].first().reindex(units).to_numpy(float) if covariates else None
+    return mdid.matched_did(y, treated, event, x, match_on)
+
+
+@st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
+def cached_matched_world(cfg: mdid.MatchedWorldConfig):
+    y, treated, x, truth = mdid.matched_world(cfg)
+    return truth, {k: mdid.matched_did(y, treated, cfg.event, x, k) for k in mdid.MATCH_ON}
+
+
+def _matched_report(results: dict, truth: dict | None) -> None:
+    fig = go.Figure()
+    rows = []
+    for offset, (k, r) in enumerate(results.items()):
+        es = r.event_study
+        fig.add_trace(go.Scatter(x=es["rel_period"] + 0.1 * offset, y=es["estimate"], mode="markers+lines",
+                                 error_y=dict(type="data", array=es["ci_high"] - es["estimate"],
+                                              arrayminus=es["estimate"] - es["ci_low"]),
+                                 name=L(f"mdid.match.{k}")))
+        rows.append({L("mdid.col.match"): L(f"mdid.match.{k}"), L("mdid.col.att"): r.att, L("mdid.col.se"): r.att_se,
+                     L("mdid.col.pre_gap"): r.pre_gap, L("mdid.col.pairs"): r.n_pairs})
+    if truth is not None:
+        fig.add_hline(y=truth["effect"], line_dash="dash", line_color=style.MARKER)
+    fig.add_hline(y=0, line_dash="dot", line_color="gray")
+    fig.update_layout(title=L("mdid.plot_title"), xaxis_title=L("event_study.x_axis"),
+                      yaxis_title=L("event_study.y_axis"), height=360)
+    st.plotly_chart(fig, width="stretch")
+    st.dataframe(pd.DataFrame(rows).round(4), width="stretch", hide_index=True)
+
+
+def matched_did_section(df: pd.DataFrame, treatment_period: int, staggered: bool) -> None:
+    """Matched DiD and regression to the mean (course lecture 13; Daw & Hatfield 2018)."""
+    with st.expander(L("mdid.title")):
+        st.caption(L("mdid.intro"))
+        st.markdown(f"**{L('mdid.data_title')}**")
+        covariates = [] if staggered else _tic(df)
+        if staggered:
+            st.caption(L("mdid.staggered_na"))
+        else:
+            results = {}
+            for k in mdid.MATCH_ON:
+                if k in ("covariate", "both") and not covariates:
+                    continue
+                try:
+                    results[k] = cached_matched_page(df, treatment_period, tuple(covariates), k)
+                except LocalizedError as exc:
+                    st.caption(error_text(exc))
+            if results:
+                _matched_report(results, None)
+                st.caption(F("mdid.data_caption", covariates=", ".join(covariates) or L("mdid.no_covariates")))
+        st.markdown(f"**{L('mdid.world_title')}**")
+        c = st.columns(4)
+        cfg = mdid.MatchedWorldConfig(
+            effect=c[0].number_input(L("mdid.effect"), -5.0, 5.0, 1.0, 0.1, key="mdid_effect"),
+            level_gap=c[1].number_input(L("mdid.level_gap"), -3.0, 3.0, 1.0, 0.1, key="mdid_gap"),
+            trend_on_x=c[2].number_input(L("mdid.trend_on_x"), -1.0, 1.0, 0.3, 0.05, key="mdid_trend"),
+            rho=c[3].number_input(L("mdid.rho"), 0.0, 0.95, 0.5, 0.05, key="mdid_rho"),
+            treated=int(c[0].number_input(L("mdid.treated"), 5, 1000, 100, 5, key="mdid_t")),
+            controls=int(c[1].number_input(L("mdid.controls"), 5, 5000, 400, 10, key="mdid_c")),
+            seed=int(c[2].number_input(L("mdid.seed"), 0, 10 ** 6, 42, 1, key="mdid_seed")))
+        try:
+            truth, results = cached_matched_world(cfg)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        _matched_report(results, truth)
+        st.caption(F("mdid.truth", effect=truth["effect"]))
+        st.caption(L("mdid.validation"))
+        references_caption("matched_did")
 
 
 def bacon_section(df: pd.DataFrame) -> None:
@@ -1020,6 +1151,7 @@ elif page == "estimation":
                 ddd_section()
                 bracket_section()
                 cdose_section()
+                matched_did_section(df, treatment_period, staggered)
 
         with tab2:
             # Staggered adoption: each unit's own adoption period is
@@ -1083,7 +1215,16 @@ elif page == "estimation":
                                       n=r.n_units)),
                                   (cached_did_m, lambda r: estimate_row(
                                       "att_switch", Msg("est.did_m"), r.estimate, r.se, r.ci_low, r.ci_high,
-                                      r.p_value, n=r.n_switchers))):
+                                      r.p_value, n=r.n_switchers)),
+                                  (cached_etwfe, lambda r: estimate_row(
+                                      "att", Msg("est.did_etwfe"), r.att, r.se, r.ci_low, r.ci_high, r.p_value,
+                                      n=r.n_units)),
+                                  (cached_lp_vw, lambda r: estimate_row(
+                                      "att_pooled", Msg("est.did_lp", pool=lpe.POOL), r.att, r.se, r.ci_low,
+                                      r.ci_high, r.p_value, n=r.n_units)),
+                                  (cached_lp_rw, lambda r: estimate_row(
+                                      "att_pooled", Msg("est.did_lp_rw", pool=lpe.POOL), r.att, r.se, r.ci_low,
+                                      r.ci_high, r.p_value, n=r.n_units))):
                     try:
                         rows.append(build(fn(df)))
                     except LocalizedError as exc:
@@ -1126,6 +1267,7 @@ elif page == "estimation":
                 st.plotly_chart(fig, width="stretch")
                 if sa is not None:
                     st.caption(F("staggered.sa_caption", clusters=sa.n_clusters))
+                lp_etwfe_section(df)
             bacon_section(df)
 
 # --------------------------------------------------------------------------

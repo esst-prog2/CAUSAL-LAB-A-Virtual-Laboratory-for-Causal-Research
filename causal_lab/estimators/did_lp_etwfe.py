@@ -1,0 +1,190 @@
+"""
+Two more estimators for staggered adoption (course lecture 13, slides 19 and
+22): the extended TWFE regression and local-projections DiD. Binary,
+absorbing treatment on a balanced panel (the same data as
+estimators/staggered_did.py).
+
+Extended TWFE (Wooldridge 2025). Pooled OLS of
+    Y_it = a_g(i) + l_t + sum_{g, t >= g} tau_gt 1{G_i = g} 1{t} + e_it
+with cohort dummies a_g (the "two-way Mundlak" regression, which gives the same
+tau_gt as unit fixed effects on a balanced panel), period dummies and one
+dummy per treated cohort x period cell, never-treated and not-yet-treated
+observations forming the reference. Without leads, the tau_gt equal the
+cell means of the imputation estimator of Borusyak, Jaravel & Spiess (2024)
+(checked by the tests). Aggregates weight the cells by cohort size; SEs are
+clustered by unit (CR1) through the linear combination of coefficients.
+Treated observations in a period with no untreated unit are dropped, as in
+the imputation estimator.
+
+LP-DiD (Dube, Girardi, Jorda & Taylor 2025). For each horizon h, the long
+difference Y_i,t+h - Y_i,t-1 is regressed on the indicator of a unit newly
+treated at t (D_it = 1, D_i,t-1 = 0) and period dummies, on the "clean"
+sample of the newly treated and of the units still untreated at t + h
+(for a pre-period horizon h <= -2, untreated at t). OLS gives a
+variance-weighted average of the cohort effects with positive weights; the
+reweighted version, which gives the controls of period t the weight
+(newly treated at t) / (clean controls at t), weights every treated unit
+equally and equals Callaway & Sant'Anna with not-yet-treated controls
+(checked by the tests). SEs are clustered by unit (CR1). The pooled effect
+averages the outcome over horizons 0..POOL (Dube et al.'s pooled LP-DiD).
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+import pandas as pd
+from scipy import stats
+
+from estimators.staggered_did import _wide
+from utils.i18n import LocalizedError
+
+POOL = 4                       # pooled LP-DiD: horizons 0..POOL
+
+
+def _cluster_cov(x: np.ndarray, e: np.ndarray, groups: np.ndarray, w: np.ndarray | None = None) -> np.ndarray:
+    """CR1 cluster-robust covariance of (weighted) OLS coefficients."""
+    w = np.ones(len(e)) if w is None else w
+    xw = x * w[:, None]
+    bread = np.linalg.pinv(x.T @ xw)
+    codes, inv = np.unique(groups, return_inverse=True)
+    scores = np.zeros((len(codes), x.shape[1]))
+    np.add.at(scores, inv, xw * e[:, None])
+    g, n, k = len(codes), len(e), np.linalg.matrix_rank(x)
+    adj = g / (g - 1) * (n - 1) / (n - k)
+    return adj * bread @ (scores.T @ scores) @ bread
+
+
+def _long(df, outcome_col, unit_col, time_col, treatment_col):
+    data = df[[unit_col, time_col, outcome_col, treatment_col]].dropna()
+    y, periods, first, _ = _wide(data, outcome_col, unit_col, time_col, treatment_col)
+    if not np.isfinite(first).any():
+        raise LocalizedError("err.no_variation", column=treatment_col)
+    return y, periods, first
+
+
+@dataclass(frozen=True)
+class StaggeredExtraResult:
+    att: float
+    se: float
+    ci_low: float
+    ci_high: float
+    p_value: float
+    event_study: pd.DataFrame      # rel_period, estimate, se, ci_low, ci_high
+    n_units: int
+
+
+def _row(est, se, n_clusters):
+    crit = stats.t.ppf(0.975, n_clusters - 1)
+    p = float(2 * stats.t.sf(abs(est / se), n_clusters - 1)) if se > 0 else float("nan")
+    return est, se, est - crit * se, est + crit * se, p
+
+
+# ---------------------------------------------------------------- ETWFE
+def etwfe(df: pd.DataFrame, outcome_col: str = "Y", treatment_col: str = "D", unit_col: str = "unit",
+          time_col: str = "period") -> StaggeredExtraResult:
+    y, periods, first = _long(df, outcome_col, unit_col, time_col, treatment_col)
+    n, t_count = y.shape
+    keep_unit = ~(first == periods[0])                          # always-treated units carry no information
+    y, first = y[keep_unit], first[keep_unit]
+    n = len(first)
+    unit = np.repeat(np.arange(n), t_count)
+    per = np.tile(periods, n)
+    g = np.repeat(first, t_count)
+    yy = y.ravel()
+    treated = per >= g
+    untreated_in = pd.Series(~treated).groupby(per).transform("sum").to_numpy() > 0
+    keep = ~treated | untreated_in
+    unit, per, g, yy, treated = unit[keep], per[keep], g[keep], yy[keep], treated[keep]
+    cohorts = sorted(set(first[np.isfinite(first)]))
+    cells = sorted({(gg, tt) for gg, tt in zip(g[treated], per[treated])})
+    cols = [np.ones(len(yy))]
+    cols += [(g == c).astype(float) for c in cohorts]
+    cols += [(per == p).astype(float) for p in periods[1:]]
+    cells_idx = len(cols)
+    cols += [((g == c) & (per == p)).astype(float) for c, p in cells]
+    x = np.column_stack(cols)
+    beta, *_ = np.linalg.lstsq(x, yy, rcond=None)
+    e = yy - x @ beta
+    v = _cluster_cov(x, e, unit)
+    sizes = pd.Series(first).value_counts()
+    tau = beta[cells_idx:]
+    vt = v[cells_idx:, cells_idx:]
+    wts = np.array([sizes[c] for c, _ in cells], float)
+
+    def combine(mask):
+        a = np.where(mask, wts, 0.0)
+        a = a / a.sum()
+        return float(a @ tau), float(np.sqrt(max(a @ vt @ a, 0.0)))
+
+    att, se = combine(np.ones(len(cells), bool))
+    rel = np.array([p - c for c, p in cells])
+    rows = []
+    for r in sorted(set(rel)):
+        est, s = combine(rel == r)
+        rows.append((int(r), *_row(est, s, n)[:1], s, *_row(est, s, n)[2:4]))
+    es = pd.DataFrame(rows, columns=["rel_period", "estimate", "se", "ci_low", "ci_high"])
+    return StaggeredExtraResult(*_row(att, se, n), es, n)
+
+
+# ---------------------------------------------------------------- LP-DiD
+def _lp_regression(y, periods, first, h_out, clean_h, reweight, pool=None):
+    """One LP-DiD regression: long differences to horizon h_out (or the mean over horizons 0..pool), newly
+    treated vs units untreated through horizon clean_h, period dummies; returns (estimate, se, clusters, n_new)."""
+    t_count = y.shape[1]
+    stack = []
+    for ti in range(1, t_count):
+        last = ti + (pool if pool is not None else max(h_out, clean_h))
+        if not 0 <= ti + h_out < t_count or last >= t_count:
+            continue
+        new = first == periods[ti]
+        clean = first > periods[max(ti, ti + clean_h)]
+        if not new.any() or not clean.any():
+            continue
+        idx = np.flatnonzero(new | clean)
+        lead = y[idx, ti:ti + pool + 1].mean(axis=1) if pool is not None else y[idx, ti + h_out]
+        wc = new.sum() / clean.sum() if reweight else 1.0
+        stack.append(pd.DataFrame({"dy": lead - y[idx, ti - 1], "d": new[idx].astype(float), "t": periods[ti],
+                                   "unit": idx, "w": np.where(new[idx], 1.0, wc)}))
+    if not stack:
+        return None
+    s = pd.concat(stack, ignore_index=True)
+    tdum = pd.get_dummies(s["t"], drop_first=True, dtype=float).to_numpy()
+    x = np.column_stack([s["d"], np.ones(len(s)), tdum])
+    w = s["w"].to_numpy()
+    xw = x * w[:, None]
+    beta = np.linalg.pinv(x.T @ xw) @ (xw.T @ s["dy"].to_numpy())
+    e = s["dy"].to_numpy() - x @ beta
+    v = _cluster_cov(x, e, s["unit"].to_numpy(), w)
+    return float(beta[0]), float(np.sqrt(v[0, 0])), int(s["unit"].nunique()), int(s["d"].sum())
+
+
+def lp_did(df: pd.DataFrame, outcome_col: str = "Y", treatment_col: str = "D", unit_col: str = "unit",
+           time_col: str = "period", horizons: tuple[int, int] | None = None, reweight: bool = False,
+           pool: int | None = None) -> StaggeredExtraResult:
+    """Event study over the horizons, and a pooled effect: the mean of Y over horizons 0..pool minus Y_t-1
+    (Dube et al.'s pooled LP-DiD), with controls untreated through t + pool."""
+    y, periods, first = _long(df, outcome_col, unit_col, time_col, treatment_col)
+    n, t_count = y.shape
+    lo, hi = horizons if horizons is not None else (-min(3, t_count - 2), t_count - 2)
+    rows = []
+    for h in range(lo, hi + 1):
+        if h == -1:
+            continue
+        out = _lp_regression(y, periods, first, h, h if h >= 0 else 0, reweight)
+        if out is None:
+            continue
+        est, se, g_count, _ = out
+        _, _, low, high, _ = _row(est, se, g_count)
+        rows.append((h, est, se, low, high))
+    es = pd.DataFrame(rows, columns=["rel_period", "estimate", "se", "ci_low", "ci_high"])
+    pool = POOL if pool is None else pool
+    pooled = None
+    for p in range(min(pool, t_count - 2), -1, -1):          # shorten the window if the panel is too short
+        pooled = _lp_regression(y, periods, first, 0, p, reweight, pool=p)
+        if pooled is not None:
+            break
+    if pooled is None:
+        raise LocalizedError("err.cs_no_cells")
+    est, se, g_count, _ = pooled
+    return StaggeredExtraResult(*_row(est, se, g_count), es, n)

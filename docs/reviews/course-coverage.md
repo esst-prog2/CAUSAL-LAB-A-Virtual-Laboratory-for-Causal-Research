@@ -40,7 +40,7 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 13 | Goodman-Bacon decomposition | **done 2026-12-14** | `estimators/bacon.py`, `tests/test_course_staggered.py` |
 | 13 | Sun & Abraham interaction-weighted estimator | **done 2026-12-14** | `estimators/sun_abraham.py` (equal to R fixest sunab) |
 | 13 | Imputation (Borusyak, Jaravel & Spiess 2024), DID_M (de Chaisemartin & D'Haultfoeuille 2020) | **done 2026-12-14** | `estimators/imputation_did.py`, `tests/test_course_imputation.py`; staggered tab and report |
-| 13 | LP-DiD, matched DiD, Wooldridge extended TWFE | absent | |
+| 13 | LP-DiD (variance-weighted, reweighted, pooled), matched DiD, Wooldridge extended TWFE | **done 2026-12-17** | `estimators/did_lp_etwfe.py`, `estimators/matched_did.py`, `tests/test_course_did_lp_etwfe.py`; staggered and DiD tabs |
 | 14 | Synthetic control, placebo-in-space inference, RMSPE | done | `estimators/synthetic_control.py` |
 | 14 | Conformal inference (Chernozhukov, Wüthrich & Zhu 2021): sharp-null tests with q = 1, 2, inf, moving-block and i.i.d. permutations, confidence sets for a constant effect and per period, with synthetic control and DiD counterfactuals | **done 2026-12-16** | `estimators/conformal.py`, `tests/test_course_conformal.py`; expander on the Synthetic control page |
 | 14 | Prediction intervals (Cattaneo, Feng & Titiunik 2021), subsampling (Li 2020) | absent | |
@@ -66,6 +66,51 @@ and Lee bounds; equivalence test of pre-trends; Holm and Benjamini-Hochberg;
 power and MDE.
 
 ## Validation notes
+
+### Extended TWFE, LP-DiD and matched DiD (lecture 13), 2026-12-17
+
+References checked on Crossref: Wooldridge (2025), Empirical Economics 69(5);
+Dube, Girardi, Jordà & Taylor (2025), Journal of Applied Econometrics 40(7);
+Daw & Hatfield (2018), Health Services Research 53(6). Exact checks
+(`tests/test_course_did_lp_etwfe.py`): the extended TWFE cell effects equal
+the imputation estimator's (1e-10, three worlds) and the unit-fixed-effects
+regression's; the reweighted LP-DiD equals Callaway & Sant'Anna with
+not-yet-treated controls at every horizon (1e-10); an LP-DiD horizon equals
+OLS on the clean sample built by hand; every estimator recovers a constant
+effect exactly in a noiseless panel; the matched event study is the mean
+within-pair DiD.
+
+Staggered virtual worlds (200 seeds, 100 units, 30 treated in cohorts 10-15,
+constant ATT -0.5): bias, RMSE and 95% coverage of the overall effect.
+
+| Estimator | Bias | RMSE | Coverage |
+|---|---|---|---|
+| extended TWFE (CR1) | -0.002 | 0.101 | 92.0% |
+| imputation (BJS conservative SE) | -0.002 | 0.101 | 94.0% |
+| LP-DiD pooled 0-4, variance-weighted | -0.015 | 0.211 | 90.5% |
+| LP-DiD pooled 0-4, reweighted | -0.016 | 0.212 | 89.5% |
+| Callaway & Sant'Anna, not-yet-treated | -0.012 | 0.217 | 93.0% |
+
+The CR1 SEs averaged 0.093 (ETWFE) and 0.189 (reweighted LP-DiD) for
+sampling SDs of 0.101 and 0.211: 8-10% too small with 30 treated clusters.
+ETWFE and imputation share their point estimates; LP-DiD, which uses only the
+period before treatment as baseline, is about twice as variable.
+
+Matched DiD, 300 worlds per scenario (100 treated, 400 never-treated, 8
+periods, event at period 4, effect 1). Cells: bias, coverage, mean placebo
+coefficient at t* - 2.
+
+| Scenario | No matching | Matched on X | Matched on pre-outcome | Matched on both |
+|---|---|---|---|---|
+| trends depend on X | +0.750, 0.0%, -0.298 | +0.072, 91.0%, -0.033 | +0.803, 0.7%, +0.140 | +0.418, 9.3%, +0.146 |
+| parallel trends, level gap 1 | +0.000, 96.7%, +0.002 | +0.001, 95.7%, -0.005 | +0.373, 14.0%, +0.243 | +0.321, 27.3%, +0.195 |
+| same, rho 0.9 | -0.000, 95.3%, +0.000 | +0.002, 95.7%, -0.002 | +0.109, 67.7%, +0.046 | +0.096, 74.7%, +0.035 |
+| parallel trends, no level gap | +0.000, 96.7%, +0.002 | +0.001, 95.7%, -0.005 | -0.002, 96.3%, +0.004 | -0.008, 95.0%, +0.001 |
+
+Reading: matching on the covariate that drives trends removes most of the
+bias (greedy one-to-one matching leaves +0.072); matching on a pre-period
+outcome creates bias when populations differ in level, through regression to
+the mean, and the placebo coefficient before the event shows it.
 
 ### Bracketing and continuous-dose DiD (lecture 12), 2026-12-17
 
