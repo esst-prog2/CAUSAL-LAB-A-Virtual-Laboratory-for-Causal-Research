@@ -31,6 +31,7 @@ from estimators.blocked import design_study
 from estimators import dag as dagmod
 from estimators import conformal as cf
 from estimators import iv_bounds as ivb
+from estimators import match_options as mopt
 from estimators import iv_compliers as ivc
 from estimators import rd_discrete as rdd_d
 from estimators.interference import network_experiment, two_stage
@@ -872,6 +873,53 @@ def _cmp_section(state: dict, L) -> None:
         references_caption("iv_compliers")
 
 
+@st.cache_data(show_spinner=False, max_entries=8)
+def _mo_run(df: pd.DataFrame, y: str, d: str, xs: tuple, m: int, caliper: float | None, metric: str,
+            bias_adjust: bool, delta: float):
+    return mopt.match_options(df, y, d, list(xs), m, caliper, metric, bias_adjust, delta)
+
+
+def _mo_section(state: dict, L) -> None:
+    """Nearest-neighbour matching choices and equivalence tests of balance (course lecture 7)."""
+    with st.expander(L("mo.title")):
+        st.caption(L("mo.intro"))
+        m, df = state["mapping"], state["df"]
+        y, d = m.get("outcome"), m.get("treatment")
+        xs = [c for c in (m.get("covariates") or []) if c in df and pd.api.types.is_numeric_dtype(df[c])]
+        if not (y in df and d in df and xs):
+            st.caption(L("mo.needs_data"))
+            return
+        c = st.columns(5)
+        metric = c[0].selectbox(L("mo.metric"), mopt.METRICS, format_func=lambda v: L(f"mo.metric.{v}"), key="mo_metric")
+        neighbours = int(c[1].number_input(L("mo.m"), 1, 20, 1, 1, key="mo_m"))
+        caliper = c[2].number_input(L("mo.caliper"), 0.0, 5.0, 0.0, 0.05, key="mo_caliper", help=L("mo.caliper_help"))
+        delta = c[3].number_input(L("mo.delta"), 0.01, 1.0, mopt.EQUIVALENCE_DELTA, 0.01, key="mo_delta",
+                                  help=L("mo.delta_help"))
+        bias_adjust = c[4].checkbox(L("mo.bias_adjust"), True, key="mo_ba")
+        try:
+            with st.spinner(L("mo.running")):
+                r = _mo_run(df, y, d, tuple(xs), neighbours, caliper or None, metric, bias_adjust, delta)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        t = r.table.assign(variant=[L(f"mo.variant.{v}") for v in r.table["variant"]],
+                           metric=[L(f"mo.metric.{v}") for v in r.table["metric"]])
+        st.dataframe(t.rename(columns={col: L(f"mo.col.{col}") for col in t.columns}).round(4), width="stretch",
+                     hide_index=True)
+        st.caption(L("mo.table_caption"))
+        if r.weights is not None:
+            st.caption(F("mo.weights", weights=", ".join(f"{name} {w:.3g}" for name, w in zip(xs, r.weights))))
+        st.markdown(f"**{L('mo.balance_title')}**")
+        b = r.balance
+        st.dataframe(b.rename(columns={col: L(f"mo.col.{col}") for col in b.columns}).round(4), width="stretch",
+                     hide_index=True)
+        st.caption(F("mo.balance_caption", delta=r.delta))
+        if ((b["p_ttest"] < 0.05) & b["equivalent"]).any():
+            st.info(L("mo.fallacy"))
+        st.caption(L("mo.validation"))
+        references_caption("match_options")
+
+
 def _kink_section(L) -> None:
     """Regression kink design on its own simulated benefit schedule (course lecture 17)."""
     with st.expander(L("kink.title")):
@@ -948,6 +996,7 @@ def _plots(method: str, result: MethodResult, state: dict, L) -> None:
         st.caption(F("methods.cem_caption", kept=d["cem"]["n_treated_kept"], treated=d["n_treated"],
                      strata=d["cem"]["n_strata"], singletons=d["cem"]["n_singleton_strata"]))
         st.caption(R(d["notes"]))
+        _mo_section(state, L)
         _dag_section(L)
     elif method == "iv":
         z = m["instruments"][0]

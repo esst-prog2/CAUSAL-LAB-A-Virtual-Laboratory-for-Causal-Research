@@ -20,7 +20,7 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 5 | SATE vs PATE stated | absent | |
 | 7 | Nearest-neighbour matching, IPW, balance, effective sample size | done | `estimators/matching.py` |
 | 7 | Coarsened exact matching (exact matching when covariates are discrete), overlap weights (ATO), entropy balancing; balance after each | **done 2026-12-14** | `estimators/weighting.py`, `tests/test_course_weighting.py`; rows of the matching table |
-| 7 | Calipers, GenMatch, M > 1 neighbours, equivalence test of balance | absent | |
+| 7 | M > 1 neighbours, calipers, propensity-score and genetic-weight distances (GenMatch-style search), bias correction on or off, equivalence tests of balance (Hartman & Hidalgo 2018) and the balance test fallacy | **done 2026-12-17** | `estimators/match_options.py` (equal to R Matching 4.10.15), `tests/test_course_match_options.py`; expander on the Matching page, on the page's data |
 | 8 | DML partially linear model with cross-fitting | done | `estimators/dml.py` |
 | 8 | AIPW (Neyman-orthogonal score for the ATE), cross-fitted | **done 2026-12-14** | `estimators/dml.py`, `tests/test_course_aipw.py`; binary treatment only |
 | 9 | 2SLS, first-stage F, Anderson-Rubin, LATE | done | `estimators/iv.py` |
@@ -64,6 +64,53 @@ and Lee bounds; equivalence test of pre-trends; Holm and Benjamini-Hochberg;
 power and MDE.
 
 ## Validation notes
+
+### Matching choices (lecture 7), 2026-12-17
+
+Reference: R 4.6.1, Matching 4.10.15, `Match(estimand = "ATT", ties = TRUE,
+replace = TRUE, Var.calc = 1)` on two matching worlds (n = 300 and 500), 18
+configurations (`tests/test_course_match_options.py`): M = 1, 2, 3, 4;
+calipers 0.1, 0.25, 0.5; Mahalanobis, the logit propensity score, and a
+weight matrix; bias correction on and off. Estimates and the number of treated
+dropped are equal to 1e-8 in every case, standard errors to 1e-8 without a
+caliper. Reproducing R needed three of its conventions, read in its source:
+ties judged on squared distances; a caliper in population SDs that restricts
+the candidates, a treated unit being dropped when fewer than M controls lie
+within it; and, for sigma², the sample variance of the unit and all its tied
+nearest neighbours. With a caliper R divides the SE by the number of all
+treated units, the dropped ones included, each adding est² (Rmatch: `iot.t`,
+`YCAUS = 0`). The app keeps the Abadie-Imbens SE of the treated kept;
+`R_CALIPER_SE = True` reproduces R exactly for one matching variable and to
+about 1e-3 with several covariates (a further difference in R's C code was not
+traced).
+
+The genetic weights are not GenMatch's: a diagonal weight per covariate on the
+Mahalanobis coordinates, chosen by scipy's differential evolution (12
+generations of 6 per weight) to minimize the largest absolute standardized
+difference, where GenMatch maximizes the smallest p-value of t and KS tests.
+
+Monte Carlo, 150 matching worlds of 1,000 units per row (true ATT of the
+treated kept for the caliper):
+
+| Confounding | Variant | Bias | RMSE | Coverage | Mean largest abs. std. diff. | All equivalent (δ = 0.2) | All t-tests p > 0.05 | Treated dropped |
+|---|---|---|---|---|---|---|---|---|
+| 1 | M = 1, bias corrected | +0.006 | 0.096 | 96.0% | 0.058 | 100% | 0% | 0% |
+| 1 | M = 1, no correction | +0.110 | 0.146 | 82.7% | 0.058 | 100% | 0% | 0% |
+| 1 | M = 4, bias corrected | +0.008 | 0.086 | 95.3% | 0.090 | 100% | 0% | 0% |
+| 1 | caliper 0.25, bias corrected | +0.002 | 0.108 | 94.0% | 0.015 | 100% | 67% | 39.4% |
+| 1 | propensity score | +0.006 | 0.104 | 98.7% | 0.077 | 73% | 83% | 0% |
+| 1 | genetic weights | +0.006 | 0.096 | 96.7% | 0.033 | 100% | 2% | 0% |
+| 2 | M = 1, bias corrected | +0.019 | 0.142 | 92.7% | 0.145 | 87% | 0% | 0% |
+| 2 | M = 1, no correction | +0.505 | 0.528 | 12.7% | 0.145 | 87% | 0% | 0% |
+| 2 | M = 4, bias corrected | +0.014 | 0.119 | 92.7% | 0.212 | 9% | 0% | 0% |
+| 2 | caliper 0.25, bias corrected | +0.011 | 0.115 | 97.3% | 0.024 | 100% | 23% | 50.9% |
+| 2 | propensity score | +0.007 | 0.174 | 98.7% | 0.145 | 34% | 41% | 0% |
+| 2 | genetic weights | +0.018 | 0.141 | 95.3% | 0.089 | 100% | 0% | 0% |
+
+Reading: the bias correction matters most; more neighbours trade balance for
+variance; the caliper buys balance with half the treated; the t-tests "fail"
+the best-balanced matchings and "pass" the noisier propensity-score matching,
+which is the balance test fallacy the equivalence test avoids.
 
 ### Complier characteristics and the control function (lecture 9), 2026-12-17
 
