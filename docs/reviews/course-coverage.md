@@ -24,7 +24,7 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 8 | DML partially linear model with cross-fitting | done | `estimators/dml.py` |
 | 8 | AIPW (Neyman-orthogonal score for the ATE), cross-fitted | **done 2026-12-14** | `estimators/dml.py`, `tests/test_course_aipw.py`; binary treatment only |
 | 9 | 2SLS, first-stage F, Anderson-Rubin, LATE | done | `estimators/iv.py` |
-| 9 | Control function, complier characteristics | absent | |
+| 9 | Complier characteristics (Marbach & Hangartner 2020 decomposition = Abadie 2003 kappa weights; always- and never-takers; shares; compliers' E[Y(1)], E[Y(0)]) and the control function (linear = 2SLS, Durbin-Wu-Hausman exogeneity test, probit with generalized residual) | **done 2026-12-17** | `estimators/iv_compliers.py`, `tests/test_course_iv_compliers.py`; expander on the IV page (on the page's data, and on a simulated world) |
 | 10 | Overidentification test | done | Break My Design |
 | 10 | Tests of the LATE assumptions, judge IV, shift-share | absent | |
 | 11, 23 | Manski bounds (no assumption, MTR, MTS, MTR + MTS) and Lee bounds, Imbens-Manski intervals | **done 2026-12-14** | `estimators/bounds.py`, `tests/test_course_bounds.py`; Manski on the matching page, Lee on the RCT page when outcomes are missing |
@@ -64,6 +64,32 @@ and Lee bounds; equivalence test of pre-trends; Holm and Benjamini-Hochberg;
 power and MDE.
 
 ## Validation notes
+
+### Complier characteristics and the control function (lecture 9), 2026-12-17
+
+The lecture cites "Marbach and Hainmueller (2020)"; Crossref lists the
+article as Marbach & Hangartner (2020), Political Analysis 28(3), and that is
+the reference used. No R package (ivdesc) is installed. Exact checks
+(`tests/test_course_iv_compliers.py`): the decomposition equals Abadie's
+kappa-weighted means in every sample (largest gap 1e-15 on 50 worlds); the
+type means weighted by the shares give back the sample mean; the compliers'
+E[Y(1)] - E[Y(0)] is the Wald estimate; the linear control function equals
+2SLS from linearmodels (3e-14) with 0, 1 or 2 controls, and its exogeneity
+test equals the regression Durbin-Wu-Hausman test computed with statsmodels.
+
+Coverage of the population values (computed on 2,000,000 units), 300 worlds
+of 2,000 observations per scenario, 199 bootstrap draws:
+
+| Scenario | LATE / ATE | Complier share | Compliers' X, W | E[Y(1)], E[Y(0)] of compliers | LATE (Wald) | 2SLS | Linear CF | Probit CF: mean, coverage of LATE / ATE | Exogeneity test rejects |
+|---|---|---|---|---|---|---|---|---|---|
+| default (normal, constant effect) | 1.000 / 1.000 | 95.3% | 96.3%, 97.0% | 95.7%, 95.0% | 93.3% | 94.3% | 94.3% | 1.003, 95.0% / 95.0% | 100% |
+| heterogeneous effect (0.5 X) | 0.943 / 1.000 | 95.3% | 96.3%, 97.0% | 96.3%, 95.0% | 93.3% | 94.7% | 96.0% | 0.802, 91.0% / 84.7% | 100% |
+| skewed first-stage error | 1.000 / 1.000 | 96.0% | 95.0%, 95.0% | 97.3%, 94.7% | 95.3% | 96.3% | 96.3% | 0.826, 81.7% / 81.7% | 100% |
+| no endogeneity | 1.000 / 1.000 | 95.3% | 96.3%, 97.0% | 94.3%, 96.3% | 95.3% | 94.3% | 94.7% | 1.000, 94.7% / 94.7% | 4.3% |
+
+Reading: the probit control function is right only when its first stage and
+the joint normality hold and the effect is constant; it then gains precision.
+As the lecture says, it is more sensitive to misspecification than 2SLS.
 
 ### Discrete running variable (lecture 17), 2026-12-16
 

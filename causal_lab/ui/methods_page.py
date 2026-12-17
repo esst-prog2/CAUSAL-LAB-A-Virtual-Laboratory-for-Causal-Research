@@ -31,6 +31,7 @@ from estimators.blocked import design_study
 from estimators import dag as dagmod
 from estimators import conformal as cf
 from estimators import iv_bounds as ivb
+from estimators import iv_compliers as ivc
 from estimators import rd_discrete as rdd_d
 from estimators.interference import network_experiment, two_stage
 from estimators.mediation import mediation
@@ -787,6 +788,90 @@ def _rdd_d_section(d: dict | None, L) -> None:
         references_caption("rd_discrete")
 
 
+@st.cache_data(show_spinner=False, max_entries=8)
+def _cmp_example(cfg: ivc.ComplierWorldConfig):
+    df, truth = ivc.complier_world(cfg)
+    return truth, ivc.complier_profile(df, "Y", "D", "Z", ["X", "W"]), \
+        ivc.control_function(df, "Y", "D", ["Z"], ["X", "W"])
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def _cmp_profile(df: pd.DataFrame, y: str, d: str, z: str, xs: tuple):
+    return ivc.complier_profile(df, y, d, z, list(xs))
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def _cmp_cf(df: pd.DataFrame, y: str, d: str, zs: tuple, xs: tuple):
+    return ivc.control_function(df, y, d, list(zs), list(xs))
+
+
+def _cmp_tables(profile: ivc.ComplierProfile | None, cf: ivc.ControlFunctionResult | None, L) -> None:
+    if profile is not None:
+        if len(profile.covariates):
+            st.dataframe(profile.covariates.rename(columns={c: L(f"cmp.col.{c}") for c in profile.covariates.columns})
+                         .round(4), width="stretch", hide_index=True)
+        c1, c2 = st.columns(2)
+        sh = profile.shares.assign(type=[L(f"cmp.type.{t}") for t in profile.shares["type"]])
+        c1.dataframe(sh.rename(columns={c: L(f"cmp.col.{c}") for c in sh.columns}).round(4), width="stretch",
+                     hide_index=True)
+        if len(profile.outcomes):
+            oc = profile.outcomes.assign(quantity=[L(f"cmp.quantity.{q}") for q in profile.outcomes["quantity"]])
+            c2.dataframe(oc.rename(columns={c: L(f"cmp.col.{c}") for c in oc.columns}).round(4), width="stretch",
+                         hide_index=True)
+        st.caption(F("cmp.profile_caption", draws=profile.draws))
+    if cf is not None:
+        t = cf.table.assign(estimator=[L(f"cmp.estimator.{e}") for e in cf.table["estimator"]])
+        st.dataframe(t.rename(columns={c: L(f"cmp.col.{c}") for c in t.columns}).round(4), width="stretch",
+                     hide_index=True)
+        st.caption(F("cmp.cf_caption", draws=cf.draws))
+
+
+def _cmp_section(state: dict, L) -> None:
+    """Complier characteristics and the control function (course lecture 9)."""
+    with st.expander(L("cmp.title")):
+        st.caption(L("cmp.intro"))
+        m, df = state["mapping"], state["df"]
+        y, d, zs = m.get("outcome"), m.get("treatment"), list(m.get("instruments") or [])
+        xs = [c for c in (m.get("controls") or []) if c in df and pd.api.types.is_numeric_dtype(df[c])]
+        if y in df and d in df and zs and all(z in df for z in zs):
+            st.markdown(f"**{L('cmp.data_title')}**")
+            profile = None
+            sub = df[[d] + zs[:1]].dropna()
+            if len(zs) == 1 and all(set(np.unique(sub[c])) <= {0, 1} and sub[c].nunique() == 2 for c in (d, zs[0])):
+                try:
+                    profile = _cmp_profile(df, y, d, zs[0], tuple(xs))
+                except LocalizedError as exc:
+                    st.error(error_text(exc))
+            else:
+                st.caption(L("cmp.data_not_binary"))
+            try:
+                cf = _cmp_cf(df, y, d, tuple(zs), tuple(xs))
+            except LocalizedError as exc:
+                st.error(error_text(exc))
+                cf = None
+            _cmp_tables(profile, cf, L)
+        st.markdown(f"**{L('cmp.world_title')}**")
+        c = st.columns(4)
+        cfg = ivc.ComplierWorldConfig(
+            n=int(c[0].number_input(L("cmp.n"), 200, 50000, 2000, 100, key="cmp_n")),
+            strength=c[1].number_input(L("cmp.strength"), 0.0, 5.0, 1.0, 0.1, key="cmp_strength"),
+            selection_on_x=c[2].number_input(L("cmp.selection"), -3.0, 3.0, 1.0, 0.1, key="cmp_sel"),
+            endogeneity=c[3].number_input(L("cmp.endogeneity"), -3.0, 3.0, 1.0, 0.1, key="cmp_endo"),
+            effect=c[0].number_input(L("cmp.effect"), -5.0, 5.0, 1.0, 0.1, key="cmp_effect"),
+            heterogeneity=c[1].number_input(L("cmp.heterogeneity"), -3.0, 3.0, 0.0, 0.1, key="cmp_het"),
+            skewed=int(c[2].checkbox(L("cmp.skewed"), False, key="cmp_skewed")),
+            seed=int(c[3].number_input(L("cmp.seed"), 0, 10 ** 6, 42, 1, key="cmp_seed")))
+        try:
+            truth, profile, cf = _cmp_example(cfg)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        _cmp_tables(profile, cf, L)
+        st.caption(F("cmp.truth", **truth))
+        st.caption(L("cmp.validation"))
+        references_caption("iv_compliers")
+
+
 def _kink_section(L) -> None:
     """Regression kink design on its own simulated benefit schedule (course lecture 17)."""
     with st.expander(L("kink.title")):
@@ -876,6 +961,7 @@ def _plots(method: str, result: MethodResult, state: dict, L) -> None:
                                           truth, L), width="stretch")
         st.caption(F("methods.iv_caption", f=d["first_stage_f"], r2=d["partial_r2"]))
         _bp_section(state, L)
+        _cmp_section(state, L)
     elif method == "rdd":
         plot = d["plot_data"]
         cutoff, h = d["cutoff"], d["bandwidth"]
