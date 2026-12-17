@@ -26,7 +26,8 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 9 | 2SLS, first-stage F, Anderson-Rubin, LATE | done | `estimators/iv.py` |
 | 9 | Complier characteristics (Marbach & Hangartner 2020 decomposition = Abadie 2003 kappa weights; always- and never-takers; shares; compliers' E[Y(1)], E[Y(0)]) and the control function (linear = 2SLS, Durbin-Wu-Hausman exogeneity test, probit with generalized residual) | **done 2026-12-17** | `estimators/iv_compliers.py`, `tests/test_course_iv_compliers.py`; expander on the IV page (on the page's data, and on a simulated world) |
 | 10 | Overidentification test | done | Break My Design |
-| 10 | Tests of the LATE assumptions, judge IV, shift-share | absent | |
+| 10 | Tests of the LATE assumptions (Kitagawa, Huber-Mellace), judge IV (leave-one-out, JIVE, UJIVE, balance, monotonicity) | **done 2026-12-17** | `estimators/late_tests.py`, `estimators/judge_iv.py`, `tests/test_course_late_judge.py`; two expanders on the IV page |
+| 10 | Shift-share instruments | absent | |
 | 11, 23 | Manski bounds (no assumption, MTR, MTS, MTR + MTS) and Lee bounds, Imbens-Manski intervals | **done 2026-12-14** | `estimators/bounds.py`, `tests/test_course_bounds.py`; Manski on the matching page, Lee on the RCT page when outcomes are missing |
 | 11 | Balke-Pearl IV bounds: sharp bounds by linear program and closed form, with monotonicity, natural and worst-case bounds, Pearl's instrumental inequality, Imbens-Manski intervals | **done 2026-12-16** | `estimators/iv_bounds.py`, `tests/test_course_balke_pearl.py`; expander on the IV page (on the page's data when Y, D, Z are binary, and on a simulated world) |
 | 12 | TWFE, event study, joint pre-trend F, pre-test fallacy, Rambachan-Roth | done | `estimators/did.py`, `event_study.py`, `honest_did.py` |
@@ -64,6 +65,57 @@ and Lee bounds; equivalence test of pre-trends; Holm and Benjamini-Hochberg;
 power and MDE.
 
 ## Validation notes
+
+### LATE tests and judge designs (lecture 10), 2026-12-17
+
+No R or Stata implementation is installed, so the checks are exact identities
+(`tests/test_course_late_judge.py`). Kitagawa: the interval probabilities equal
+a brute-force count, and the statistic equals a loop over every pair of grid
+points (rel 1e-12). Huber-Mellace: the four moments equal the trimmed means
+computed by hand, and the joint p-value is four times the smallest. Judges:
+with judges nested in locations the closed-form projections give the same
+2SLS estimate and robust SE as linearmodels' IV2SLS on the judge dummies
+(1e-14), the same first-stage F as the dense regressions, the same JIVE1 as the
+dense leave-one-out fit, and the same UJIVE. An app call with 500 judges takes
+under a second instead of 35-60 s with the dense regressions.
+
+LATE tests, 300 worlds of 2,000 observations per row, 199 bootstrap draws
+(the app uses 300). Types differ in Y(0): never-takers -1, compliers 0,
+always-takers 1, defiers -2.5; effect 1.
+
+| World | Kitagawa rejects | Huber-Mellace rejects |
+|---|---|---|
+| no compliers (least favourable null), 30% always-takers | 5.7% | 0.0% (154 runs; the others had a negative complier share) |
+| valid: 50% compliers, 20% always-takers | 0.0% | 0.0% |
+| direct effect of Z on Y = 1 | 0.0% | 0.0% |
+| direct effect of Z on Y = 2 | 99.7% | 79.3% |
+| 10% defiers (40% compliers) | 100% | 44.0% |
+| 20% defiers (40% compliers) | 100% | 100% |
+
+Reading: both tests hold their size (Kitagawa's is exact only at the least
+favourable null and conservative elsewhere). They detect a violation only when
+it makes an implied complier density negative: a direct effect of 1 standard
+deviation went unnoticed every time, so passing the tests is weak evidence for
+the instrument. Kitagawa's test, which uses the whole distribution, is more
+powerful than the four mean inequalities.
+
+Judge designs, 300 worlds of 5,000 cases per row (true effect 1, endogeneity
+1; medians and coverage of 95% intervals):
+
+| World | OLS | 2SLS, judge dummies | Leave-one-out (= JIVE1) | UJIVE | Balance, either covariate rejects | Negative subgroup first stage |
+|---|---|---|---|---|---|---|
+| 50 judges | 2.997, 0.0% | 1.175, 75.3% | 0.987, 96.0% | 0.991, 95.3% | 10.3% | 0.0% |
+| 500 judges | 2.990, 0.0% | 2.025, 0.0% | 1.006, 94.3% | 1.010, 94.3% | 8.3% | 0.0% |
+| 500 judges in 50 locations | 3.014, 0.0% | 2.044, 0.0% | 0.775, 87.7% | 1.019, 93.0% | 15.7% | 0.0% |
+| 50 judges, rank reversal 0.75 | 3.066, 0.0% | 2.293, 7.3% | 0.953, 95.3% | 0.998, 95.0% | 9.7% | 99.0% |
+
+Reading: with ten cases per judge, 2SLS on the dummies is two thirds of the way
+to OLS; the leave-one-out leniency removes that bias but not the one many
+location effects create, which UJIVE removes. Two balance tests at 5% should
+reject together about 9.8% of the time; 15.7% with 50 locations suggests the
+HC1 SEs are a little small there. With a constant effect non-monotone judges do
+not bias the estimators (the estimand changes only when effects differ); the
+subgroup check flagged them in 99% of the worlds and never in monotone ones.
 
 ### Matching choices (lecture 7), 2026-12-17
 

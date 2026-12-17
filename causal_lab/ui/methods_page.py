@@ -33,6 +33,8 @@ from estimators import conformal as cf
 from estimators import iv_bounds as ivb
 from estimators import match_options as mopt
 from estimators import iv_compliers as ivc
+from estimators import judge_iv as jiv
+from estimators import late_tests as lt
 from estimators import rd_discrete as rdd_d
 from estimators.interference import network_experiment, two_stage
 from estimators.mediation import mediation
@@ -874,6 +876,144 @@ def _cmp_section(state: dict, L) -> None:
 
 
 @st.cache_data(show_spinner=False, max_entries=8)
+def _late_run(y: pd.Series, d: pd.Series, z: pd.Series):
+    return lt.kitagawa_test(y, d, z), lt.huber_mellace_test(y, d, z)
+
+
+def _late_tables(kit: dict, hm: pd.DataFrame, L) -> None:
+    joint = hm.set_index("moment").loc["joint"]
+    summary = pd.DataFrame([
+        {L("late.col.test"): L("late.test.kitagawa"), L("late.col.statistic"): kit["statistic"],
+         L("late.col.p_value"): kit["p_value"]},
+        {L("late.col.test"): L("late.test.huber_mellace"), L("late.col.statistic"): joint["theta"],
+         L("late.col.p_value"): joint["p_value"]}])
+    c1, c2 = st.columns(2)
+    c1.dataframe(summary.round(4), width="stretch", hide_index=True)
+    moments = hm[hm["moment"] != "joint"].assign(moment=lambda t: [L(f"late.moment.{m}") for m in t["moment"]])
+    c2.dataframe(moments.rename(columns={c: L(f"late.col.{c}") for c in moments.columns}).round(4), width="stretch",
+                 hide_index=True)
+    st.caption(F("late.caption", xi=kit["xi"], grid=kit["grid"], draws=kit["draws"]))
+
+
+def _late_section(state: dict, L) -> None:
+    """Testable implications of the LATE assumptions (course lecture 10)."""
+    with st.expander(L("late.title")):
+        st.caption(L("late.intro"))
+        m, df = state["mapping"], state["df"]
+        y, d, zs = m.get("outcome"), m.get("treatment"), list(m.get("instruments") or [])
+        st.markdown(f"**{L('late.data_title')}**")
+        if y in df and d in df and len(zs) == 1 and zs[0] in df:
+            sub = df[[y, d, zs[0]]].dropna()
+            binary = all(set(np.unique(sub[c])) <= {0, 1} and sub[c].nunique() == 2 for c in (d, zs[0]))
+            if binary and sub[y].nunique() > 2:
+                try:
+                    with st.spinner(L("late.running")):
+                        kit, hm = _late_run(sub[y], sub[d], sub[zs[0]])
+                    _late_tables(kit, hm, L)
+                except LocalizedError as exc:
+                    st.error(error_text(exc))
+            else:
+                st.caption(L("late.data_not_binary"))
+        else:
+            st.caption(L("late.data_not_binary"))
+        st.markdown(f"**{L('late.world_title')}**")
+        c = st.columns(6)
+        cfg = lt.LateTestWorldConfig(
+            n=int(c[0].number_input(L("late.n"), 200, 20000, 2000, 100, key="late_n")),
+            compliers=c[1].number_input(L("late.compliers"), 0.0, 1.0, 0.5, 0.05, key="late_c"),
+            always_takers=c[2].number_input(L("late.always"), 0.0, 1.0, 0.2, 0.05, key="late_a"),
+            defiers=c[3].number_input(L("late.defiers"), 0.0, 1.0, 0.0, 0.05, key="late_def"),
+            exclusion_violation=c[4].number_input(L("late.exclusion"), -5.0, 5.0, 0.0, 0.1, key="late_excl"),
+            seed=int(c[5].number_input(L("late.seed"), 0, 10 ** 6, 42, 1, key="late_seed")))
+        try:
+            wdf, truth = lt.late_test_world(cfg)
+            with st.spinner(L("late.running")):
+                kit, hm = _late_run(wdf["Y"], wdf["D"], wdf["Z"])
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        _late_tables(kit, hm, L)
+        st.caption(L("late.truth_valid") if truth["valid"] else L("late.truth_invalid"))
+        st.caption(L("late.validation"))
+        references_caption("late_tests")
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def _judge_run(df: pd.DataFrame, y: str, d: str, judge: str, location: str | None, xs: tuple):
+    return jiv.judge_iv(df, y, d, judge, location, list(xs))
+
+
+def _judge_tables(r: jiv.JudgeResult, L) -> None:
+    t = r.estimates.assign(estimator=[L(f"judge.estimator.{e}") for e in r.estimates["estimator"]])
+    st.dataframe(t.rename(columns={c: L(f"judge.col.{c}") for c in t.columns}).round(4), width="stretch",
+                 hide_index=True)
+    st.caption(F("judge.caption", judges=r.n_judges, locations=r.n_locations, f=r.first_stage_f))
+    c1, c2 = st.columns(2)
+    if len(r.balance):
+        c1.markdown(f"**{L('judge.balance_title')}**")
+        c1.dataframe(r.balance.rename(columns={c: L(f"judge.col.{c}") for c in r.balance.columns}).round(4),
+                     width="stretch", hide_index=True)
+    if len(r.monotonicity):
+        c2.markdown(f"**{L('judge.mono_title')}**")
+        c2.dataframe(r.monotonicity.rename(columns={c: L(f"judge.col.{c}") for c in r.monotonicity.columns})
+                     .round(4), width="stretch", hide_index=True)
+        if (r.monotonicity["p_negative"] < 0.05).any():
+            st.warning(L("judge.mono_flag"))
+
+
+def _judge_section(state: dict, L) -> None:
+    """Judge (leniency) designs with many instruments (course lecture 10)."""
+    with st.expander(L("judge.title")):
+        st.caption(L("judge.intro"))
+        m, df = state["mapping"], state["df"]
+        y, d = m.get("outcome"), m.get("treatment")
+        st.markdown(f"**{L('judge.data_title')}**")
+        candidates = [c for c in df.columns if c not in (y, d) and 3 <= df[c].nunique() <= len(df) // 2]
+        if y in df and d in df and candidates:
+            c = st.columns(3)
+            none = L("judge.none")
+            judge = c[0].selectbox(L("judge.judge_col"), [none] + candidates, key="judge_col")
+            location = c[1].selectbox(L("judge.location_col"), [none] + candidates, key="judge_loc")
+            xs = [x for x in (m.get("controls") or []) if x in df and pd.api.types.is_numeric_dtype(df[x])
+                  and x not in (judge, location)]
+            if judge != none:
+                try:
+                    with st.spinner(L("judge.running")):
+                        _judge_tables(_judge_run(df, y, d, judge, None if location == none else location,
+                                                 tuple(xs)), L)
+                except LocalizedError as exc:
+                    st.error(error_text(exc))
+            else:
+                st.caption(L("judge.pick_judge"))
+        else:
+            st.caption(L("judge.needs_data"))
+        st.markdown(f"**{L('judge.world_title')}**")
+        c = st.columns(4)
+        cfg = jiv.JudgeWorldConfig(
+            n=int(c[0].number_input(L("judge.n"), 500, 50000, 5000, 500, key="judge_n")),
+            judges=int(c[1].number_input(L("judge.judges"), 3, 1000, 50, 1, key="judge_k")),
+            locations=int(c[2].number_input(L("judge.locations"), 1, 200, 1, 1, key="judge_l")),
+            leniency_sd=c[3].number_input(L("judge.leniency_sd"), 0.0, 3.0, 0.5, 0.05, key="judge_sd"),
+            endogeneity=c[0].number_input(L("judge.endogeneity"), -3.0, 3.0, 1.0, 0.1, key="judge_endo"),
+            effect=c[1].number_input(L("judge.effect"), -5.0, 5.0, 1.0, 0.1, key="judge_effect"),
+            rank_reversal=c[2].number_input(L("judge.rank_reversal"), 0.0, 1.0, 0.0, 0.05, key="judge_rr",
+                                            help=L("judge.rank_reversal_help")),
+            seed=int(c[3].number_input(L("judge.seed"), 0, 10 ** 6, 42, 1, key="judge_seed")))
+        try:
+            wdf, truth = jiv.judge_world(cfg)
+            with st.spinner(L("judge.running")):
+                r = _judge_run(wdf, "Y", "D", "judge", "location" if cfg.locations > 1 else None, ("X", "W"))
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        _judge_tables(r, L)
+        st.caption(F("judge.truth", effect=truth["effect"]) + " "
+                   + (L("judge.truth_monotone") if truth["monotone"] else L("judge.truth_not_monotone")))
+        st.caption(L("judge.validation"))
+        references_caption("judge_iv")
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
 def _mo_run(df: pd.DataFrame, y: str, d: str, xs: tuple, m: int, caliper: float | None, metric: str,
             bias_adjust: bool, delta: float):
     return mopt.match_options(df, y, d, list(xs), m, caliper, metric, bias_adjust, delta)
@@ -1011,6 +1151,8 @@ def _plots(method: str, result: MethodResult, state: dict, L) -> None:
         st.caption(F("methods.iv_caption", f=d["first_stage_f"], r2=d["partial_r2"]))
         _bp_section(state, L)
         _cmp_section(state, L)
+        _late_section(state, L)
+        _judge_section(state, L)
     elif method == "rdd":
         plot = d["plot_data"]
         cutoff, h = d["cutoff"], d["bandwidth"]
