@@ -37,6 +37,8 @@ from estimators.honest_did import breakdown_m, sensitivity
 from estimators.bacon import bacon_decomposition
 from estimators.conditional_did import conditional_did, time_invariant_covariates
 from estimators.triple_diff import triple_difference
+from estimators import did_bracketing as brk
+from estimators import did_continuous as cdd
 from estimators.factor_models import factor_row, factor_staggered
 from estimators.imputation_did import did_m, imputation_did
 from simulation_engine.method_worlds import DDDWorldConfig, ddd_world
@@ -53,7 +55,7 @@ from ui.data_sources_page import render as render_data_sources_page
 from ui.draw_trends import draw_trends
 from ui.demo_page import pretest_headline, render as render_demo_page
 from ui.methods_page import estimates_frame, render as render_methods_page
-from estimators.common import estimate_row
+from estimators.common import Z_95, estimate_row
 from ui import question_panel, style
 from ui.page_text import F, R, error_text, references_caption
 from ui.theory_page import render as render_theory_page
@@ -251,6 +253,103 @@ def ddd_section() -> None:
         st.dataframe(estimates_frame(out["rows"], L), width="stretch", hide_index=True)
         st.caption(F("ddd.caption", df=out["n_states"] - 1))
         references_caption("triple_diff")
+
+
+@st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
+def cached_bracket_example(cfg: brk.BracketWorldConfig):
+    df, truth = brk.bracket_world(cfg)
+    return df, truth, brk.bracketing(df, cfg.treatment_period)
+
+
+def bracket_section() -> None:
+    """Bracketing with two control groups (course lecture 12; Ye et al. 2024)."""
+    with st.expander(L("brk.title")):
+        st.caption(L("brk.intro"))
+        c = st.columns(5)
+        cfg = brk.BracketWorldConfig(
+            effect=c[0].number_input(L("brk.effect"), -5.0, 5.0, 1.0, 0.1, key="brk_effect"),
+            exposure_treated=c[1].number_input(L("brk.exp_treated"), -3.0, 3.0, 0.3, 0.1, key="brk_et"),
+            exposure_a=c[2].number_input(L("brk.exp_a"), -3.0, 3.0, 1.0, 0.1, key="brk_ea"),
+            exposure_b=c[3].number_input(L("brk.exp_b"), -3.0, 3.0, -0.5, 0.1, key="brk_eb"),
+            shock_sd=c[4].number_input(L("brk.shock"), 0.0, 3.0, 1.0, 0.1, key="brk_shock"),
+            units=int(c[0].number_input(L("brk.units"), 5, 2000, 100, 5, key="brk_units")),
+            seed=int(c[1].number_input(L("brk.seed"), 0, 10 ** 6, 42, 1, key="brk_seed")))
+        try:
+            df, truth, r = cached_bracket_example(cfg)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        means = df.groupby(["group", "period"])["Y"].mean().reset_index()
+        fig = go.Figure()
+        for g in brk.GROUPS:
+            sub = means[means["group"] == g]
+            fig.add_trace(go.Scatter(x=sub["period"], y=sub["Y"] - sub["Y"].iloc[0], mode="lines+markers",
+                                     name=L(f"brk.group.{g}")))
+        fig.add_vline(x=cfg.treatment_period - 0.5, line_dash="dash", line_color=style.MARKER)
+        fig.update_layout(title=L("brk.plot_title"), xaxis_title=L("brk.period"), height=320, margin=dict(t=50, b=30))
+        st.plotly_chart(fig, width="stretch")
+        est = r.estimates.assign(control=[L(f"brk.group.{g}") for g in r.estimates["control"]])
+        c1, c2 = st.columns(2)
+        c1.dataframe(est.rename(columns={k: L(f"brk.col.{k}") for k in est.columns}).round(4), width="stretch",
+                     hide_index=True)
+        if len(r.pre_checks):
+            pc = r.pre_checks.rename(columns={k: L(f"brk.col.{k}") for k in r.pre_checks.columns})
+            c2.dataframe(pc.round(4), width="stretch", hide_index=True)
+        st.caption(F("brk.bounds", lo=r.bounds[0], hi=r.bounds[1], ci_lo=r.ci[0], ci_hi=r.ci[1]))
+        st.caption(F("brk.truth", att=truth["att"], tau_a=truth["tau_a"], tau_b=truth["tau_b"])
+                   + " " + (L("brk.truth_brackets") if truth["brackets"] else L("brk.truth_fails")))
+        st.caption(L("brk.validation"))
+        references_caption("did_bracketing")
+
+
+@st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
+def cached_cdose_example(cfg: cdd.ContinuousWorldConfig):
+    df, truth = cdd.continuous_world(cfg)
+    return truth, cdd.continuous_did(df["dose"], df["dY"])
+
+
+def cdose_section() -> None:
+    """Difference-in-differences with a continuous dose (course lecture 12; Callaway et al. 2026)."""
+    with st.expander(L("cdose.title")):
+        st.caption(L("cdose.intro"))
+        c = st.columns(4)
+        cfg = cdd.ContinuousWorldConfig(
+            shape=c[0].selectbox(L("cdose.shape"), cdd.SHAPES, index=1, format_func=lambda v: L(f"cdose.shape.{v}"),
+                                 key="cdose_shape"),
+            scale=c[1].number_input(L("cdose.scale"), -5.0, 5.0, 1.0, 0.1, key="cdose_scale"),
+            selection=c[2].number_input(L("cdose.selection"), -1.0, 1.0, 0.0, 0.1, key="cdose_sel",
+                                        help=L("cdose.selection_help")),
+            untreated_share=c[3].number_input(L("cdose.untreated"), 0.05, 0.95, 0.3, 0.05, key="cdose_u"),
+            n=int(c[0].number_input(L("cdose.n"), 200, 50000, 2000, 100, key="cdose_n")),
+            seed=int(c[1].number_input(L("cdose.seed"), 0, 10 ** 6, 42, 1, key="cdose_seed")))
+        try:
+            with st.spinner(L("cdose.running")):
+                truth, r = cached_cdose_example(cfg)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        fig = go.Figure()
+        cv = r.curve
+        fig.add_trace(go.Scatter(x=list(cv["dose"]) + list(cv["dose"][::-1]),
+                                 y=list(cv["ci_high"]) + list(cv["ci_low"][::-1]), fill="toself", line=dict(width=0),
+                                 opacity=0.25, name=L("cdose.band")))
+        fig.add_trace(go.Scatter(x=cv["dose"], y=cv["att"], mode="lines", name=L("cdose.spline")))
+        fig.add_trace(go.Scatter(x=r.bins["dose_mean"], y=r.bins["att"], mode="markers",
+                                 error_y=dict(type="data", array=Z_95 * r.bins["se"]), name=L("cdose.bins")))
+        fig.add_trace(go.Scatter(x=truth["grid"], y=truth["att_dd"], mode="lines", line=dict(dash="dash"),
+                                 name=L("cdose.true_att")))
+        fig.add_trace(go.Scatter(x=truth["grid"], y=truth["ate_d"], mode="lines", line=dict(dash="dot"),
+                                 name=L("cdose.true_ate")))
+        fig.update_layout(title=L("cdose.plot_title"), xaxis_title=L("cdose.dose"), height=360,
+                          margin=dict(t=50, b=30))
+        st.plotly_chart(fig, width="stretch")
+        s = r.summary.assign(quantity=[L(f"cdose.quantity.{q}") for q in r.summary["quantity"]])
+        st.dataframe(s.rename(columns={k: L(f"cdose.col.{k}") for k in s.columns}).round(4), width="stretch",
+                     hide_index=True)
+        st.caption(F("cdose.caption", treated=r.n_treated, untreated=r.n_untreated))
+        st.caption(F("cdose.truth", att_o=truth["att_o"], slope=truth["acrt_o_slope"], causal=truth["acrt_o_causal"]))
+        st.caption(L("cdose.validation"))
+        references_caption("did_continuous")
 
 
 def bacon_section(df: pd.DataFrame) -> None:
@@ -919,6 +1018,8 @@ elif page == "estimation":
                 references_caption("did")
                 conditional_did_section(df, treatment_period, staggered, truth)
                 ddd_section()
+                bracket_section()
+                cdose_section()
 
         with tab2:
             # Staggered adoption: each unit's own adoption period is

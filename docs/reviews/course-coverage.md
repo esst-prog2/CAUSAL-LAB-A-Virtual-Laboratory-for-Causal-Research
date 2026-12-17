@@ -34,7 +34,8 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 12 | Equivalence test of pre-trends (smallest bound shown at 5%) | **done 2026-12-14** | `estimators/event_study.py`, `tests/test_course_equivalence.py` |
 | 12 | Conditional parallel trends: regression with X × Post, outcome regression, IPW (Abadie 2005), doubly robust (Sant'Anna & Zhao 2020) | **done 2026-12-14** | `estimators/conditional_did.py`, `tests/test_course_conditional_did.py`; DiD tab and report |
 | 12 | Triple differences (worked example with its own simulated data) | **done 2026-12-14** | `estimators/triple_diff.py`, `tests/test_course_triple_diff.py`; DiD tab |
-| 12 | Bracketing, power, continuous treatment | absent | |
+| 12 | Bracketing (Ye et al.), continuous treatment (ATT(d \| d), average slope, TWFE) | **done 2026-12-17** | `estimators/did_bracketing.py`, `estimators/did_continuous.py`, `tests/test_course_did_extensions.py`; DiD tab |
+| 12 | Power of DiD designs | absent | |
 | 13 | Callaway & Sant'Anna | done | `estimators/staggered_did.py` |
 | 13 | Goodman-Bacon decomposition | **done 2026-12-14** | `estimators/bacon.py`, `tests/test_course_staggered.py` |
 | 13 | Sun & Abraham interaction-weighted estimator | **done 2026-12-14** | `estimators/sun_abraham.py` (equal to R fixest sunab) |
@@ -65,6 +66,52 @@ and Lee bounds; equivalence test of pre-trends; Holm and Benjamini-Hochberg;
 power and MDE.
 
 ## Validation notes
+
+### Bracketing and continuous-dose DiD (lecture 12), 2026-12-17
+
+The lecture cites "Ye et al. (2021)", the working-paper version; the article
+is Ye, Keele, Hasegawa & Small (2024), JASA 119(547), and Callaway,
+Goodman-Bacon & Sant'Anna appeared in the AER (2026, 116(12)); both checked on
+Crossref. No R package (contdid) is installed, so the checks are identities
+and simulations (`tests/test_course_did_extensions.py`).
+
+Bracketing, 300 worlds of 100 units per group, 6 periods, treatment from
+period 4, exposures to the common shock: treated 0.3, a 1.0, b -0.5.
+
+| World | Estimated bounds contain the ATT | Interval covers the ATT | Interval covers the identified set | Median width of the bounds | Pre-period check passes |
+|---|---|---|---|---|---|
+| bracket holds | 95.3% | 100% | 94.3% | 1.53 | 67.3% |
+| bracket fails (treated exposure 1.5) | 5.7% | 27.0% | 94.3% | 1.53 | 0.0% |
+| no common shock (parallel trends hold) | 35.3% | 99.0% | 99.0% | 0.09 | 6.0% |
+| 20 units per group | 88.3% | 100% | 94.7% | 1.45 | 39.0% |
+| treated exposure equal to a's | 55.3% | 97.0% | 94.3% | 1.53 | 10.7% |
+
+Reading: the union interval covers the identified set at about the nominal
+rate (94.3% for at least 95%, within simulation error) and is conservative
+for the ATT. The pre-period check catches a clear failure but also rejects
+worlds where the bracket holds with trends close together: opposite signs of
+the placebo DiDs are a weak signal, and the bracket must rest on the argument
+about exposures.
+
+Continuous dose, 200 worlds of 2,000 units per scenario (30% untreated,
+log-normal doses with mean 2, gains with SD 0.5), 199 bootstrap draws. Cells:
+bias and coverage of ATT^o; true average slope of ATT(d | d); true average
+causal response; bias and coverage of the estimated average slope; coverage
+of the causal response by the same interval; mean TWFE coefficient; pointwise
+coverage of ATT(d | d) between the 10th and 90th dose percentiles.
+
+| Scenario | ATT^o | Slope of ATT(d \| d) | Causal response | Slope estimate | Covers causal | TWFE | Band |
+|---|---|---|---|---|---|---|---|
+| linear | -0.000, 98.0% | 1.000 | 1.000 | +0.004, 96.0% | 96.0% | 1.000 | 94.3% |
+| concave | -0.001, 94.0% | 0.388 | 0.388 | +0.004, 95.0% | 95.0% | 0.510 | 94.6% |
+| convex | -0.001, 98.5% | 2.055 | 2.055 | +0.006, 96.0% | 96.0% | 2.004 | 94.0% |
+| concave, selection 0.8 | -0.001, 98.5% | 0.971 | 0.350 | -0.000, 96.0% | 0.0% | 0.824 | 95.2% |
+| concave, selection -0.5 | -0.001, 94.5% | 0.024 | 0.413 | +0.004, 93.0% | 0.0% | 0.313 | 95.7% |
+
+Reading: parallel trends with the untreated is enough for ATT(d | d) and
+ATT^o, which are estimated without bias. The slope across doses is causal only
+without selection on gains; with selection it can be far above or below the
+causal response. TWFE matches the average response only for a linear effect.
 
 ### SATE and PATE (lecture 5), 2026-12-17
 
