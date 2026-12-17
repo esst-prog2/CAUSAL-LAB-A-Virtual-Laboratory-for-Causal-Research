@@ -35,7 +35,7 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 12 | Conditional parallel trends: regression with X × Post, outcome regression, IPW (Abadie 2005), doubly robust (Sant'Anna & Zhao 2020) | **done 2026-12-14** | `estimators/conditional_did.py`, `tests/test_course_conditional_did.py`; DiD tab and report |
 | 12 | Triple differences (worked example with its own simulated data) | **done 2026-12-14** | `estimators/triple_diff.py`, `tests/test_course_triple_diff.py`; DiD tab |
 | 12 | Bracketing (Ye et al.), continuous treatment (ATT(d \| d), average slope, TWFE) | **done 2026-12-17** | `estimators/did_bracketing.py`, `estimators/did_continuous.py`, `tests/test_course_did_extensions.py`; DiD tab |
-| 12 | Power of DiD designs | absent | |
+| 12 | Power of DiD designs: exact TWFE variance with AR(1) errors, MDE and power curve, design table by units and periods, simulated size, power and coverage (CR1 normal, CR1 t, block bootstrap) | **done 2026-12-17** | `estimators/did_power.py`, `tests/test_course_did_power.py`; DiD tab |
 | 13 | Callaway & Sant'Anna | done | `estimators/staggered_did.py` |
 | 13 | Goodman-Bacon decomposition | **done 2026-12-14** | `estimators/bacon.py`, `tests/test_course_staggered.py` |
 | 13 | Sun & Abraham interaction-weighted estimator | **done 2026-12-14** | `estimators/sun_abraham.py` (equal to R fixest sunab) |
@@ -66,6 +66,43 @@ and Lee bounds; equivalence test of pre-trends; Holm and Benjamini-Hochberg;
 power and MDE.
 
 ## Validation notes
+
+### Power of DiD designs (lecture 12), 2026-12-17
+
+References checked on Crossref: Burlig, Preonas & Woerman (2020), Journal of
+Development Economics 144, 102458; Weiss, "How much should we trust modern
+difference-in-differences estimates?", OSF preprint 10.31219/osf.io/bqmws,
+posted 2026-08-11 (the slides cite it as Weiss 2024; the posted version is
+dated 2026). Exact checks (`tests/test_course_did_power.py`): in a balanced
+single-event panel the TWFE coefficient equals the difference of the units'
+post-minus-pre means and its unit-clustered CR1 SE, computed from those
+contrasts, equals statsmodels' (1e-12, two panels); the AR(1) contrast
+variance matches 200,000 simulated draws (2%); at the MDE the analytic power
+is 80%.
+
+Simulation (2000 panels per scenario, half treated, 5 + 5 periods, SD 1,
+effect 0.3 unless stated): rejection rate with no effect (size), rejection
+rate with the effect (power) and coverage.
+
+| Scenario | Analytic SE | SD of estimates | Analytic power | CR1 normal: size / power / coverage | CR1 t(N-1) | Block bootstrap |
+|---|---|---|---|---|---|---|
+| 50 units, rho 0.5 | 0.243 | 0.243 | 23.4% | 4.0% / 21.2% / 95.2% | 3.7% / 19.9% / 96.0% | 5.6% / 25.0% / 93.4% |
+| 10 units, rho 0.5 | 0.544 | 0.548 | 8.6% | 6.4% / 11.0% / 92.8% | 4.4% / 7.6% / 95.2% | 11.1% / 16.7% / 88.0% |
+| 20 units, rho 0.5 | 0.385 | 0.383 | 12.2% | 5.3% / 11.0% / 94.4% | 4.2% / 9.0% / 95.7% | 8.2% / 15.5% / 92.0% |
+| 50 units, rho 0.9 | 0.199 | 0.200 | 32.5% | 4.0% / 28.9% / 95.6% | 3.8% / 27.2% / 96.0% | 5.6% / 34.2% / 93.8% |
+| 50 units, rho 0 | 0.179 | 0.178 | 38.9% | 3.6% / 34.2% / 96.2% | 3.1% / 32.9% / 96.8% | 5.6% / 40.6% / 93.7% |
+| 200 units, rho 0.5, effect 0.15 | 0.122 | 0.117 | 23.4% | 4.8% / 21.7% / 97.0% | 4.6% / 21.1% / 97.0% | 5.8% / 26.1% / 95.8% |
+
+Reading: with homogeneous effects in a balanced design the clustered SE is
+close to exact and t(N-1) critical values fix the small over-rejection with
+10 units; the block bootstrap's extra power is over-rejection (11% size with
+10 units). Weiss's simulations, where the block bootstrap helps, study other
+estimators and data, which this simulation does not reproduce. Assuming
+independence over time gives an MDE of 0.501 instead of 0.682 with 10
+periods, but 1.121 instead of 0.792 with 2 periods (rho 0.5, 50 units): the
+error goes either way. Agent's choice, to be confirmed: AR(1) errors and a
+single event, where the variance is exact; staggered adoption is left to the
+simulation-based tools of the staggered tab.
 
 ### Shift-share instruments (lecture 10), 2026-12-17
 

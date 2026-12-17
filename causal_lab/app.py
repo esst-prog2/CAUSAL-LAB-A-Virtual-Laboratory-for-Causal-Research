@@ -39,6 +39,7 @@ from estimators.conditional_did import conditional_did, time_invariant_covariate
 from estimators.triple_diff import triple_difference
 from estimators import did_bracketing as brk
 from estimators import did_continuous as cdd
+from estimators import did_power as dpow
 from estimators import did_lp_etwfe as lpe
 from estimators import matched_did as mdid
 from estimators.conditional_did import time_invariant_covariates as _tic
@@ -353,6 +354,62 @@ def cdose_section() -> None:
         st.caption(F("cdose.truth", att_o=truth["att_o"], slope=truth["acrt_o_slope"], causal=truth["acrt_o_causal"]))
         st.caption(L("cdose.validation"))
         references_caption("did_continuous")
+
+
+@st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
+def cached_did_power(cfg: dpow.DidPowerConfig):
+    return dpow.simulate(cfg), dpow.design_table(cfg)
+
+
+def did_power_section() -> None:
+    """Power of a DiD design with serially correlated errors (course lecture 12)."""
+    with st.expander(L("dpow.title")):
+        st.caption(L("dpow.intro"))
+        c = st.columns(4)
+        cfg = dpow.DidPowerConfig(
+            units=int(c[0].number_input(L("dpow.units"), 4, 5000, 50, 1, key="dpow_n")),
+            treated_share=c[1].number_input(L("dpow.treated_share"), 0.05, 0.95, 0.5, 0.05, key="dpow_p"),
+            pre_periods=int(c[2].number_input(L("dpow.pre"), 1, 50, 5, 1, key="dpow_m")),
+            post_periods=int(c[3].number_input(L("dpow.post"), 1, 50, 5, 1, key="dpow_r")),
+            sd=c[0].number_input(L("dpow.sd"), 0.01, 100.0, 1.0, 0.1, key="dpow_sd"),
+            rho=c[1].number_input(L("dpow.rho"), -0.95, 0.99, 0.5, 0.05, key="dpow_rho",
+                                  help=L("dpow.rho_help")),
+            effect=c[2].number_input(L("dpow.effect"), -100.0, 100.0, 0.3, 0.05, key="dpow_effect"),
+            power=c[3].number_input(L("dpow.target_power"), 0.5, 0.99, 0.8, 0.05, key="dpow_power"),
+            sims=int(c[0].number_input(L("dpow.sims"), 100, 5000, 500, 100, key="dpow_sims")),
+            seed=int(c[1].number_input(L("dpow.seed"), 0, 10 ** 6, 42, 1, key="dpow_seed")))
+        try:
+            with st.spinner(L("dpow.running")):
+                r, table = cached_did_power(cfg)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        a = dict(zip(r.analytic["quantity"], r.analytic["value"]))
+        m = st.columns(3)
+        m[0].metric(L("dpow.mde"), f"{a['mde']:.3f}", help=F("dpow.mde_independent", v=a["mde_independent"]))
+        m[1].metric(L("dpow.power"), f"{a['power']:.1%}", help=F("dpow.power_independent", v=a["power_independent"]))
+        m[2].metric(L("dpow.se"), f"{a['se']:.4f}", help=F("dpow.se_sim", v=r.sd_estimate))
+        top = max(3 * a["mde"], 1.5 * abs(cfg.effect))
+        grid = [top * k / 79 for k in range(80)]
+        fig = go.Figure()
+        fig.add_trace(go.Scatter(x=grid, y=dpow.power_at(grid, a["se"], cfg.alpha), mode="lines",
+                                 name=F("dpow.curve_rho", rho=cfg.rho)))
+        fig.add_trace(go.Scatter(x=grid, y=dpow.power_at(grid, a["se_independent"], cfg.alpha), mode="lines",
+                                 line=dict(dash="dash"), name=L("dpow.curve_independent")))
+        fig.add_hline(y=cfg.power, line_dash="dot")
+        fig.update_layout(title=L("dpow.plot_title"), xaxis_title=L("dpow.effect"), yaxis_title=L("dpow.power"),
+                          yaxis_range=[0, 1], height=340, margin=dict(t=50, b=30))
+        st.plotly_chart(fig, width="stretch")
+        s = r.simulation.assign(method=[L(f"dpow.method.{v}") for v in r.simulation["method"]])
+        st.dataframe(s.rename(columns={k: L(f"dpow.col.{k}") for k in s.columns}).round(4), width="stretch",
+                     hide_index=True)
+        st.caption(F("dpow.sim_caption", sims=cfg.sims, n1=r.n_treated, n0=r.n_control, effect=cfg.effect))
+        st.markdown(f"**{L('dpow.table_title')}**")
+        st.dataframe(table.rename(columns={k: L(f"dpow.col.{k}") for k in table.columns}).round(3),
+                     width="stretch", hide_index=True)
+        st.caption(L("dpow.table_caption"))
+        st.caption(L("dpow.validation"))
+        references_caption("did_power")
 
 
 @st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
@@ -1151,6 +1208,7 @@ elif page == "estimation":
                 ddd_section()
                 bracket_section()
                 cdose_section()
+                did_power_section()
                 matched_did_section(df, treatment_period, staggered)
 
         with tab2:
