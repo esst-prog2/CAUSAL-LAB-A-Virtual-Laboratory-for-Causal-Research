@@ -49,16 +49,17 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 16-17 | Sharp and fuzzy RD (rdrobust), CJM density test, bandwidth sensitivity | done | `estimators/rdd.py` |
 | 17 | Regression kink design (sharp with known rule, fuzzy, reduced form; p = 1, 2) | **done 2026-12-15** | `estimators/rd_kink.py` (rdbwselect "mserd" port), `rd_fit(p, deriv)` in `estimators/rdd.py`, `tests/test_course_rd_kink.py`; expander on the RD page |
 | 17 | Discrete running variable: EHW and clustered-by-value SEs (Lee & Card 2008), honest intervals with the exact worst-case bias for |f''| <= M (Kolesár & Rothe 2018; Armstrong & Kolesár 2020), local randomization (Cattaneo, Frandsen & Titiunik 2015) | **done 2026-12-16** | `estimators/rd_discrete.py`, `tests/test_course_rd_discrete.py`; expander on the RD page (on the page's data when the running variable has at most 100 values and the design is sharp, and on a simulated world) |
-| 17 | Boundary (geographic) RD | absent | |
+| 17 | Boundary (geographic) RD: bivariate local linear at boundary points and their density-weighted average, distance-based pooled RD with and without segment fixed effects, Conley spatial HAC SEs, donut | **done 2026-12-17** | `estimators/boundary_rd.py`, `tests/test_course_boundary_rd.py`; expander on the RD page, on a simulated map |
 | 18-19 | Power, MDE and sample size; Neyman allocation; covariates or blocks (R²), clusters (ICC), noncompliance (LATE) | **done 2026-12-14** | `estimators/power.py`, `tests/test_course_power.py`; design panel on the RCT page |
 | 18-19 | Blocked (Neyman by block, block fixed effects) and matched-pair estimators (paired, Fogarty 2018, Bai-Romano-Shaikh 2022 SEs), matched quartets | **done 2026-12-15** | `estimators/blocked.py`, `tests/test_course_blocked.py`; design simulation on the RCT page |
-| 18-19 | Factorial designs, cluster-randomized matched pairs | absent | |
+| 18-19 | Factorial designs (long and short models, interaction MDE, policy effect at the status quo, pre-test distortion, three-arm comparison; Muralidharan, Romero & Wüthrich 2025) and cluster-randomized matched pairs (size-weighted estimator, cluster-robust, paired and pairs-of-pairs SEs) | **done 2026-12-17** | `estimators/factorial.py`, `tests/test_course_factorial.py`; two expanders on the RCT page |
 | 20 | Moderation | partial | heterogeneity supplement of the demo study |
 | 20 | Mediation (ACME, ANDE, ACDE by sequential g-estimation, Baron-Kenny/Sobel, rho sensitivity) | **done 2026-12-15** | `estimators/mediation.py`, `tests/test_course_mediation.py`; expander on the RCT page |
-| 21 | Interference: exposure mapping on a known network (Horvitz-Thompson, Hajek, Aronow-Samii variance), two-stage randomization (Hudgens-Halloran direct, indirect, total, overall effects) | **done 2026-12-15** | `estimators/interference.py`, `tests/test_course_interference.py`; simulated experiments on the RCT page. Spatial interference and contagion not done |
+| 21 | Interference: exposure mapping on a known network (Horvitz-Thompson, Hajek, Aronow-Samii variance), two-stage randomization (Hudgens-Halloran direct, indirect, total, overall effects) | **done 2026-12-15** | `estimators/interference.py`, `tests/test_course_interference.py`; simulated experiments on the RCT page. Spatial interference added 2026-12-17 (next row); contagion not done |
+| 21 | Spatial interference: AME(d) of Wang, Samii, Chang & Aronow (2025), Horvitz-Thompson and Hajek on circle averages, spatial HAC SEs, sharp-null band | **done 2026-12-17** | `estimators/spatial_interference.py`, `tests/test_course_spatial_missing.py`; expander on the RCT page |
 | 22 | Bonferroni, Holm, Romano-Wolf (permutation), Benjamini-Hochberg, Benjamini-Yekutieli | **done 2026-12-14** | `estimators/multiple_testing.py`, `tests/test_course_multiple_testing.py`; RCT with other outcomes |
 | 22 | Summary indices: sum score, ICW (Anderson 2008, with bootstrap), latent outcome (one-factor MIMIC by ML), inverse regression (Wald with HC2, randomization p-value) | **done 2026-12-15** | `estimators/summary_index.py`, `tests/test_course_summary_index.py`; table under the multiple-testing family on the RCT page |
-| 23 | Attrition and missing data (bounds, MAR) | absent | |
+| 23 | Missing data under MAR: complete case, regression, IPW, imputation, AIPW for missing outcomes (bootstrap SEs); missing covariates by the five strategies of Zhao & Ding (2024) | **done 2026-12-17** | `estimators/missing_data.py`, `tests/test_course_spatial_missing.py`; expander on the RCT page (bounds were already on the RCT and matching pages) |
 
 Order chosen for the additions (agent's proposal, to be confirmed): Fisher
 exact test; Goodman-Bacon decomposition and Sun & Abraham; AIPW in DML; Manski
@@ -66,6 +67,64 @@ and Lee bounds; equivalence test of pre-trends; Holm and Benjamini-Hochberg;
 power and MDE.
 
 ## Validation notes
+
+### Boundary RD, factorial designs, spatial interference, MAR missing data (lectures 17-23), 2026-12-17
+
+References checked on Crossref: Keele & Titiunik (2015), Political Analysis
+23(1); Dell (2010), Econometrica 78(6); Cattaneo, Titiunik & Yu (2026),
+Journal of Econometrics 256, 106266 (the distance-based methods paper; the
+slides cite a 2026 review by the same authors); Conley (1999), Journal of
+Econometrics 92(1); Kelly (2019), SSRN 10.2139/ssrn.3398303 (published as
+Conley & Kelly 2025, Journal of International Economics 153); Muralidharan,
+Romero & Wüthrich (2025), REStat 107(3); Imai, King & Nall (2009),
+Statistical Science 24(1); Bai, Liu, Shaikh & Tabord-Meehan (2024), Journal
+of Econometrics 245(1-2); Wang, Samii, Chang & Aronow (2025), AOAS 19(1);
+Zhao & Ding (2024), JASA 119(545); Robins, Rotnitzky & Zhao (1994), JASA
+89(427), and (1995), JASA 90(429). Exact checks are in the four test files;
+the figures below are in the expanders' validation captions.
+
+Boundary RD (200 maps, 3000 locations, h = 0.15, truth 1.0):
+
+| Scenario | Location average | Pooled, FE, HC1 | Pooled, FE, Conley | Pooled, no FE |
+|---|---|---|---|---|
+| independent noise: coverage | 94.0% | 94.5% | 94.0% | 95.5% |
+| spatial noise, range 0.1 | 87.0% | 88.5% | 91.5% | 92.0% |
+| spatial noise, range 0.05 | 71.0% | 75.0% | 89.5% | 79.5% |
+| spillover +1 within 0.03: bias | -0.495 | -0.498 | -0.498 | -0.491 |
+| curved boundary (0.25): coverage | 92.5% | 95.0% | 91.5% | 94.0% |
+
+Donut bias under the spillover, donuts 0 / 0.01 / 0.02 / 0.05: -0.498,
+-0.279, -0.104, -0.003. Not reproduced: the Keele-Titiunik bias of pooling
+without segment effects (none in this world).
+
+Factorial (2000 experiments, N = 960, A and B 0.2, interaction -0.2,
+status quo without B): coverage of the policy effect of A by the long model
+95.0%, short model 65.6% (bias -0.100), pre-test 74.8%, three-arm trial
+95.4% (power 72.1% vs 58.2% for the long model). Interaction -0.4: short
+12.6%, pre-test 85.6%.
+
+Cluster matched pairs (2000 experiments, 40 clusters, log-size SD 0.8, ICC
+0.1): SD 0.279 unmatched vs 0.191 matched; coverage unmatched CR 88.5%,
+matched CR 98.8%, paired 89.65%, pairs of pairs 88.15%; with 400 clusters
+95.2%, 100%, 94.9%, 93.8%. Agent's choice, to be confirmed: the BRS
+pairs-of-pairs formula on size-adjusted contrasts as a stand-in for the
+BLSTM estimator.
+
+Spatial interference (200 experiments, 100 points, Bernoulli 0.5, HAC
+cutoff 2): HT unbiased, coverage 93-94%; Hajek SD about half of HT's but
+bias about -0.06 at every distance (finite-sample normalization effect,
+-beta 2 pi / (N - 1)), coverage 86.5-91.5%; under the sharp null the band
+rejects 3.5-6.5%.
+
+MAR missing data (300 experiments, N = 1000, 70% observed): complete case
++0.67; imputation, IPW, AIPW unbiased (93.7-95.0%). Outcome model wrong:
+imputation -0.207, AIPW -0.017. Response model wrong: IPW -0.126, AIPW
+-0.005. Both wrong: all biased. MNAR on the treated: all biased (+0.14 to
++0.17). Missing covariate: complete case -0.208 (21.4%); SDs unadjusted
+0.129, complete covariate 0.104, single imputation 0.089, indicator and
+pattern methods 0.073. Agent's choices, to be confirmed: a logistic response
+model with D x X interactions, nonparametric bootstrap within arms (200
+draws), one partly missing covariate in the covariate world.
 
 ### Synthetic control prediction intervals and subsampling (lecture 14), 2026-12-17
 

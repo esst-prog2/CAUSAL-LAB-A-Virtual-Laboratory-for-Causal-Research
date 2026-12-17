@@ -38,6 +38,10 @@ from estimators import judge_iv as jiv
 from estimators import sate_pate as sp
 from estimators import shift_share as ssiv
 from estimators import late_tests as lt
+from estimators import boundary_rd as brd
+from estimators import factorial as fct
+from estimators import missing_data as mdat
+from estimators import spatial_interference as spat
 from estimators import rd_discrete as rdd_d
 from estimators.interference import network_experiment, two_stage
 from estimators.mediation import mediation
@@ -525,6 +529,180 @@ def _design_section(L) -> None:
                      width="stretch", hide_index=True)
         st.caption(L("design.caption"))
         references_caption("blocked_designs")
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def _factorial_example(cfg: fct.FactorialConfig, reps: int):
+    df = fct.factorial_data(cfg)
+    return (fct.factorial_estimates(df, cfg.status_quo_b), fct.design_mdes(cfg),
+            fct.factorial_simulation(cfg, reps))
+
+
+def _factorial_section(L) -> None:
+    """2 x 2 factorial designs and the policy critique of Muralidharan et al. (course lecture 19)."""
+    with st.expander(L("fact.title")):
+        st.caption(L("fact.intro"))
+        c = st.columns(4)
+        cfg = fct.FactorialConfig(
+            n=int(c[0].number_input(L("fact.n"), 24, 24000, 960, 12, key="fact_n")) // 12 * 12,
+            effect_a=c[1].number_input(L("fact.effect_a"), -3.0, 3.0, 0.2, 0.05, key="fact_a"),
+            effect_b=c[2].number_input(L("fact.effect_b"), -3.0, 3.0, 0.2, 0.05, key="fact_b"),
+            interaction=c[3].number_input(L("fact.interaction"), -3.0, 3.0, -0.2, 0.05, key="fact_g"),
+            sd=c[0].number_input(L("fact.sd"), 0.05, 10.0, 1.0, 0.05, key="fact_sd"),
+            status_quo_b=c[1].number_input(L("fact.status_quo"), 0.0, 1.0, 0.0, 0.1, key="fact_q",
+                                           help=L("fact.status_quo_help")),
+            seed=int(c[2].number_input(L("fact.seed"), 0, 10 ** 6, 42, 1, key="fact_seed")))
+        reps = int(c[3].number_input(L("fact.reps"), 50, 5000, 500, 50, key="fact_reps"))
+        try:
+            with st.spinner(L("fact.running")):
+                est, mdes, sim = _factorial_example(cfg, reps)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        truth = fct.factorial_truth(cfg)
+        est = est.assign(truth=[truth[e] for e in est["estimand"]],
+                         estimand=[L(f"fact.estimand.{e}") for e in est["estimand"]])
+        st.dataframe(est.rename(columns={k: L(f"fact.col.{k}") for k in est.columns}).round(4), width="stretch",
+                     hide_index=True)
+        st.caption(L("fact.estimates_caption"))
+        m = mdes.assign(contrast=[L(f"fact.contrast.{v}") for v in mdes["contrast"]])
+        st.markdown(f"**{L('fact.mde_title')}**")
+        st.dataframe(m.rename(columns={k: L(f"fact.col.{k}") for k in m.columns}).round(4), width="stretch",
+                     hide_index=True)
+        st.markdown(f"**{F('fact.sim_title', reps=reps, q=cfg.status_quo_b)}**")
+        s = sim.assign(estimator=[L(f"fact.estimator.{v}") for v in sim["estimator"]])
+        st.dataframe(s.rename(columns={k: L(f"fact.col.{k}") for k in s.columns}).round(4), width="stretch",
+                     hide_index=True)
+        st.caption(L("fact.sim_caption"))
+        st.caption(L("fact.validation"))
+        references_caption("factorial")
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def _cluster_pairs_example(cfg: fct.ClusterPairsConfig, reps: int):
+    return fct.cluster_truth(cfg), fct.cluster_pairs_simulation(cfg, reps)
+
+
+def _cluster_pairs_section(L) -> None:
+    """Cluster-randomized matched pairs (course lecture 19)."""
+    with st.expander(L("cpair.title")):
+        st.caption(L("cpair.intro"))
+        c = st.columns(4)
+        cfg = fct.ClusterPairsConfig(
+            clusters=int(c[0].number_input(L("cpair.clusters"), 8, 2000, 40, 4, key="cpair_j")) // 4 * 4,
+            mean_size=c[1].number_input(L("cpair.mean_size"), 2.0, 1000.0, 30.0, 1.0, key="cpair_size"),
+            size_dispersion=c[2].number_input(L("cpair.dispersion"), 0.0, 2.0, 0.8, 0.1, key="cpair_disp"),
+            icc=c[3].number_input(L("cpair.icc"), 0.0, 0.95, 0.1, 0.05, key="cpair_icc"),
+            size_effect=c[0].number_input(L("cpair.size_effect"), -3.0, 3.0, 0.5, 0.1, key="cpair_se"),
+            effect=c[1].number_input(L("cpair.effect"), -3.0, 3.0, 0.3, 0.1, key="cpair_effect"),
+            effect_size_slope=c[2].number_input(L("cpair.effect_slope"), -3.0, 3.0, 0.2, 0.1, key="cpair_slope",
+                                                help=L("cpair.effect_slope_help")),
+            seed=int(c[3].number_input(L("cpair.seed"), 0, 10 ** 6, 42, 1, key="cpair_seed")))
+        reps = int(c[0].number_input(L("cpair.reps"), 50, 5000, 500, 50, key="cpair_reps"))
+        try:
+            with st.spinner(L("cpair.running")):
+                truth, sim = _cluster_pairs_example(cfg, reps)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        s = sim.assign(design=[L(f"cpair.design.{v}") for v in sim["design"]])
+        st.dataframe(s.rename(columns={k: L(f"cpair.col.{k}") for k in s.columns}).round(4), width="stretch",
+                     hide_index=True)
+        st.caption(F("cpair.caption", reps=reps, truth=truth, clusters=cfg.clusters))
+        st.caption(L("cpair.validation"))
+        references_caption("cluster_pairs")
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def _spatial_example(cfg: spat.SpatialWorldConfig, cutoff: float):
+    table, world, z = spat.spatial_experiment(cfg, cutoff)
+    return table, world.x, z
+
+
+def _spatial_section(L) -> None:
+    """Spatial interference and the average marginalized effect (course lecture 21)."""
+    with st.expander(L("spat.title")):
+        st.caption(L("spat.intro"))
+        c = st.columns(4)
+        cfg = spat.SpatialWorldConfig(
+            points=int(c[0].number_input(L("spat.points"), 10, 1000, 100, 10, key="spat_n")),
+            treated_share=c[1].number_input(L("spat.share"), 0.1, 0.9, 0.5, 0.05, key="spat_p"),
+            effect=c[2].number_input(L("spat.effect"), -5.0, 5.0, 1.0, 0.1, key="spat_effect"),
+            decay=c[3].number_input(L("spat.decay"), 0.1, 5.0, 1.0, 0.1, key="spat_decay"),
+            baseline_sd=c[0].number_input(L("spat.baseline_sd"), 0.0, 5.0, 1.0, 0.1, key="spat_bsd"),
+            baseline_range=c[1].number_input(L("spat.baseline_range"), 0.2, 10.0, 2.0, 0.1, key="spat_brange"),
+            noise=c[2].number_input(L("spat.noise"), 0.0, 5.0, 0.5, 0.1, key="spat_noise"),
+            seed=int(c[3].number_input(L("spat.seed"), 0, 10 ** 6, 42, 1, key="spat_seed")))
+        cutoff = c[0].number_input(L("spat.cutoff"), 0.1, 10.0, 2.0, 0.1, key="spat_cutoff",
+                                   help=L("spat.cutoff_help"))
+        try:
+            with st.spinner(L("spat.running")):
+                t, xy, z = _spatial_example(cfg, cutoff)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        fig = go.Figure([
+            go.Scatter(x=list(t["distance"]) + list(t["distance"][::-1]),
+                       y=list(t["null_high"]) + list(t["null_low"][::-1]), fill="toself", line=dict(width=0),
+                       opacity=0.25, name=L("spat.null_band")),
+            go.Scatter(x=t["distance"], y=t["hajek"], mode="lines+markers", name=L("spat.hajek"),
+                       error_y=dict(type="data", symmetric=False, array=t["ci_high"] - t["hajek"],
+                                    arrayminus=t["hajek"] - t["ci_low"])),
+            go.Scatter(x=t["distance"], y=t["truth"], mode="lines", line=dict(dash="dash"), name=L("spat.truth"))])
+        fig.add_hline(y=0, line_dash="dot", line_color="gray")
+        fig.update_layout(title=L("spat.plot_title"), xaxis_title=L("spat.distance"), height=360,
+                          margin=dict(t=50, b=30))
+        st.plotly_chart(fig, width="stretch")
+        st.dataframe(t.rename(columns={k: L(f"spat.col.{k}") for k in t.columns}).round(4), width="stretch",
+                     hide_index=True)
+        st.caption(F("spat.caption", n=len(z), treated=int(z.sum()), cutoff=cutoff, draws=spat.NULL_DRAWS,
+                     circle=spat.CIRCLE_POINTS))
+        st.caption(L("spat.validation"))
+        references_caption("spatial_interference")
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def _missing_example(cfg: mdat.MissingWorldConfig):
+    y, d, x, r, tau = mdat.outcome_world(cfg)
+    yc, dc, x1, x2, tau_c = mdat.covariate_world(cfg)
+    return (mdat.missing_outcomes(y, d, x, r), float(r.mean()), tau,
+            mdat.missing_covariates(yc, dc, x1, x2), float(np.isnan(x2).mean()))
+
+
+def _missing_section(L) -> None:
+    """Missing outcomes under MAR and missing covariates (course lecture 23)."""
+    with st.expander(L("miss.title")):
+        st.caption(L("miss.intro"))
+        c = st.columns(4)
+        cfg = mdat.MissingWorldConfig(
+            n=int(c[0].number_input(L("miss.n"), 100, 20000, 1000, 100, key="miss_n")),
+            effect=c[1].number_input(L("miss.effect"), -5.0, 5.0, 1.0, 0.1, key="miss_effect"),
+            heterogeneity=c[2].number_input(L("miss.heterogeneity"), -3.0, 3.0, 1.0, 0.1, key="miss_het"),
+            response_rate=c[3].number_input(L("miss.rate"), 0.1, 0.95, 0.7, 0.05, key="miss_rate"),
+            selection=c[0].number_input(L("miss.selection"), -3.0, 3.0, 1.0, 0.1, key="miss_sel",
+                                        help=L("miss.selection_help")),
+            mnar=c[1].number_input(L("miss.mnar"), -3.0, 3.0, 0.0, 0.25, key="miss_mnar", help=L("miss.mnar_help")),
+            outcome_nonlinear=c[2].checkbox(L("miss.outcome_nonlinear"), key="miss_onl"),
+            response_nonlinear=c[3].checkbox(L("miss.response_nonlinear"), key="miss_rnl"),
+            seed=int(c[0].number_input(L("miss.seed"), 0, 10 ** 6, 42, 1, key="miss_seed")))
+        try:
+            with st.spinner(L("miss.running")):
+                out, rate, tau, cov, share_missing = _missing_example(cfg)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        st.markdown(f"**{L('miss.outcomes_title')}**")
+        o = out.assign(estimator=[L(f"miss.outcome.{v}") for v in out["estimator"]])
+        st.dataframe(o.rename(columns={k: L(f"miss.col.{k}") for k in o.columns}).round(4), width="stretch",
+                     hide_index=True)
+        st.caption(F("miss.outcomes_caption", rate=rate, tau=tau, boot=mdat.BOOT))
+        st.markdown(f"**{L('miss.covariates_title')}**")
+        v = cov.assign(estimator=[L(f"miss.covariate.{k}") for k in cov["estimator"]])
+        st.dataframe(v.rename(columns={k: L(f"miss.col.{k}") for k in v.columns}).round(4), width="stretch",
+                     hide_index=True)
+        st.caption(F("miss.covariates_caption", share=share_missing, tau=tau))
+        st.caption(L("miss.validation"))
+        references_caption("missing_data")
 
 
 @st.cache_data(show_spinner=False, max_entries=8)
@@ -1204,6 +1382,65 @@ def _mo_section(state: dict, L) -> None:
         references_caption("match_options")
 
 
+@st.cache_data(show_spinner=False, max_entries=8)
+def _boundary_example(cfg: brd.BoundaryWorldConfig, h: float, cutoff: float):
+    x, y = brd.boundary_world(cfg)
+    return x, y, brd.boundary_rd(x, y, cfg.amplitude, h=h, cutoff=cutoff, truth_fn=brd.effect_at(cfg))
+
+
+def _boundary_section(L) -> None:
+    """Boundary (geographic) discontinuity design on a simulated map (course lecture 17)."""
+    with st.expander(L("brd.title")):
+        st.caption(L("brd.intro"))
+        c = st.columns(5)
+        cfg = brd.BoundaryWorldConfig(
+            n=int(c[0].number_input(L("brd.n"), 500, 20000, 3000, 500, key="brd_n")),
+            amplitude=c[1].number_input(L("brd.amplitude"), 0.0, 0.3, 0.1, 0.05, key="brd_amp",
+                                        help=L("brd.amplitude_help")),
+            effect=c[2].number_input(L("brd.effect"), -5.0, 5.0, 1.0, 0.1, key="brd_effect"),
+            effect_slope=c[3].number_input(L("brd.effect_slope"), -5.0, 5.0, 1.0, 0.1, key="brd_slope"),
+            noise=c[4].number_input(L("brd.noise"), 0.0, 5.0, 1.0, 0.1, key="brd_noise"),
+            spatial_sd=c[0].number_input(L("brd.spatial_sd"), 0.0, 5.0, 0.0, 0.25, key="brd_ssd",
+                                         help=L("brd.spatial_help")),
+            spatial_range=c[1].number_input(L("brd.spatial_range"), 0.02, 0.5, 0.1, 0.01, key="brd_srange"),
+            spillover=c[2].number_input(L("brd.spillover"), -5.0, 5.0, 0.0, 0.25, key="brd_spill",
+                                        help=L("brd.spillover_help")),
+            seed=int(c[3].number_input(L("brd.seed"), 0, 10 ** 6, 42, 1, key="brd_seed")))
+        h = c[4].number_input(L("brd.bandwidth"), 0.05, 0.2, 0.15, 0.01, key="brd_h")
+        cutoff = c[4].number_input(L("brd.cutoff"), 0.01, 0.5, 0.1, 0.01, key="brd_cutoff",
+                                   help=L("brd.cutoff_help"))
+        try:
+            with st.spinner(L("brd.running")):
+                x, y, r = _boundary_example(cfg, h, cutoff)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        g = brd.geometry(x[:1500], cfg.amplitude)
+        pts, _ = brd.curve(cfg.amplitude, 401)
+        fig = go.Figure([
+            go.Scatter(x=x[:1500, 0], y=x[:1500, 1], mode="markers", marker=dict(size=4, color=y[:1500],
+                       colorscale="Viridis", symbol=["circle" if t else "x" for t in g["treated"]]),
+                       name=L("brd.locations")),
+            go.Scatter(x=pts[:, 0], y=pts[:, 1], mode="lines", line=dict(color="black"), name=L("brd.boundary")),
+            go.Scatter(x=r.points["x1"], y=r.points["x2"], mode="markers", marker=dict(size=10, color="red"),
+                       name=L("brd.points"))])
+        fig.update_layout(title=L("brd.map_title"), xaxis_title="X1", yaxis_title="X2", height=420,
+                          margin=dict(t=50, b=30), yaxis_scaleanchor="x")
+        st.plotly_chart(fig, width="stretch")
+        st.dataframe(r.points.rename(columns={k: L(f"brd.col.{k}") for k in r.points.columns}).round(4),
+                     width="stretch", hide_index=True)
+        pooled = r.pooled.assign(estimator=[L(f"brd.estimator.{v}") for v in r.pooled["estimator"]])
+        st.dataframe(pooled.rename(columns={k: L(f"brd.col.{k}") for k in pooled.columns}).round(4),
+                     width="stretch", hide_index=True)
+        st.caption(F("brd.caption", truth=r.truth, h=h, cutoff=cutoff))
+        st.markdown(f"**{L('brd.donut_title')}**")
+        st.dataframe(r.donut.rename(columns={k: L(f"brd.col.{k}") for k in r.donut.columns}).round(4),
+                     width="stretch", hide_index=True)
+        st.caption(L("brd.donut_caption"))
+        st.caption(L("brd.validation"))
+        references_caption("boundary_rd")
+
+
 def _kink_section(L) -> None:
     """Regression kink design on its own simulated benefit schedule (course lecture 17)."""
     with st.expander(L("kink.title")):
@@ -1255,7 +1492,11 @@ def _plots(method: str, result: MethodResult, state: dict, L) -> None:
         _sate_section(state, L)
         _mediation_section(L)
         _design_section(L)
+        _factorial_section(L)
+        _cluster_pairs_section(L)
         _interference_section(L)
+        _spatial_section(L)
+        _missing_section(L)
     elif method == "matching":
         c1, c2 = st.columns(2)
         ps = d["propensity"]
@@ -1331,6 +1572,7 @@ def _plots(method: str, result: MethodResult, state: dict, L) -> None:
             st.caption(F("methods.rdd_first_stage_caption", jump=fs["jump"], se=fs["se"], f=fs["f"]))
         _rdd_d_section(d, L)
         _kink_section(L)
+        _boundary_section(L)
     elif method == "synthetic_control":
         paths, tp = d["paths"], d["treatment_period"]
         c1, c2 = st.columns(2)
