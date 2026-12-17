@@ -30,6 +30,7 @@ from estimators.rct import fisher_message
 from estimators.blocked import design_study
 from estimators import dag as dagmod
 from estimators import conformal as cf
+from estimators import sc_inference as scpi
 from estimators import iv_bounds as ivb
 from estimators import match_options as mopt
 from estimators import iv_compliers as ivc
@@ -679,6 +680,47 @@ def _bound(v: float) -> str:
     return "-inf" if v == -np.inf else "+inf" if v == np.inf else ("" if not np.isfinite(v) else f"{v:.4f}")
 
 
+@st.cache_data(show_spinner=False, max_entries=8)
+def _scpi(df: pd.DataFrame, unit: str, period: str, outcome: str, treated, start, alpha: float):
+    y1, y0, n_pre, periods = cf.panel_arrays(df, unit, period, outcome, treated, start)
+    return scpi.sc_inference(y1, y0, n_pre, periods, alpha=alpha)
+
+
+def _scpi_section(state: dict, d: dict, L) -> None:
+    """Prediction intervals (Cattaneo, Feng & Titiunik 2021) and subsampling (Li 2020), course lecture 14."""
+    with st.expander(L("scpi.title")):
+        st.caption(L("scpi.intro"))
+        m = state["mapping"]
+        alpha = st.selectbox(L("scpi.alpha"), [0.10, 0.05], key="scpi_alpha")
+        try:
+            with st.spinner(L("scpi.running")):
+                r = _scpi(state["df"], m["unit"], m["period"], m["outcome"], d["treated_unit"],
+                          d["treatment_period"], alpha)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        p = r.per_period
+        level = round(100 * (1 - alpha))
+        fig = go.Figure([
+            go.Scatter(x=p["period"], y=p["gaussian_high"], mode="lines", line=dict(width=0), showlegend=False),
+            go.Scatter(x=p["period"], y=p["gaussian_low"], mode="lines", line=dict(width=0), fill="tonexty",
+                       name=F("scpi.band", level=level)),
+            go.Scatter(x=p["period"], y=p["gap"], mode="lines+markers", name=L("methods.treated_gap"))])
+        fig.add_hline(y=0, line_dash="dot", line_color="gray")
+        fig.update_layout(title=L("scpi.plot_title"), height=340, margin=dict(t=50, b=30))
+        st.plotly_chart(fig, width="stretch")
+        st.dataframe(p.rename(columns={k: L(f"scpi.col.{k}") for k in p.columns}).round(4), width="stretch",
+                     hide_index=True)
+        st.caption(F("scpi.caption", pre=r.n_pre, post=r.n_post, sigma=r.sigma, draws=scpi.DRAWS))
+        st.markdown(f"**{F('scpi.average_title', level=level)}**")
+        a = r.average.assign(method=[L(f"scpi.method.{v}") for v in r.average["method"]])
+        st.dataframe(a.rename(columns={k: L(f"scpi.col.{k}") for k in a.columns}).round(4), width="stretch",
+                     hide_index=True)
+        st.caption(F("scpi.average_caption", m=r.m, pre=r.n_pre))
+        st.caption(L("scpi.validation"))
+        references_caption("sc_inference")
+
+
 def _conformal_section(state: dict, d: dict, L) -> None:
     """Conformal inference for the synthetic control (course lecture 14)."""
     with st.expander(L("conformal.title")):
@@ -1317,6 +1359,7 @@ def _plots(method: str, result: MethodResult, state: dict, L) -> None:
             st.dataframe(_translated_table(d["predictors"].round(4), L), width="stretch")
             st.caption(L("methods.sc_predictors_caption"))
         _conformal_section(state, d, L)
+        _scpi_section(state, d, L)
     elif method == "dml":
         st.plotly_chart(_comparison_chart(result, "DML", d["ols_estimate"], d["ols_se"],
                                           L("methods.naive_ols_linear"), truth, L), width="stretch")

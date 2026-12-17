@@ -43,7 +43,7 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 13 | LP-DiD (variance-weighted, reweighted, pooled), matched DiD, Wooldridge extended TWFE | **done 2026-12-17** | `estimators/did_lp_etwfe.py`, `estimators/matched_did.py`, `tests/test_course_did_lp_etwfe.py`; staggered and DiD tabs |
 | 14 | Synthetic control, placebo-in-space inference, RMSPE | done | `estimators/synthetic_control.py` |
 | 14 | Conformal inference (Chernozhukov, Wüthrich & Zhu 2021): sharp-null tests with q = 1, 2, inf, moving-block and i.i.d. permutations, confidence sets for a constant effect and per period, with synthetic control and DiD counterfactuals | **done 2026-12-16** | `estimators/conformal.py`, `tests/test_course_conformal.py`; expander on the Synthetic control page |
-| 14 | Prediction intervals (Cattaneo, Feng & Titiunik 2021), subsampling (Li 2020) | absent | |
+| 14 | Prediction intervals (Cattaneo, Feng & Titiunik 2021: in-sample weight error by simulated refits, gaussian or empirical out-of-sample bound), subsampling for the average effect (Li 2020), with the naive bootstrap and a noise-only interval for comparison | **done 2026-12-17** | `estimators/sc_inference.py`, `tests/test_course_sc_inference.py`; expander on the Synthetic control page, on the page's data |
 | 15 | Synthetic DiD (unit and time weights, placebo variance) | **done 2026-12-14** | `estimators/sdid.py`, `tests/test_course_sdid.py`; row of the synthetic control table |
 | 15 | Generalized synthetic control (interactive fixed effects), matrix completion | **done 2026-12-14** | `estimators/factor_models.py`, `tests/test_course_factor_models.py`; rows of the synthetic control table (placebo SE) and of the staggered table (unit bootstrap SE) |
 | 16-17 | Sharp and fuzzy RD (rdrobust), CJM density test, bandwidth sensitivity | done | `estimators/rdd.py` |
@@ -66,6 +66,46 @@ and Lee bounds; equivalence test of pre-trends; Holm and Benjamini-Hochberg;
 power and MDE.
 
 ## Validation notes
+
+### Synthetic control prediction intervals and subsampling (lecture 14), 2026-12-17
+
+References checked on Crossref: Cattaneo, Feng & Titiunik (2021), JASA
+116(536) 1865-1880; Li (2020), JASA 115(532) 2068-2083. Checks
+(`tests/test_course_sc_inference.py`): the weights are the synthetic control
+estimator's simplex weights; the interval arithmetic (gap minus in-sample
+and out-of-sample bounds); no in-sample error when the treated unit is an
+exact convex combination; reproducibility; a 60-panel coverage check.
+
+Monte Carlo (400 panels per scenario, 90% level; 10 donors from a two-factor
+model with stationary AR(1) factors and donor-specific levels; treated unit =
+0.5, 0.3, 0.2 of three donors plus noise SD 0.5; effect 1). Per-period
+columns: coverage of the effect in each post period. Average columns:
+coverage of the average effect.
+
+| Pre / post periods | PI gaussian | PI empirical | naive gap +- z sigma | Subsampling | Naive bootstrap | Noise only |
+|---|---|---|---|---|---|---|
+| 30 / 10 | 97.0% | 94.3% | 85.1% | 85.8% | 82.5% | 78.0% |
+| 15 / 10 | 95.8% | 90.1% | 82.3% | 87.0% | 84.0% | 73.0% |
+| 100 / 10 | 97.4% | 96.6% | 88.8% | 90.0% | 90.2% | 89.0% |
+| 30 / 50 | 97.1% | 94.4% | 85.6% | 85.5% | 82.0% | 64.5% |
+| 100 / 50 | 97.2% | 96.1% | 88.6% | 88.5% | 86.0% | 81.2% |
+
+Reading: the prediction intervals are conservative, as Bonferroni bounds
+should be. For the average effect, the weight error matters most when the
+post period is long (the post-period noise averages out, the weight error
+does not); subsampling beats the naive bootstrap and the noise-only interval
+but reaches the nominal level only with a long pre-period, as Li's theory
+requires. Two fixes were found by this simulation and kept: the residual
+variance is divided by T0 minus the free weights (in-sample residuals
+under-state the noise: 0.46 for a true 0.50 with 30 pre-periods), and the
+subsampling draws are rescaled by sqrt(m / (T0 - m)) (a finite-population
+correction; with sqrt(m / T0) the draws captured about 70% of the weight
+error's SD). An earlier world with random-walk factors (non-stationary,
+outside Li's setting) gave 82% for subsampling at 100 pre-periods; the
+stationary world is the one documented. Agent's choices, to be confirmed:
+the constraint set centred at the estimated weights without CFT's
+localization, m = T0^(2/3), the finite-population correction, alpha/4 tails
+for each bound.
 
 ### Power of DiD designs (lecture 12), 2026-12-17
 
