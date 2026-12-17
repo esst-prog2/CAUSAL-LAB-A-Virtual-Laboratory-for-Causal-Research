@@ -55,7 +55,8 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 18-19 | Factorial designs (long and short models, interaction MDE, policy effect at the status quo, pre-test distortion, three-arm comparison; Muralidharan, Romero & Wüthrich 2025) and cluster-randomized matched pairs (size-weighted estimator, cluster-robust, paired and pairs-of-pairs SEs) | **done 2026-12-17** | `estimators/factorial.py`, `tests/test_course_factorial.py`; two expanders on the RCT page |
 | 20 | Moderation | partial | heterogeneity supplement of the demo study |
 | 20 | Mediation (ACME, ANDE, ACDE by sequential g-estimation, Baron-Kenny/Sobel, rho sensitivity) | **done 2026-12-15** | `estimators/mediation.py`, `tests/test_course_mediation.py`; expander on the RCT page |
-| 21 | Interference: exposure mapping on a known network (Horvitz-Thompson, Hajek, Aronow-Samii variance), two-stage randomization (Hudgens-Halloran direct, indirect, total, overall effects) | **done 2026-12-15** | `estimators/interference.py`, `tests/test_course_interference.py`; simulated experiments on the RCT page. Spatial interference added 2026-12-17 (next row); contagion not done |
+| 21 | Interference: exposure mapping on a known network (Horvitz-Thompson, Hajek, Aronow-Samii variance), two-stage randomization (Hudgens-Halloran direct, indirect, total, overall effects) | **done 2026-12-15** | `estimators/interference.py`, `tests/test_course_interference.py`; simulated experiments on the RCT page. Spatial interference and contagion added 2026-12-17 (next rows) |
+| 21 | Contagion in a placebo-controlled design (Nickerson 2008): direct and secondary effects, S / T, the no-placebo comparison, the naive peer regression (Manski 1993), sensitivity of the contagion effect to other paths (Imai & Jiang 2020) | **done 2026-12-17** | `estimators/contagion.py`, `tests/test_course_contagion.py`; expander on the RCT page |
 | 21 | Spatial interference: AME(d) of Wang, Samii, Chang & Aronow (2025), Horvitz-Thompson and Hajek on circle averages, spatial HAC SEs, sharp-null band | **done 2026-12-17** | `estimators/spatial_interference.py`, `tests/test_course_spatial_missing.py`; expander on the RCT page |
 | 22 | Bonferroni, Holm, Romano-Wolf (permutation), Benjamini-Hochberg, Benjamini-Yekutieli | **done 2026-12-14** | `estimators/multiple_testing.py`, `tests/test_course_multiple_testing.py`; RCT with other outcomes |
 | 22 | Summary indices: sum score, ICW (Anderson 2008, with bootstrap), latent outcome (one-factor MIMIC by ML), inverse regression (Wald with HC2, randomization p-value) | **done 2026-12-15** | `estimators/summary_index.py`, `tests/test_course_summary_index.py`; table under the multiple-testing family on the RCT page |
@@ -67,6 +68,20 @@ and Lee bounds; equivalence test of pre-trends; Holm and Benjamini-Hochberg;
 power and MDE.
 
 ## Validation notes
+
+### Contagion (lecture 21), 2026-12-17
+
+References checked on Crossref: Nickerson (2008), APSR 102(1) 49-57; Imai &
+Jiang (2020), JRSS-A 183(4) 1637-1657 (the slides say 2019, the online
+date); Manski (1993), REStud 60(3) 531-542. Simulation (1000 experiments,
+3000 two-voter households per arm, 30% answer, answering households 15
+points more likely to vote): T unbiased, coverage 94.8%; S unbiased, 95.3%;
+S / T 97.1%; without the placebo arm bias +0.106 (0%); naive regression of
+y2 on y1 0.83 for a contagion parameter of 0.6 and 0.33 with none. With
+another path of the message to person 2 (zeta 0.019) the interval for S
+covered the contagion effect 86.5% of the time. Agent's choice, to be
+confirmed: the sensitivity analysis is on the size of the other path
+(delta = S - zeta), not Imai & Jiang's parameterization.
 
 ### Boundary RD, factorial designs, spatial interference, MAR missing data (lectures 17-23), 2026-12-17
 

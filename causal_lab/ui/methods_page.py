@@ -39,6 +39,7 @@ from estimators import sate_pate as sp
 from estimators import shift_share as ssiv
 from estimators import late_tests as lt
 from estimators import boundary_rd as brd
+from estimators import contagion as ctg
 from estimators import factorial as fct
 from estimators import missing_data as mdat
 from estimators import spatial_interference as spat
@@ -659,6 +660,49 @@ def _spatial_section(L) -> None:
                      circle=spat.CIRCLE_POINTS))
         st.caption(L("spat.validation"))
         references_caption("spatial_interference")
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def _contagion_example(cfg: ctg.ContagionConfig, zeta_max: float):
+    zetas = tuple(round(zeta_max * k / 4, 4) for k in range(5))
+    return ctg.contagion_truth(cfg), *ctg.contagion_estimates(ctg.contagion_data(cfg), zetas)
+
+
+def _contagion_section(L) -> None:
+    """Contagion in a placebo-controlled experiment (course lecture 21)."""
+    with st.expander(L("cont.title")):
+        st.caption(L("cont.intro"))
+        c = st.columns(4)
+        cfg = ctg.ContagionConfig(
+            households=int(c[0].number_input(L("cont.households"), 100, 100000, 3000, 100, key="cont_n")),
+            answer_rate=c[1].number_input(L("cont.answer_rate"), 0.05, 0.95, 0.3, 0.05, key="cont_ans"),
+            answerer_gap=c[2].number_input(L("cont.answerer_gap"), -0.4, 0.4, 0.15, 0.05, key="cont_gap",
+                                           help=L("cont.answerer_gap_help")),
+            direct=c[3].number_input(L("cont.direct"), -0.5, 0.5, 0.10, 0.01, key="cont_direct"),
+            contagion=c[0].number_input(L("cont.contagion"), 0.0, 1.0, 0.6, 0.05, key="cont_c",
+                                        help=L("cont.contagion_help")),
+            other_path=c[1].number_input(L("cont.other_path"), -0.2, 0.2, 0.0, 0.01, key="cont_zeta",
+                                         help=L("cont.other_path_help")),
+            household_corr=c[2].number_input(L("cont.corr"), -0.9, 0.9, 0.5, 0.1, key="cont_corr"),
+            seed=int(c[3].number_input(L("cont.seed"), 0, 10 ** 6, 42, 1, key="cont_seed")))
+        zeta_max = c[0].number_input(L("cont.zeta_max"), 0.0, 0.5, 0.05, 0.01, key="cont_zmax",
+                                     help=L("cont.zeta_max_help"))
+        try:
+            with st.spinner(L("cont.running")):
+                truth, est, sens = _contagion_example(cfg, zeta_max)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        e = est.assign(quantity=[L(f"cont.quantity.{q}") for q in est["quantity"]])
+        st.dataframe(e.rename(columns={k: L(f"cont.col.{k}") for k in e.columns}).round(4), width="stretch",
+                     hide_index=True)
+        st.caption(F("cont.truth", t=truth["T"], s=truth["S"], delta=truth["delta"], zeta=truth["zeta"]))
+        st.markdown(f"**{L('cont.sens_title')}**")
+        st.dataframe(sens.rename(columns={k: L(f"cont.col.{k}") for k in sens.columns}).round(4), width="stretch",
+                     hide_index=True)
+        st.caption(L("cont.sens_caption"))
+        st.caption(L("cont.validation"))
+        references_caption("contagion")
 
 
 @st.cache_data(show_spinner=False, max_entries=8)
@@ -1496,6 +1540,7 @@ def _plots(method: str, result: MethodResult, state: dict, L) -> None:
         _cluster_pairs_section(L)
         _interference_section(L)
         _spatial_section(L)
+        _contagion_section(L)
         _missing_section(L)
     elif method == "matching":
         c1, c2 = st.columns(2)
