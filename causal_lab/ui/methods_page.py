@@ -34,6 +34,7 @@ from estimators import iv_bounds as ivb
 from estimators import match_options as mopt
 from estimators import iv_compliers as ivc
 from estimators import judge_iv as jiv
+from estimators import sate_pate as sp
 from estimators import late_tests as lt
 from estimators import rd_discrete as rdd_d
 from estimators.interference import network_experiment, two_stage
@@ -437,6 +438,68 @@ def _mediation_section(L) -> None:
 @st.cache_data(show_spinner=False, max_entries=8)
 def _design_study(n: int, tau: float, gamma: float, reps: int, seed: int) -> pd.DataFrame:
     return design_study(n=n, tau=tau, gamma=gamma, reps=reps, seed=seed)
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def _sate_run(cfg: sp.SatePateConfig):
+    return sp.simulate(cfg)
+
+
+def _sate_section(state: dict, L) -> None:
+    """Sample versus population average effects and the Neyman variance (course lecture 5)."""
+    with st.expander(L("sate.title")):
+        st.caption(L("sate.intro"))
+        m, df = state["mapping"], state["df"]
+        y, d = m.get("outcome"), m.get("treatment")
+        xs = [c for c in (m.get("covariates") or []) if c in df and pd.api.types.is_numeric_dtype(df[c])]
+        if y in df and d in df:
+            st.markdown(f"**{L('sate.data_title')}**")
+            sub = df[[y, d] + xs].dropna()
+            try:
+                t = sp.sample_table(sub[y], sub[d], sub[xs].to_numpy() if xs else None)
+                t = t.assign(target=[L(f"sate.target.{v}") for v in t["variance"]],
+                             variance=[L(f"sate.variance.{v}") for v in t["variance"]])
+                st.dataframe(t.rename(columns={c: L(f"sate.col.{c}") for c in t.columns}).round(4), width="stretch",
+                             hide_index=True)
+            except LocalizedError as exc:
+                st.error(error_text(exc))
+        st.markdown(f"**{L('sate.world_title')}**")
+        c = st.columns(4)
+        cfg = sp.SatePateConfig(
+            population=int(c[0].number_input(L("sate.population"), 20, 100000, 10000, 100, key="sate_pop")),
+            n=int(c[1].number_input(L("sate.n"), 4, 5000, 200, 10, key="sate_n")),
+            treated_share=c[2].number_input(L("sate.share"), 0.05, 0.95, 0.5, 0.05, key="sate_share"),
+            effect=c[3].number_input(L("sate.effect"), -5.0, 5.0, 1.0, 0.1, key="sate_effect"),
+            heterogeneity=c[0].number_input(L("sate.heterogeneity"), 0.0, 5.0, 1.0, 0.1, key="sate_het"),
+            correlation=c[1].number_input(L("sate.correlation"), -1.0, 1.0, 0.0, 0.1, key="sate_rho",
+                                          help=L("sate.correlation_help")),
+            draws=int(c[2].number_input(L("sate.draws"), 100, 10000, 1000, 100, key="sate_draws")),
+            seed=int(c[3].number_input(L("sate.seed"), 0, 10 ** 6, 42, 1, key="sate_seed")),
+            skewed=c[0].checkbox(L("sate.skewed"), False, key="sate_skewed"))
+        try:
+            with st.spinner(L("sate.running")):
+                r = _sate_run(cfg)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        fig = go.Figure()
+        fig.add_trace(go.Histogram(x=r.sates, name=L("sate.hist_sate"), opacity=0.6, histnorm="probability density"))
+        fig.add_trace(go.Histogram(x=r.estimates, name=L("sate.hist_estimate"), opacity=0.6,
+                                   histnorm="probability density"))
+        fig.add_vline(x=r.pate, line_dash="dash", line_color=style.MARKER)
+        fig.update_layout(barmode="overlay", title=F("sate.plot_title", pate=r.pate), height=320,
+                          margin=dict(t=50, b=30))
+        st.plotly_chart(fig, width="stretch")
+        c1, c2 = st.columns(2)
+        v = r.variances.assign(component=[L(f"sate.component.{k}") for k in r.variances["component"]])
+        c1.dataframe(v.rename(columns={k: L(f"sate.col.{k}") for k in v.columns}).round(5), width="stretch",
+                     hide_index=True)
+        cv = r.coverage.assign(estimator=[L(f"sate.variance.{k}") for k in r.coverage["estimator"]])
+        c2.dataframe(cv.rename(columns={k: L(f"sate.col.{k}") for k in cv.columns}).round(4), width="stretch",
+                     hide_index=True)
+        st.caption(F("sate.caption", draws=r.draws))
+        st.caption(L("sate.validation"))
+        references_caption("sate_pate")
 
 
 def _design_section(L) -> None:
@@ -1108,6 +1171,7 @@ def _plots(method: str, result: MethodResult, state: dict, L) -> None:
                      treated=d["n_treated"], control=d["n_control"]))
         if d.get("fisher"):
             st.caption(R(fisher_message(d["fisher"])) + ". " + L("methods.rct_fisher_note"))
+        _sate_section(state, L)
         _mediation_section(L)
         _design_section(L)
         _interference_section(L)

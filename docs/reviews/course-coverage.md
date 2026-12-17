@@ -17,7 +17,7 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 4 | Cluster-robust SE, small-sample G - 1, wild cluster bootstrap | done | `estimators/did.py` |
 | 5 | Neyman variance, Lin covariate adjustment | done | `estimators/rct.py` |
 | 5 | Fisher exact test of the sharp null | **done 2026-12-14** | `estimators/rct.py`, `tests/test_course_fisher.py` |
-| 5 | SATE vs PATE stated | absent | |
+| 5 | SATE vs PATE, design and sampling variance, sharp variance bounds | **done 2026-12-17** | `estimators/sate_pate.py`, `tests/test_course_sate_pate.py`; expander on the RCT page |
 | 7 | Nearest-neighbour matching, IPW, balance, effective sample size | done | `estimators/matching.py` |
 | 7 | Coarsened exact matching (exact matching when covariates are discrete), overlap weights (ATO), entropy balancing; balance after each | **done 2026-12-14** | `estimators/weighting.py`, `tests/test_course_weighting.py`; rows of the matching table |
 | 7 | M > 1 neighbours, calipers, propensity-score and genetic-weight distances (GenMatch-style search), bias correction on or off, equivalence tests of balance (Hartman & Hidalgo 2018) and the balance test fallacy | **done 2026-12-17** | `estimators/match_options.py` (equal to R Matching 4.10.15), `tests/test_course_match_options.py`; expander on the Matching page, on the page's data |
@@ -65,6 +65,40 @@ and Lee bounds; equivalence test of pre-trends; Holm and Benjamini-Hochberg;
 power and MDE.
 
 ## Validation notes
+
+### SATE and PATE (lecture 5), 2026-12-17
+
+The lecture cites "Samii & Aronow (2013)"; Crossref dates the article 2012
+(Statistics & Probability Letters 82(2)), and that is the reference used.
+Exact checks (`tests/test_course_sate_pate.py`): the Neyman variance equals
+statsmodels' HC2 variance of the difference in means; Lin's estimate and HC2
+SE equal statsmodels' interacted regression; the comonotone covariance equals
+the sorted pairing when the arms have the same size and is unchanged when
+units are replicated, which checks the quantile merging for unequal arms.
+
+Monte Carlo, a fixed population of 10,000 (unless stated), samples of 200,
+half treated, 4,000 draws of a sample and of an assignment within it. Each
+variance cell: formula / simulated. Each estimator cell: mean variance
+estimate, coverage of the SATE / of the PATE by the 95% normal interval.
+
+| Scenario | Design | Sampling | Total | Neyman | Correlation 1 | Aronow-Green-Lee | Lin, HC2 |
+|---|---|---|---|---|---|---|---|
+| constant effect | 0.0399 / 0.0400 | 0.0000 / 0.0000 | 0.0399 / 0.0400 | 0.0399, 94.6% / 94.6% | 0.0398, 94.6% / 94.6% | 0.0394, 94.5% / 94.5% | 0.0202, 94.7% / 94.7% |
+| heterogeneous (SD 1), rho 0 | 0.0445 / 0.0447 | 0.0049 / 0.0047 | 0.0494 / 0.0493 | 0.0495, 96.2% / 95.3% | 0.0489, 96.0% / 95.1% | 0.0485, 95.8% / 95.0% | 0.0300, 95.9% / 94.8% |
+| rho +0.8 | 0.0672 / 0.0675 | 0.0048 / 0.0049 | 0.0720 / 0.0726 | 0.0721, 95.8% / 94.9% | 0.0681, 95.3% / 94.3% | 0.0676, 95.2% / 94.2% | 0.0383, 94.9% / 94.0% |
+| SD 1.5, rho -0.8 | 0.0171 / 0.0171 | 0.0112 / 0.0105 | 0.0283 / 0.0274 | 0.0285, 98.9% / 95.4% | 0.0272, 98.6% / 94.8% | 0.0270, 98.6% / 94.7% | 0.0185, 98.9% / 93.3% |
+| skewed effects, SD 3 | 0.0869 / 0.0904 | 0.0463 / 0.0443 | 0.1334 / 0.1344 | 0.1331, 97.7% / 94.8% | 0.1136, 97.0% / 92.8% | 0.1106, 96.7% / 92.5% | 0.1141, 98.0% / 94.1% |
+| population 400 | 0.0396 / 0.0403 | 0.0024 / 0.0025 | 0.0421 / 0.0423 | 0.0445, 96.0% / 95.8% | 0.0441, 95.9% / 95.7% | 0.0437, 95.9% / 95.7% | 0.0298, 96.4% / 95.7% |
+| population = sample (200) | 0.0389 / 0.0387 | 0.0000 / 0.0000 | 0.0389 / 0.0387 | 0.0440, 96.0% / 96.0% | 0.0434, 95.8% / 95.8% | 0.0430, 95.7% / 95.7% | 0.0320, 96.3% / 96.3% |
+| N = 40, 30% treated | 0.2915 / 0.2937 | 0.0251 / 0.0241 | 0.3179 / 0.3161 | 0.3169, 94.2% / 93.7% | 0.3108, 94.2% / 93.5% | 0.3000, 93.7% / 92.8% | 0.2140, 94.4% / 92.7% |
+
+Reading: the Neyman variance matches the total variance of an infinite
+population whatever the effects, so it is the right one for the PATE; for the
+SATE it is conservative, most when the effect falls with Y(0). The tighter
+SATE variances gain little with normal outcomes and are not valid for the
+PATE when effects are skewed. Lin's adjustment halves the variance here
+because X explains half of Y(0). With N = 40 all intervals lose about a point
+(normal critical values).
 
 ### LATE tests and judge designs (lecture 10), 2026-12-17
 
