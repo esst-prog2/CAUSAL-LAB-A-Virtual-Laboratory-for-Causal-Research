@@ -27,7 +27,7 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 9 | Complier characteristics (Marbach & Hangartner 2020 decomposition = Abadie 2003 kappa weights; always- and never-takers; shares; compliers' E[Y(1)], E[Y(0)]) and the control function (linear = 2SLS, Durbin-Wu-Hausman exogeneity test, probit with generalized residual) | **done 2026-12-17** | `estimators/iv_compliers.py`, `tests/test_course_iv_compliers.py`; expander on the IV page (on the page's data, and on a simulated world) |
 | 10 | Overidentification test | done | Break My Design |
 | 10 | Tests of the LATE assumptions (Kitagawa, Huber-Mellace), judge IV (leave-one-out, JIVE, UJIVE, balance, monotonicity) | **done 2026-12-17** | `estimators/late_tests.py`, `estimators/judge_iv.py`, `tests/test_course_late_judge.py`; two expanders on the IV page |
-| 10 | Shift-share instruments | absent | |
+| 10 | Shift-share instruments: 2SLS with location-level and exposure-robust (Adão-Kolesár-Morales) SEs, the shock-level regression of Borusyak-Hull-Jaravel, Rotemberg weights (Goldsmith-Pinkham-Sorkin-Swift) | **done 2026-12-17** | `estimators/shift_share.py`, `tests/test_course_shift_share.py`; expander on the IV page, on a simulated world |
 | 11, 23 | Manski bounds (no assumption, MTR, MTS, MTR + MTS) and Lee bounds, Imbens-Manski intervals | **done 2026-12-14** | `estimators/bounds.py`, `tests/test_course_bounds.py`; Manski on the matching page, Lee on the RCT page when outcomes are missing |
 | 11 | Balke-Pearl IV bounds: sharp bounds by linear program and closed form, with monotonicity, natural and worst-case bounds, Pearl's instrumental inequality, Imbens-Manski intervals | **done 2026-12-16** | `estimators/iv_bounds.py`, `tests/test_course_balke_pearl.py`; expander on the IV page (on the page's data when Y, D, Z are binary, and on a simulated world) |
 | 12 | TWFE, event study, joint pre-trend F, pre-test fallacy, Rambachan-Roth | done | `estimators/did.py`, `event_study.py`, `honest_did.py` |
@@ -66,6 +66,37 @@ and Lee bounds; equivalence test of pre-trends; Holm and Benjamini-Hochberg;
 power and MDE.
 
 ## Validation notes
+
+### Shift-share instruments (lecture 10), 2026-12-17
+
+References checked on Crossref: Autor, Dorn & Hanson (2013), AER 103(6);
+Borusyak, Hull & Jaravel (2022), REStud 89(1); Adão, Kolesár & Morales
+(2019), QJE 134(4); Goldsmith-Pinkham, Sorkin & Swift (2020), AER 110(8).
+Exact checks (`tests/test_course_shift_share.py`): the 2SLS estimate equals
+the closed-form IV and the BHJ shock-level regression (1e-10, three worlds);
+the exposure-robust SE equals the AKM formula; the Rotemberg weights sum to
+one and recombine the just-identified industry estimates into the 2SLS
+estimate (1e-10).
+
+Monte Carlo (400 draws of the shocks and the local noise; shares and industry
+unobservables held fixed by the design seed, the AKM/BHJ thought experiment;
+300 locations, effect -1; OLS averaged about +0.22):
+
+| Scenario | 2SLS median | 2SLS SD | Location-robust coverage | Exposure-robust coverage |
+|---|---|---|---|---|
+| default (40 industries, industry unobservables SD 1) | -1.009 | 0.475 | 86.5% | 90.0% |
+| no industry unobservables | -1.033 | 0.347 | 95.8% | 91.8% |
+| industry unobservables SD 2 | -1.039 | 0.730 | 69.0% | 88.8% |
+| 150 industries | -1.052 | | 94.8% | 95.2% |
+| shocks correlated with the unobservables (0.5) | -0.291 | | 27.5% | 37.8% |
+
+Reading: the location-level SE ignores the correlation among locations with
+similar shares and under-covers as industry unobservables grow; the
+exposure-robust SE fixes most of it but needs many small shocks: with 40
+industries of uneven size it still under-covers (about 90%), with 150 it is
+at nominal. When the shocks are not as good as random, no SE helps.
+Agent's choice, to be confirmed: the default world keeps 40 industries so
+that the remaining under-coverage is visible.
 
 ### Extended TWFE, LP-DiD and matched DiD (lecture 13), 2026-12-17
 

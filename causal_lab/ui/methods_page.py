@@ -35,6 +35,7 @@ from estimators import match_options as mopt
 from estimators import iv_compliers as ivc
 from estimators import judge_iv as jiv
 from estimators import sate_pate as sp
+from estimators import shift_share as ssiv
 from estimators import late_tests as lt
 from estimators import rd_discrete as rdd_d
 from estimators.interference import network_experiment, two_stage
@@ -1006,6 +1007,44 @@ def _judge_run(df: pd.DataFrame, y: str, d: str, judge: str, location: str | Non
     return jiv.judge_iv(df, y, d, judge, location, list(xs))
 
 
+@st.cache_data(show_spinner=False, max_entries=8)
+def _ssiv_example(cfg: ssiv.ShiftShareWorldConfig):
+    df, shares, shocks, truth = ssiv.shift_share_world(cfg)
+    return truth, ssiv.shift_share_iv(df["y"], df["x"], shares, shocks)
+
+
+def _ssiv_section(L) -> None:
+    """Shift-share instruments (course lecture 10)."""
+    with st.expander(L("ssiv.title")):
+        st.caption(L("ssiv.intro"))
+        c = st.columns(4)
+        cfg = ssiv.ShiftShareWorldConfig(
+            locations=int(c[0].number_input(L("ssiv.locations"), 20, 5000, 300, 10, key="ssiv_n")),
+            industries=int(c[1].number_input(L("ssiv.industries"), 3, 1000, 40, 1, key="ssiv_j")),
+            concentration=c[2].number_input(L("ssiv.concentration"), 0.05, 10.0, 0.3, 0.05, key="ssiv_conc",
+                                            help=L("ssiv.concentration_help")),
+            effect=c[3].number_input(L("ssiv.effect"), -5.0, 5.0, -1.0, 0.1, key="ssiv_effect"),
+            endogeneity=c[0].number_input(L("ssiv.endogeneity"), -3.0, 3.0, 1.0, 0.1, key="ssiv_endo"),
+            industry_noise=c[1].number_input(L("ssiv.industry_noise"), 0.0, 5.0, 1.0, 0.1, key="ssiv_nu"),
+            shock_confounding=c[2].number_input(L("ssiv.confounding"), -1.0, 1.0, 0.0, 0.1, key="ssiv_conf"),
+            seed=int(c[3].number_input(L("ssiv.seed"), 0, 10 ** 6, 42, 1, key="ssiv_seed")))
+        try:
+            truth, r = _ssiv_example(cfg)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        t = r.estimates.assign(estimator=[L(f"ssiv.estimator.{e}") for e in r.estimates["estimator"]])
+        st.dataframe(t.rename(columns={k: L(f"ssiv.col.{k}") for k in t.columns}).round(4), width="stretch",
+                     hide_index=True)
+        st.caption(F("ssiv.caption", f=r.first_stage_f, n=r.n_locations, j=r.n_industries, effect=truth["effect"]))
+        st.markdown(f"**{L('ssiv.rotemberg_title')}**")
+        st.dataframe(r.rotemberg.rename(columns={k: L(f"ssiv.col.{k}") for k in r.rotemberg.columns}).round(4),
+                     width="stretch", hide_index=True)
+        st.caption(L("ssiv.rotemberg_caption"))
+        st.caption(L("ssiv.validation"))
+        references_caption("shift_share")
+
+
 def _judge_tables(r: jiv.JudgeResult, L) -> None:
     t = r.estimates.assign(estimator=[L(f"judge.estimator.{e}") for e in r.estimates["estimator"]])
     st.dataframe(t.rename(columns={c: L(f"judge.col.{c}") for c in t.columns}).round(4), width="stretch",
@@ -1217,6 +1256,7 @@ def _plots(method: str, result: MethodResult, state: dict, L) -> None:
         _cmp_section(state, L)
         _late_section(state, L)
         _judge_section(state, L)
+        _ssiv_section(L)
     elif method == "rdd":
         plot = d["plot_data"]
         cutoff, h = d["cutoff"], d["bandwidth"]
