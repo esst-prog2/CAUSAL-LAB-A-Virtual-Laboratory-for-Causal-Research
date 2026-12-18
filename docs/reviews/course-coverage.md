@@ -53,7 +53,7 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 18-19 | Power, MDE and sample size; Neyman allocation; covariates or blocks (R²), clusters (ICC), noncompliance (LATE) | **done 2026-12-14** | `estimators/power.py`, `tests/test_course_power.py`; design panel on the RCT page |
 | 18-19 | Blocked (Neyman by block, block fixed effects) and matched-pair estimators (paired, Fogarty 2018, Bai-Romano-Shaikh 2022 SEs), matched quartets | **done 2026-12-15** | `estimators/blocked.py`, `tests/test_course_blocked.py`; design simulation on the RCT page |
 | 18-19 | Factorial designs (long and short models, interaction MDE, policy effect at the status quo, pre-test distortion, three-arm comparison; Muralidharan, Romero & Wüthrich 2025) and cluster-randomized matched pairs (size-weighted estimator, cluster-robust, paired and pairs-of-pairs SEs) | **done 2026-12-17** | `estimators/factorial.py`, `tests/test_course_factorial.py`; two expanders on the RCT page |
-| 20 | Moderation | partial | heterogeneity supplement of the demo study |
+| 20 | Moderation: linear interaction model with the delta-method CME, binning estimator with the Wald test of linearity, kernel estimator with cross-validated bandwidth and bootstrap intervals (Hainmueller, Mummolo & Xu 2019), common support, confounded moderators, Simonsohn's (2024) curve and the CME versus structural estimand | **done 2026-12-18** | `estimators/moderation.py`, `tests/test_course_moderation.py`; expander on the RCT page (on the page's data with a numeric covariate as moderator, and on four simulated worlds) |
 | 20 | Mediation (ACME, ANDE, ACDE by sequential g-estimation, Baron-Kenny/Sobel, rho sensitivity) | **done 2026-12-15** | `estimators/mediation.py`, `tests/test_course_mediation.py`; expander on the RCT page |
 | 21 | Interference: exposure mapping on a known network (Horvitz-Thompson, Hajek, Aronow-Samii variance), two-stage randomization (Hudgens-Halloran direct, indirect, total, overall effects) | **done 2026-12-15** | `estimators/interference.py`, `tests/test_course_interference.py`; simulated experiments on the RCT page. Spatial interference and contagion added 2026-12-17 (next rows) |
 | 21 | Contagion in a placebo-controlled design (Nickerson 2008): direct and secondary effects, S / T, the no-placebo comparison, the naive peer regression (Manski 1993), sensitivity of the contagion effect to other paths (Imai & Jiang 2020) | **done 2026-12-17** | `estimators/contagion.py`, `tests/test_course_contagion.py`; expander on the RCT page |
@@ -68,6 +68,33 @@ and Lee bounds; equivalence test of pre-trends; Holm and Benjamini-Hochberg;
 power and MDE.
 
 ## Validation notes
+
+### Moderation (lecture 20), 2026-12-18
+
+References checked on Crossref: Hainmueller, Mummolo & Xu (2019), Political
+Analysis 27(2) 163-192 (the slides say 2018, the online date); Simonsohn
+(2024), AMPPS 7(1) 25152459231207787; Callen et al. (2025), EDCC 73(3)
+1439-1474 (the slides' figure, cited as 2018). The lecture's "Hainmueller et
+al. (2025)" on the CME estimand was not found on Crossref and is not cited;
+the point is explained in the section's text. Population check: in
+Simonsohn's world the linear interaction coefficient is 2 rho / (1 + rho^2)
+(0.94 for rho = 0.7, 2 million draws), not the CME slope 2 rho.
+
+| World (400 experiments, n = 1000) | Linear CME coverage (w = -1, 0, 1) | Binning | Kernel | Wald rejects | Other |
+|---|---|---|---|---|---|
+| Linear | 91.8 / 91.5 / 93.0% (94.0 / 95.1 / 94.8% on 4000) | 91.8 / 95.2 / 93.0% | 90.0 / 91.0 / 93.5% | 6.5% | D x W rejects 100% |
+| Inverted U | 36.8 / 0 / 39.2% | 89.0 / 91.5 / 92.0% | 89.2 / 59.2 / 89.5% (bias -0.12 at 0) | 100% | D x W rejects 5.2% |
+| Confounded (rho 0.7) | 95.2 / 94.8 / 95.2% | 96.2 / 95.5 / 95.2% | 94.8 / 92.0 / 94.0% | 4.5% | with D x Z, D x W covers 0: 95.5% |
+| Simonsohn (rho 0.7) | 0.2 / 94.0 / 1.2% | 92.8 / 95.5 / 90.5% | 81.8 / 95.2 / 85.5% | 100% | with D^2, D x W covers 0: 95.8% |
+| Linear, skewed W | 92.8 / 92.2 / 93.0% | 92.2 / 94.8 / 93.2% | 90.8 / 89.0 / 93.2% | 7.2% | |
+
+Binning coverage is against the CME at each bin median; kernel intervals are
+pointwise percentile bootstrap intervals (100 draws) with the bandwidth held
+at its cross-validated value, so they cover the smoothed effect and
+undercover where the effect bends sharply. Agent's choices, to be confirmed:
+Gaussian kernel, bandwidth grid 0.1-2 SD by 5-fold CV, grid from the 5th to
+the 95th percentile, points with an effective n under 5 per arm left empty,
+HC1 throughout, no cluster bootstrap and no uniform bands.
 
 ### Contagion (lecture 21), 2026-12-17
 

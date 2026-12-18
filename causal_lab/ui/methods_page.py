@@ -42,6 +42,7 @@ from estimators import boundary_rd as brd
 from estimators import contagion as ctg
 from estimators import factorial as fct
 from estimators import missing_data as mdat
+from estimators import moderation as mod
 from estimators import spatial_interference as spat
 from estimators import rd_discrete as rdd_d
 from estimators.interference import network_experiment, two_stage
@@ -660,6 +661,128 @@ def _spatial_section(L) -> None:
                      circle=spat.CIRCLE_POINTS))
         st.caption(L("spat.validation"))
         references_caption("spatial_interference")
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def _moderation_run(y, d, w, controls, bins: int, boot: int, seed: int):
+    return mod.moderation_analysis(y, d, w, controls, bins=bins, boot=boot, seed=seed)
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def _moderation_world_run(cfg: mod.ModerationConfig, bins: int, boot: int):
+    df = mod.moderation_world(cfg)
+    res = mod.moderation_analysis(df["y"].to_numpy(), df["d"].to_numpy(), df["w"].to_numpy(), None, bins=bins,
+                                  boot=boot, seed=cfg.seed)
+    fix = None
+    if cfg.shape == "confounded":
+        fix = mod.linear_interaction(df["y"], df["d"], df["w"], df[["z"]], interact_controls=True)[0]
+    elif cfg.shape == "simonsohn":
+        fix = mod.linear_interaction(df["y"], df["d"], df["w"], d_squared=True)[0]
+    return res, fix, df["w"].to_numpy()
+
+
+def _moderation_chart(res: dict, w: np.ndarray, L, truth=None) -> go.Figure:
+    k, lin, b = res["kernel"], res["linear"], res["bins"]
+    fig = go.Figure()
+    fig.add_trace(go.Histogram(x=w, name=L("mod.chart.support"), yaxis="y2", opacity=0.25, marker_color="#9aa5b1",
+                               nbinsx=40))
+    fig.add_trace(go.Scatter(x=list(k["w"]) + list(k["w"])[::-1], y=list(k["ci_high"]) + list(k["ci_low"])[::-1],
+                             fill="toself", line=dict(width=0), fillcolor="rgba(31,119,180,0.18)",
+                             name=L("mod.chart.kernel_band"), hoverinfo="skip"))
+    fig.add_trace(go.Scatter(x=k["w"], y=k["estimate"], mode="lines", name=L("mod.chart.kernel"),
+                             line=dict(color="#1f77b4", width=2)))
+    fig.add_trace(go.Scatter(x=lin["w"], y=lin["estimate"], mode="lines", name=L("mod.chart.linear"),
+                             line=dict(color="#7f7f7f", dash="dash")))
+    fig.add_trace(go.Scatter(x=b["w_median"], y=b["estimate"], mode="markers", name=L("mod.chart.bins"),
+                             marker=dict(color="#d62728", size=9),
+                             error_y=dict(type="data", symmetric=False, array=b["ci_high"] - b["estimate"],
+                                          arrayminus=b["estimate"] - b["ci_low"])))
+    if truth is not None:
+        fig.add_trace(go.Scatter(x=k["w"], y=truth, mode="lines", name=L("mod.chart.truth"),
+                                 line=dict(color="#2ca02c", dash="dot", width=2)))
+    fig.update_layout(xaxis_title=L("mod.chart.x"), yaxis_title=L("mod.chart.y"), height=420,
+                      yaxis2=dict(overlaying="y", side="right", showgrid=False, showticklabels=False),
+                      legend=dict(orientation="h", y=-0.2), margin=dict(t=20))
+    return fig
+
+
+def _moderation_tables(res: dict, L) -> None:
+    coef = res["coef"].assign(term=[L(f"mod.term.{t}") if not t.startswith(("X", "DxX")) else t
+                                    for t in res["coef"]["term"]])
+    st.markdown(f"**{L('mod.linear_title')}**")
+    st.dataframe(coef.rename(columns={c: L(f"mod.col.{c}") for c in coef.columns}).round(4), width="stretch",
+                 hide_index=True)
+    st.markdown(f"**{L('mod.bins_title')}**")
+    b = res["bins"] if res["binary"] else res["bins"].drop(columns=["n_treated", "n_control"])
+    st.dataframe(b.rename(columns={c: L(f"mod.col.{c}") for c in b.columns}).round(4), width="stretch",
+                 hide_index=True)
+    wd = res["wald"]
+    st.caption(F("mod.wald", stat=wd["statistic"], df=wd["df"], p=wd["p_value"]))
+    st.markdown(f"**{L('mod.kernel_title')}**")
+    k = res["kernel"] if res["binary"] else res["kernel"].drop(columns=["eff_n_control"])
+    st.dataframe(k.rename(columns={c: L(f"mod.col.{c}") for c in k.columns}).round(4), width="stretch",
+                 hide_index=True)
+    st.caption(F("mod.bandwidth", h=res["bandwidth"]))
+
+
+def _moderation_section(state: dict, L) -> None:
+    """Effect modification: linear interaction, binning and kernel estimators (course lecture 20)."""
+    with st.expander(L("mod.title")):
+        st.caption(L("mod.intro"))
+        c = st.columns(3)
+        bins = int(c[0].number_input(L("mod.bins"), 2, 6, 3, 1, key="mod_bins"))
+        boot = int(c[1].number_input(L("mod.boot"), 0, 1000, 200, 50, key="mod_boot", help=L("mod.boot_help")))
+        m, df = state["mapping"], state["df"]
+        y, d = m.get("outcome"), m.get("treatment")
+        xs = [x for x in (m.get("covariates") or []) if x in df and pd.api.types.is_numeric_dtype(df[x])
+              and df[x].nunique() > 2]
+        if y in df and d in df and xs:
+            st.markdown(f"**{L('mod.data_title')}**")
+            c = st.columns(2)
+            w_col = c[0].selectbox(L("mod.moderator"), xs, key="mod_w")
+            use_ctrl = c[1].checkbox(L("mod.controls"), False, key="mod_ctrl", help=L("mod.controls_help"))
+            others = [x for x in (m.get("covariates") or []) if x != w_col and x in df
+                      and pd.api.types.is_numeric_dtype(df[x])] if use_ctrl else []
+            sub = df[[y, d, w_col] + others].dropna()
+            try:
+                with st.spinner(L("mod.running")):
+                    res = _moderation_run(sub[y].to_numpy(float), sub[d].to_numpy(float), sub[w_col].to_numpy(float),
+                                          sub[others].to_numpy(float) if others else None, bins, boot, 0)
+                st.plotly_chart(_moderation_chart(res, sub[w_col].to_numpy(float), L), width="stretch")
+                _moderation_tables(res, L)
+            except LocalizedError as exc:
+                st.error(error_text(exc))
+        st.markdown(f"**{L('mod.world_title')}**")
+        c = st.columns(4)
+        shape = c[0].selectbox(L("mod.shape"), mod.SHAPES, format_func=lambda s: L(f"mod.shape.{s}"), key="mod_shape")
+        cfg = mod.ModerationConfig(
+            n=int(c[1].number_input(L("mod.n"), 50, 20000, 1000, 50, key="mod_n")),
+            shape=shape,
+            effect=c[2].number_input(L("mod.effect"), -5.0, 5.0, 1.0, 0.1, key="mod_effect"),
+            slope=c[3].number_input(L("mod.slope"), -3.0, 3.0, 0.5, 0.1, key="mod_slope", help=L("mod.slope_help")),
+            rho=c[0].number_input(L("mod.rho"), -0.95, 0.95, 0.7, 0.05, key="mod_rho", help=L("mod.rho_help")),
+            skewed=c[1].checkbox(L("mod.skewed"), False, key="mod_skewed", help=L("mod.skewed_help")),
+            noise=c[2].number_input(L("mod.noise"), 0.1, 10.0, 1.0, 0.1, key="mod_noise"),
+            seed=int(c[3].number_input(L("mod.seed"), 0, 10 ** 6, 42, 1, key="mod_seed")))
+        st.caption(L(f"mod.shape_note.{shape}"))
+        try:
+            with st.spinner(L("mod.running")):
+                res, fix, w = _moderation_world_run(cfg, bins, boot)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        st.plotly_chart(_moderation_chart(res, w, L, mod.cme_truth(cfg, res["kernel"]["w"])), width="stretch")
+        st.caption(F("mod.truth", structural=mod.structural_interaction(cfg)))
+        _moderation_tables(res, L)
+        if fix is not None:
+            st.markdown(f"**{L(f'mod.fix_title.{shape}')}**")
+            fx = fix.assign(term=[L(f"mod.term.{t}") if not t.startswith(("X", "DxX")) else t.replace("X1", "Z")
+                                  for t in fix["term"]])
+            st.dataframe(fx.rename(columns={c: L(f"mod.col.{c}") for c in fx.columns}).round(4), width="stretch",
+                         hide_index=True)
+            st.caption(L(f"mod.fix_caption.{shape}"))
+        st.caption(L("mod.validation"))
+        references_caption("moderation")
 
 
 @st.cache_data(show_spinner=False, max_entries=8)
@@ -1534,6 +1657,7 @@ def _plots(method: str, result: MethodResult, state: dict, L) -> None:
         if d.get("fisher"):
             st.caption(R(fisher_message(d["fisher"])) + ". " + L("methods.rct_fisher_note"))
         _sate_section(state, L)
+        _moderation_section(state, L)
         _mediation_section(L)
         _design_section(L)
         _factorial_section(L)
