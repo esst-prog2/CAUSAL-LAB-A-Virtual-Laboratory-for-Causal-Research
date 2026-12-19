@@ -31,6 +31,13 @@ from estimators.blocked import design_study
 from estimators import dag as dagmod
 from estimators import conformal as cf
 from estimators import sc_inference as scpi
+from estimators import sc_refinements as scr
+from estimators import cluster_small_sample as css
+from estimators import intensive_margin as imarg
+from estimators import matching_inference as minf
+from estimators import mechanism_tests as mech
+from estimators import double_sampling as dsamp
+from estimators import dml_biases as dmlb
 from estimators import iv_bounds as ivb
 from estimators import match_options as mopt
 from estimators import iv_compliers as ivc
@@ -407,6 +414,89 @@ def _mediation_example(cfg: mw.MediationWorldConfig):
     return truth, mediation(df, "Y", "T", "M", ["X"], ["Z"] if "Z" in df else None, m_ref=truth["m_ref"])
 
 
+@st.cache_data(show_spinner=False, max_entries=8)
+def _mech_example(cfg: mech.MechanismWorldConfig):
+    y, d, m, truth = mech.mechanism_world(cfg)
+    return mech.mechanism_test(y, d, m, seed=cfg.seed), mech.baron_kenny_direct(y, d, m), truth
+
+
+@st.cache_data(show_spinner=False, max_entries=4)
+def _mech_study(cfg: mech.MechanismWorldConfig):
+    return mech.mechanism_study(cfg, reps=100, draws=100)
+
+
+def _mech_section(L) -> None:
+    """Testing the sharp null of full mediation (Kwon & Roth 2026), course lecture 20."""
+    with st.expander(L("mech.title")):
+        st.caption(L("mech.intro"))
+        c = st.columns(4)
+        cfg = mech.MechanismWorldConfig(
+            n=int(c[0].number_input(L("mech.n"), 200, 100_000, 2000, 100, key="mech_n")),
+            always_share=c[1].number_input(L("mech.always"), 0.05, 0.9, 0.4, 0.05, key="mech_at"),
+            never_share=c[2].number_input(L("mech.never"), 0.05, 0.9, 0.45, 0.05, key="mech_nt"),
+            m_effect=c[3].number_input(L("mech.m_effect"), 0.0, 0.5, 0.3, 0.05, key="mech_b"),
+            direct_never=c[0].number_input(L("mech.direct_never"), 0.0, 1.0, 0.0, 0.05, key="mech_dn"),
+            direct_always=c[1].number_input(L("mech.direct_always"), 0.0, 1.0, 0.0, 0.05, key="mech_da"),
+            seed=int(c[2].number_input(L("mech.seed"), 0, 10 ** 6, 42, 1, key="mech_seed")))
+        try:
+            with st.spinner(L("mech.running")):
+                r, (bk, bk_se), truth = _mech_example(cfg)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        m = st.columns(4)
+        m[0].metric(L("mech.p_value"), f"{r.kitagawa['p_value']:.4f}")
+        m[1].metric(L("mech.nu_never"), f"{r.nu_never:.3f}", help=F("mech.truth", value=truth["nu_never"]))
+        m[2].metric(L("mech.nu_always"), f"{r.nu_always:.3f}", help=F("mech.truth", value=truth["nu_always"]))
+        m[3].metric(L("mech.baron_kenny"), f"{bk:.4f}", help=F("mech.bk_se", se=bk_se))
+        cells = r.cells.assign(m=[L(f"mech.m.{int(v)}") for v in r.cells["m"]])
+        st.dataframe(cells.rename(columns={k: L(f"mech.col.{k}") for k in cells.columns}).round(4),
+                     width="stretch", hide_index=True)
+        st.caption(F("mech.caption", nt=r.shares["never_takers"], c=r.shares["compliers"], at=r.shares["always_takers"],
+                     s0=r.sup_delta[0], s1=r.sup_delta[1], tn=truth["nu_never"], ta=truth["nu_always"]))
+        if st.toggle(L("mech.run_study"), key="mech_run"):
+            with st.spinner(L("mech.running")):
+                s = _mech_study(cfg)
+            st.caption(F("mech.study_caption", **s))
+        st.caption(L("mech.validation"))
+        references_caption("mechanism_tests")
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def _dmlb_example(cfg: dmlb.DmlWorldConfig):
+    y, d, x, tau = dmlb.dml_world(cfg)
+    return dmlb.estimates(y, d, x, seed=cfg.seed), tau
+
+
+def _dmlb_section(L) -> None:
+    """Regularization bias of ML plug-ins and overfitting bias without cross-fitting (course lecture 8)."""
+    with st.expander(L("dmlb.title")):
+        st.caption(L("dmlb.intro"))
+        c = st.columns(4)
+        cfg = dmlb.DmlWorldConfig(
+            n=int(c[0].number_input(L("dmlb.n"), 200, 5000, 1000, 100, key="dmlb_n")),
+            covariates=int(c[1].number_input(L("dmlb.covariates"), 2, 20, 5, 1, key="dmlb_p")),
+            confounding=c[2].number_input(L("dmlb.confounding"), 0.0, 3.0, 1.0, 0.25, key="dmlb_conf"),
+            seed=int(c[3].number_input(L("dmlb.seed"), 0, 10 ** 6, 42, 1, key="dmlb_seed")))
+        if not st.toggle(L("dmlb.run"), key="dmlb_run"):
+            st.caption(L("dmlb.validation"))
+            references_caption("dml_biases")
+            return
+        try:
+            with st.spinner(L("dmlb.running")):
+                est, tau = _dmlb_example(cfg)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        t = pd.DataFrame([{"estimator": L(f"dmlb.est.{k}"), "estimate": v[0], "error": v[0] - tau, "se": v[1]}
+                          for k, v in est.items()])
+        st.dataframe(t.rename(columns={k: L(f"dmlb.col.{k}") for k in t.columns}).round(4), width="stretch",
+                     hide_index=True)
+        st.caption(F("dmlb.caption", tau=tau, n=cfg.n))
+        st.caption(L("dmlb.validation"))
+        references_caption("dml_biases")
+
+
 def _mediation_section(L) -> None:
     """Mediation analysis on its own simulated experiment (course lecture 20)."""
     with st.expander(L("mediation.title")):
@@ -616,6 +706,60 @@ def _cluster_pairs_section(L) -> None:
         st.caption(F("cpair.caption", reps=reps, truth=truth, clusters=cfg.clusters))
         st.caption(L("cpair.validation"))
         references_caption("cluster_pairs")
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def _css_example(cfg: css.ClusterWorldConfig):
+    y, x, codes, tau = css.cluster_world(cfg)
+    fit = css.cluster_fit(y, x, codes, null=0.0, bootstrap=999, seed=cfg.seed)
+    sizes = np.bincount(codes)
+    return fit, sizes, tau
+
+
+@st.cache_data(show_spinner=False, max_entries=4)
+def _css_study(cfg: css.ClusterWorldConfig):
+    return css.coverage_study(cfg, cluster_counts=(6, 10, 20), reps=150, bootstrap=199)
+
+
+def _css_section(L) -> None:
+    """Few clusters: Moulton factor, CR1, CR2 with Bell-McCaffrey degrees of freedom, wild cluster bootstrap (course lecture 4)."""
+    with st.expander(L("css.title")):
+        st.caption(L("css.intro"))
+        c = st.columns(4)
+        cfg = css.ClusterWorldConfig(
+            clusters=int(c[0].number_input(L("css.clusters"), 4, 200, 10, 1, key="css_g")),
+            mean_size=int(c[1].number_input(L("css.mean_size"), 2, 500, 30, 1, key="css_size")),
+            icc=c[2].number_input(L("css.icc"), 0.0, 0.9, 0.2, 0.05, key="css_icc"),
+            treated_share=c[3].number_input(L("css.treated_share"), 0.05, 0.95, 0.5, 0.05, key="css_share"),
+            unequal=c[0].checkbox(L("css.unequal"), key="css_unequal"),
+            treated_noise=c[1].number_input(L("css.treated_noise"), 0.2, 5.0, 1.0, 0.1, key="css_noise"),
+            effect=c[2].number_input(L("css.effect"), -3.0, 3.0, 0.0, 0.1, key="css_effect"),
+            seed=int(c[3].number_input(L("css.seed"), 0, 10 ** 6, 42, 1, key="css_seed")))
+        try:
+            with st.spinner(L("css.running")):
+                fit, sizes, tau = _css_example(cfg)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        rows = [{"method": L(f"css.method.{m}"), "se": fit.se.get(se_key, np.nan), "df": df, "p": fit.p[m]}
+                for m, se_key, df in (("iid", "iid", fit.n - 2), ("cr1_normal", "cr1", np.inf),
+                                      ("cr1_t", "cr1", fit.df["cr1"]), ("cr2_bm", "cr2", fit.df["cr2_bm"]),
+                                      ("wcr_rademacher", "", np.nan), ("wcr_webb", "", np.nan))]
+        table = pd.DataFrame(rows)
+        st.dataframe(table.rename(columns={k: L(f"css.col.{k}") for k in table.columns}).round(4), width="stretch",
+                     hide_index=True)
+        moulton = css.moulton_factor(sizes, 1.0, cfg.icc)
+        st.caption(F("css.caption", est=fit.estimate, tau=tau, n=fit.n, g=fit.clusters, df=fit.df["cr2_bm"],
+                     moulton=moulton, ratio=float(fit.se["cr2"] / fit.se["iid"]) ** 2))
+        if st.toggle(L("css.run_study"), key="css_run"):
+            with st.spinner(L("css.running")):
+                sim = _css_study(cfg)
+            sim = sim.rename(columns={k: L(f"css.method.{k}") if k in css.METHODS else L(f"css.col.{k}")
+                                      for k in sim.columns})
+            st.dataframe(sim.round(3), width="stretch", hide_index=True)
+            st.caption(L("css.study_caption"))
+        st.caption(L("css.validation"))
+        references_caption("cluster_small_sample")
 
 
 @st.cache_data(show_spinner=False, max_entries=8)
@@ -908,6 +1052,52 @@ def _attrition_example(cfg: attr.AttritionConfig, permutations: int):
     return attr.attrition_truth(cfg), summary, tests, attr.respondent_estimate(df["d"], df["y1"], df["r"])
 
 
+@st.cache_data(show_spinner=False, max_entries=8)
+def _dsamp_example(cfg: dsamp.DoubleSamplingConfig):
+    y, d, r, fol, s, tau = dsamp.double_sampling_world(cfg)
+    return dsamp.double_sampling_bounds(y, d, r, fol, s, cfg.followup_share, 0.0, 1.0, seed=cfg.seed), tau
+
+
+@st.cache_data(show_spinner=False, max_entries=4)
+def _dsamp_study(cfg: dsamp.DoubleSamplingConfig):
+    return dsamp.double_sampling_study(cfg, reps=100, draws=60)
+
+
+def _dsamp_section(L) -> None:
+    """Double sampling of attriters with worst-case bounds (Coppock et al. 2017), course lecture 23."""
+    with st.expander(L("dsamp.title")):
+        st.caption(L("dsamp.intro"))
+        c = st.columns(4)
+        cfg = dsamp.DoubleSamplingConfig(
+            n=int(c[0].number_input(L("dsamp.n"), 100, 100_000, 1000, 100, key="dsamp_n")),
+            effect=c[1].number_input(L("dsamp.effect"), -0.5, 0.5, 0.1, 0.05, key="dsamp_effect"),
+            attrition_if_0=c[2].number_input(L("dsamp.attr0"), 0.0, 0.9, 0.15, 0.05, key="dsamp_a0"),
+            attrition_if_1=c[3].number_input(L("dsamp.attr1"), 0.0, 0.9, 0.35, 0.05, key="dsamp_a1"),
+            treated_attrition_shift=c[0].number_input(L("dsamp.shift"), -0.5, 0.5, -0.2, 0.05, key="dsamp_shift"),
+            followup_share=c[1].number_input(L("dsamp.share"), 0.0, 1.0, 0.3, 0.05, key="dsamp_f"),
+            followup_response=c[2].number_input(L("dsamp.response"), 0.0, 1.0, 0.8, 0.05, key="dsamp_s"),
+            seed=int(c[3].number_input(L("dsamp.seed"), 0, 10 ** 6, 42, 1, key="dsamp_seed")))
+        try:
+            with st.spinner(L("dsamp.running")):
+                r, tau = _dsamp_example(cfg)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        t = r.table.assign(design=[L(f"dsamp.design.{v}") for v in r.table["design"]])
+        st.dataframe(t.rename(columns={k: L(f"dsamp.col.{k}") for k in t.columns}).round(4), width="stretch",
+                     hide_index=True)
+        st.caption(F("dsamp.caption", tau=tau, cc=r.complete_case, missing=r.missing_share, unknown=r.unknown_share))
+        if st.toggle(L("dsamp.run_study"), key="dsamp_run"):
+            with st.spinner(L("dsamp.running")):
+                sim = _dsamp_study(cfg)
+            s = sim.assign(design=[L(f"dsamp.design.{v}") for v in sim["design"]])
+            st.dataframe(s.rename(columns={k: L(f"dsamp.col.{k}") for k in s.columns}).round(4), width="stretch",
+                         hide_index=True)
+            st.caption(L("dsamp.study_caption"))
+        st.caption(L("dsamp.validation"))
+        references_caption("double_sampling")
+
+
 def _attrition_section(L) -> None:
     """Testing attrition bias with a baseline outcome (course lecture 23)."""
     with st.expander(L("attr.title")):
@@ -1004,6 +1194,57 @@ def _admin_section(L) -> None:
                      ate=truth["ate"]))
         st.caption(L("admin.validation"))
         references_caption("admin_records")
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def _imarg_example(cfg: imarg.MarginWorldConfig):
+    y, d, x, tau = imarg.margin_world(cfg)
+    return imarg.margin_bounds(y, d, x, seed=cfg.seed), tau
+
+
+@st.cache_data(show_spinner=False, max_entries=4)
+def _imarg_study(cfg: imarg.MarginWorldConfig):
+    return imarg.margin_study(cfg, reps=100, draws=60)
+
+
+def _imarg_section(L) -> None:
+    """Extensive and intensive margins, Lee bounds with and without covariates (course lecture 11)."""
+    with st.expander(L("imarg.title")):
+        st.caption(L("imarg.intro"))
+        c = st.columns(4)
+        cfg = imarg.MarginWorldConfig(
+            n=int(c[0].number_input(L("imarg.n"), 200, 50_000, 2000, 100, key="imarg_n")),
+            scenario=c[1].selectbox(L("imarg.scenario"), imarg.SCENARIOS, key="imarg_scenario",
+                                    format_func=lambda v: L(f"imarg.scenario.{v}")),
+            intensive_effect=c[2].number_input(L("imarg.intensive"), -2.0, 2.0, 0.5, 0.1, key="imarg_int"),
+            extensive_effect=c[3].number_input(L("imarg.extensive"), 0.0, 0.45, 0.15, 0.05, key="imarg_ext"),
+            switcher_shift=c[0].number_input(L("imarg.switcher"), -3.0, 3.0, 1.0, 0.25, key="imarg_sw",
+                                             help=L("imarg.switcher_help")),
+            seed=int(c[1].number_input(L("imarg.seed"), 0, 10 ** 6, 42, 1, key="imarg_seed")))
+        try:
+            with st.spinner(L("imarg.running")):
+                r, tau = _imarg_example(cfg)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        m = st.columns(4)
+        m[0].metric(L("imarg.p1"), f"{r.p1:.3f}")
+        m[1].metric(L("imarg.p0"), f"{r.p0:.3f}")
+        m[2].metric(L("imarg.ate"), f"{r.ate:.4f}")
+        m[3].metric(L("imarg.naive"), f"{r.naive:.4f}")
+        t = r.table.assign(estimand=[L(f"imarg.est.{v}") for v in r.table["estimand"]])
+        st.dataframe(t.rename(columns={k: L(f"imarg.col.{k}") for k in t.columns}).round(4), width="stretch",
+                     hide_index=True)
+        st.caption(F("imarg.caption", tau=tau, ext=r.extensive, q=(r.p1 - r.p0) / max(r.p1, r.p0)))
+        if st.toggle(L("imarg.run_study"), key="imarg_run"):
+            with st.spinner(L("imarg.running")):
+                sim = _imarg_study(cfg)
+            s = sim.assign(estimand=[L(f"imarg.est.{v}") for v in sim["estimand"]])
+            st.dataframe(s.rename(columns={k: L(f"imarg.col.{k}") for k in s.columns}).round(4), width="stretch",
+                         hide_index=True)
+            st.caption(L("imarg.study_caption"))
+        st.caption(L("imarg.validation"))
+        references_caption("intensive_margin")
 
 
 @st.cache_data(show_spinner=False, max_entries=8)
@@ -1242,6 +1483,75 @@ def _scpi_section(state: dict, d: dict, L) -> None:
         st.caption(F("scpi.average_caption", m=r.m, pre=r.n_pre))
         st.caption(L("scpi.validation"))
         references_caption("sc_inference")
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def _scr(df: pd.DataFrame, unit: str, period: str, outcome: str, treated, start, lam: float, alpha: float):
+    y1, y0, n_pre, _ = cf.panel_arrays(df, unit, period, outcome, treated, start)
+    return (scr.estimates(y1, y0, n_pre, lam), scr.lambda_path(y1, y0, n_pre),
+            scr.multiple_solutions(y1, y0, n_pre, starts=20), scr.placebo_sensitivity(y1, y0, n_pre, alpha))
+
+
+@st.cache_data(show_spinner=False, max_entries=4)
+def _scr_study():
+    level = scr.refine_study(scr.RefineWorldConfig(scenario="level_outside"), reps=100)
+    hull = scr.nonunique_study(scr.RefineWorldConfig(scenario="inside_hull", pre_periods=5), reps=40)
+    return level, hull
+
+
+def _scr_section(state: dict, d: dict, L) -> None:
+    """Demeaned SC (Ferman & Pinto 2021), penalized SC (Abadie & L'Hour 2021), sensitivity of the
+    placebo test (after Firpo & Possebom 2018), course lecture 14."""
+    with st.expander(L("scr.title")):
+        st.caption(L("scr.intro"))
+        m = state["mapping"]
+        c = st.columns(2)
+        lam = c[0].selectbox(L("scr.lambda"), [0.01, 0.1, 1.0], index=1, key="scr_lambda")
+        alpha = c[1].selectbox(L("scr.alpha"), [0.10, 0.05], key="scr_alpha")
+        try:
+            with st.spinner(L("scr.running")):
+                est, path, sols, sens = _scr(state["df"], m["unit"], m["period"], m["outcome"], d["treated_unit"],
+                                             d["treatment_period"], lam, alpha)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        e = est.assign(estimator=[L(f"scr.est.{v}") for v in est["estimator"]])
+        st.dataframe(e.rename(columns={k: L(f"scr.col.{k}") for k in e.columns}).round(4), width="stretch",
+                     hide_index=True)
+        st.caption(L("scr.estimates_caption"))
+        st.markdown(f"**{L('scr.path_title')}**")
+        pth = path.assign(**{"lambda": ["inf" if np.isinf(v) else f"{v:g}" for v in path["lambda"]]})
+        st.dataframe(pth.rename(columns={k: L(f"scr.col.{k}") for k in pth.columns}).round(4), width="stretch",
+                     hide_index=True)
+        span = float(sols["estimate"].max() - sols["estimate"].min())
+        st.caption(F("scr.solutions_caption", n=len(sols), starts=20, low=float(sols["estimate"].min()),
+                     high=float(sols["estimate"].max()), span=span))
+        st.markdown(f"**{L('scr.sens_title')}**")
+        c = st.columns(2)
+        c[0].metric(L("scr.p_uniform"), f"{sens.p_uniform:.4f}")
+        c[1].metric(L("scr.phi_star"), "-" if not np.isfinite(sens.phi_star) else f"{sens.phi_star:.3f}")
+        fig = go.Figure([go.Scatter(x=sens.curve["phi"], y=sens.curve["p_worst"], mode="lines",
+                                    name=L("scr.p_worst"))])
+        fig.add_hline(y=alpha, line_dash="dot", line_color="gray")
+        fig.update_layout(title=L("scr.sens_plot_title"), xaxis_title="phi", height=300, margin=dict(t=50, b=30))
+        st.plotly_chart(fig, width="stretch")
+        if sens.p_uniform > alpha:
+            st.caption(F("scr.sens_no_reject", p=sens.p_uniform, alpha=alpha))
+        else:
+            st.caption(F("scr.sens_caption", p=sens.p_uniform, alpha=alpha, phi=sens.phi_star,
+                         odds=float(np.exp(sens.phi_star)), units=len(sens.ratios)))
+        st.caption(L("scr.sens_note"))
+        if st.toggle(L("scr.run_study"), key="scr_run"):
+            with st.spinner(L("scr.running")):
+                level, hull = _scr_study()
+            lv = level.assign(estimator=[L(f"scr.est.{v}") for v in level["estimator"]])
+            st.dataframe(lv.rename(columns={k: L(f"scr.col.{k}") for k in lv.columns}).round(4), width="stretch",
+                         hide_index=True)
+            st.caption(L("scr.study_level_caption"))
+            st.caption(F("scr.study_hull_caption", span=hull["mean_span"], rmse_sc=hull["rmse_sc"],
+                         rmse_pen=hull["rmse_pen"], reps=hull["reps"]))
+        st.caption(L("scr.validation"))
+        references_caption("sc_refinements")
 
 
 def _conformal_section(state: dict, d: dict, L) -> None:
@@ -1686,6 +1996,49 @@ def _mo_run(df: pd.DataFrame, y: str, d: str, xs: tuple, m: int, caliper: float 
     return mopt.match_options(df, y, d, list(xs), m, caliper, metric, bias_adjust, delta)
 
 
+@st.cache_data(show_spinner=False, max_entries=8)
+def _minf_example(cfg: minf.MatchWorldConfig):
+    y_t, x_t, y_c, x_c, tau = minf.match_world(cfg)
+    return minf.matching_inference(y_t, x_t, y_c, x_c, seed=cfg.seed), tau
+
+
+@st.cache_data(show_spinner=False, max_entries=4)
+def _minf_study(cfg: minf.MatchWorldConfig):
+    return minf.inference_study(cfg, reps=150, boot=100, sub=100)
+
+
+def _minf_section(L) -> None:
+    """Why the bootstrap fails for matching, and what works (course lecture 7)."""
+    with st.expander(L("minf.title")):
+        st.caption(L("minf.intro"))
+        c = st.columns(3)
+        cfg = minf.MatchWorldConfig(
+            n_treated=int(c[0].number_input(L("minf.n_treated"), 20, 5000, 100, 10, key="minf_n1")),
+            controls_per_treated=c[1].number_input(L("minf.ratio"), 0.25, 10.0, 4.0, 0.25, key="minf_ratio"),
+            seed=int(c[2].number_input(L("minf.seed"), 0, 10 ** 6, 42, 1, key="minf_seed")))
+        try:
+            with st.spinner(L("minf.running")):
+                r, tau = _minf_example(cfg)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        rows = [{"method": L(f"minf.method.{m}"), "se": r.se[m], "ci_low": r.ci[m][0], "ci_high": r.ci[m][1]}
+                for m in minf.METHODS]
+        t = pd.DataFrame(rows)
+        st.dataframe(t.rename(columns={k: L(f"minf.col.{k}") for k in t.columns}).round(4), width="stretch",
+                     hide_index=True)
+        st.caption(F("minf.caption", est=r.estimate, tau=tau, n1=r.n_treated, n0=r.n_controls))
+        if st.toggle(L("minf.run_study"), key="minf_run"):
+            with st.spinner(L("minf.running")):
+                sim = _minf_study(cfg)
+            s = sim.assign(method=[L(f"minf.method.{v}") for v in sim["method"]])
+            st.dataframe(s.rename(columns={k: L(f"minf.col.{k}") for k in s.columns}).round(4), width="stretch",
+                         hide_index=True)
+            st.caption(L("minf.study_caption"))
+        st.caption(L("minf.validation"))
+        references_caption("matching_inference")
+
+
 def _mo_section(state: dict, L) -> None:
     """Nearest-neighbour matching choices and equivalence tests of balance (course lecture 7)."""
     with st.expander(L("mo.title")):
@@ -1837,16 +2190,20 @@ def _plots(method: str, result: MethodResult, state: dict, L) -> None:
         _sate_section(state, L)
         _moderation_section(state, L)
         _mediation_section(L)
+        _mech_section(L)
         _design_section(L)
         _factorial_section(L)
         _cluster_pairs_section(L)
+        _css_section(L)
         _design_ext_section(L)
         _interference_section(L)
         _spatial_section(L)
         _contagion_section(L)
         _missing_section(L)
         _attrition_section(L)
+        _dsamp_section(L)
         _admin_section(L)
+        _imarg_section(L)
     elif method == "matching":
         c1, c2 = st.columns(2)
         ps = d["propensity"]
@@ -1873,6 +2230,7 @@ def _plots(method: str, result: MethodResult, state: dict, L) -> None:
                      strata=d["cem"]["n_strata"], singletons=d["cem"]["n_singleton_strata"]))
         st.caption(R(d["notes"]))
         _mo_section(state, L)
+        _minf_section(L)
         _dag_section(L)
     elif method == "iv":
         z = m["instruments"][0]
@@ -1952,6 +2310,7 @@ def _plots(method: str, result: MethodResult, state: dict, L) -> None:
             st.caption(L("methods.sc_predictors_caption"))
         _conformal_section(state, d, L)
         _scpi_section(state, d, L)
+        _scr_section(state, d, L)
     elif method == "dml":
         st.plotly_chart(_comparison_chart(result, "DML", d["ols_estimate"], d["ols_se"],
                                           L("methods.naive_ols_linear"), truth, L), width="stretch")
@@ -1966,6 +2325,7 @@ def _plots(method: str, result: MethodResult, state: dict, L) -> None:
             c2.metric(L("common.ci95"), f"[{a['ci_low']:.3f}, {a['ci_high']:.3f}]")
             st.caption(F("methods.aipw_caption", clipped=a["n_clipped"], lo=a["propensity_range"][0],
                          hi=a["propensity_range"][1]))
+        _dmlb_section(L)
     elif method == "its":
         paths, tp = d["paths"], d["treatment_period"]
         pre, post = paths[paths["post"] == 0], paths[paths["post"] == 1]

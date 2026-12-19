@@ -15,14 +15,17 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 1-2, 6 | DAGs, d-separation, back-door criterion and adjustment criterion, all valid / minimal / optimal adjustment sets; colliders (M-bias), post-treatment and overcontrol bias, selection and case-control bias, bias amplification (catalogue of Cinelli, Forney & Pearl 2024), with exact bias and precision in linear models | **done 2026-12-16** | `estimators/dag.py`, `tests/test_course_dag.py`; expander on the Matching page. Heckman selection model and the do-calculus beyond adjustment not done |
 | 3 | HC (Huber-Eicker-White) variance, agnostic regression | done | `estimators/rct.py` (HC2) |
 | 4 | Cluster-robust SE, small-sample G - 1, wild cluster bootstrap | done | `estimators/did.py` |
+| 4 | Moulton factor; CR2 (Bell-McCaffrey adjustment) with Bell-McCaffrey / Imbens-Kolesár degrees of freedom (Pustejovsky & Tipton 2018); wild cluster bootstrap-t with Rademacher and Webb weights, compared by coverage as G and the number of treated clusters fall | **done 2026-12-19** | `estimators/cluster_small_sample.py`, `tests/test_course_cluster_small_sample.py`; expander on the RCT page |
 | 5 | Neyman variance, Lin covariate adjustment | done | `estimators/rct.py` |
 | 5 | Fisher exact test of the sharp null | **done 2026-12-14** | `estimators/rct.py`, `tests/test_course_fisher.py` |
 | 5 | SATE vs PATE, design and sampling variance, sharp variance bounds | **done 2026-12-17** | `estimators/sate_pate.py`, `tests/test_course_sate_pate.py`; expander on the RCT page |
 | 7 | Nearest-neighbour matching, IPW, balance, effective sample size | done | `estimators/matching.py` |
 | 7 | Coarsened exact matching (exact matching when covariates are discrete), overlap weights (ATO), entropy balancing; balance after each | **done 2026-12-14** | `estimators/weighting.py`, `tests/test_course_weighting.py`; rows of the matching table |
 | 7 | M > 1 neighbours, calipers, propensity-score and genetic-weight distances (GenMatch-style search), bias correction on or off, equivalence tests of balance (Hartman & Hidalgo 2018) and the balance test fallacy | **done 2026-12-17** | `estimators/match_options.py` (equal to R Matching 4.10.15), `tests/test_course_match_options.py`; expander on the Matching page, on the page's data |
+| 7 | Inference for matching with replacement: why the naive bootstrap fails (Abadie & Imbens 2008), the analytical variance, a weighted bootstrap with the matches fixed (Otsu & Rai 2017) and subsampling (Politis & Romano 1994) | **done 2026-12-19** | `estimators/matching_inference.py`, `tests/test_course_matching_inference.py`; expander on the Matching page |
 | 8 | DML partially linear model with cross-fitting | done | `estimators/dml.py` |
 | 8 | AIPW (Neyman-orthogonal score for the ATE), cross-fitted | **done 2026-12-14** | `estimators/dml.py`, `tests/test_course_aipw.py`; binary treatment only |
+| 8 | Regularization bias of ML plug-ins (outcome regression, IPW) and overfitting bias without cross-fitting, against cross-fitted AIPW | **done 2026-12-19** | `estimators/dml_biases.py`, `tests/test_course_dml_biases.py`; expander on the DML page |
 | 9 | 2SLS, first-stage F, Anderson-Rubin, LATE | done | `estimators/iv.py` |
 | 9 | Complier characteristics (Marbach & Hangartner 2020 decomposition = Abadie 2003 kappa weights; always- and never-takers; shares; compliers' E[Y(1)], E[Y(0)]) and the control function (linear = 2SLS, Durbin-Wu-Hausman exogeneity test, probit with generalized residual) | **done 2026-12-17** | `estimators/iv_compliers.py`, `tests/test_course_iv_compliers.py`; expander on the IV page (on the page's data, and on a simulated world) |
 | 10 | Overidentification test | done | Break My Design |
@@ -30,6 +33,7 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 10 | Shift-share instruments: 2SLS with location-level and exposure-robust (Adão-Kolesár-Morales) SEs, the shock-level regression of Borusyak-Hull-Jaravel, Rotemberg weights (Goldsmith-Pinkham-Sorkin-Swift) | **done 2026-12-17** | `estimators/shift_share.py`, `tests/test_course_shift_share.py`; expander on the IV page, on a simulated world |
 | 11, 23 | Manski bounds (no assumption, MTR, MTS, MTR + MTS) and Lee bounds, Imbens-Manski intervals | **done 2026-12-14** | `estimators/bounds.py`, `tests/test_course_bounds.py`; Manski on the matching page, Lee on the RCT page when outcomes are missing |
 | 11 | Balke-Pearl IV bounds: sharp bounds by linear program and closed form, with monotonicity, natural and worst-case bounds, Pearl's instrumental inequality, Imbens-Manski intervals | **done 2026-12-16** | `estimators/iv_bounds.py`, `tests/test_course_balke_pearl.py`; expander on the IV page (on the page's data when Y, D, Z are binary, and on a simulated world) |
+| 11 | Extensive and intensive margins of an outcome with a mass at zero (Staub 2014): Lee bounds on the always-positive's effect, and covariate-tightened bounds that allow the direction of monotonicity to differ across cells (Lee 2009; Semenova 2025; Samii, Wang & Zhou 2026) | **done 2026-12-19** | `estimators/intensive_margin.py`, `tests/test_course_intensive_margin.py`; expander on the RCT page |
 | 12 | TWFE, event study, joint pre-trend F, pre-test fallacy, Rambachan-Roth | done | `estimators/did.py`, `event_study.py`, `honest_did.py` |
 | 12 | Equivalence test of pre-trends (smallest bound shown at 5%) | **done 2026-12-14** | `estimators/event_study.py`, `tests/test_course_equivalence.py` |
 | 12 | Conditional parallel trends: regression with X × Post, outcome regression, IPW (Abadie 2005), doubly robust (Sant'Anna & Zhao 2020) | **done 2026-12-14** | `estimators/conditional_did.py`, `tests/test_course_conditional_did.py`; DiD tab and report |
@@ -45,6 +49,7 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 14 | Synthetic control, placebo-in-space inference, RMSPE | done | `estimators/synthetic_control.py` |
 | 14 | Conformal inference (Chernozhukov, Wüthrich & Zhu 2021): sharp-null tests with q = 1, 2, inf, moving-block and i.i.d. permutations, confidence sets for a constant effect and per period, with synthetic control and DiD counterfactuals | **done 2026-12-16** | `estimators/conformal.py`, `tests/test_course_conformal.py`; expander on the Synthetic control page |
 | 14 | Prediction intervals (Cattaneo, Feng & Titiunik 2021: in-sample weight error by simulated refits, gaussian or empirical out-of-sample bound), subsampling for the average effect (Li 2020), with the naive bootstrap and a noise-only interval for comparison | **done 2026-12-17** | `estimators/sc_inference.py`, `tests/test_course_sc_inference.py`; expander on the Synthetic control page, on the page's data |
+| 14 | Demeaned synthetic control for imperfect pre-treatment fit (Ferman & Pinto 2021), penalized synthetic control and non-unique weights (Abadie & L'Hour 2021), sensitivity of the placebo p-value (after Firpo & Possebom 2018; parametrisation to be confirmed) | **done 2026-12-19** | `estimators/sc_refinements.py`, `tests/test_course_sc_refinements.py`; expander on the Synthetic control page |
 | 15 | Synthetic DiD (unit and time weights, placebo variance) | **done 2026-12-14** | `estimators/sdid.py`, `tests/test_course_sdid.py`; row of the synthetic control table |
 | 15 | Generalized synthetic control (interactive fixed effects), matrix completion | **done 2026-12-14** | `estimators/factor_models.py`, `tests/test_course_factor_models.py`; rows of the synthetic control table (placebo SE) and of the staggered table (unit bootstrap SE) |
 | 15 | Partially pooled synthetic control for staggered adoption (Ben-Michael, Feller & Rothstein 2022): separate and pooled fit, the nu trade-off, intercept shift | **done 2026-12-19** | `estimators/pooled_sc.py`, `tests/test_course_pooled_sc.py`; expander on the staggered DiD tab (page's panel and a simulated factor panel, computed on demand) |
@@ -58,6 +63,7 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 18-19 | Threshold blocking (Higgins, Sävje & Sekhon 2016); matched tuples for multi-arm and factorial designs (Bai, Liu & Tabord-Meehan 2024); matched pairs with imperfect compliance (Bai, Guo, Shaikh & Tabord-Meehan 2025) | **done 2026-12-19** | `estimators/design_extensions.py`, `tests/test_course_design_extensions.py`; expander on the RCT page (three simulations, on demand) |
 | 20 | Moderation: linear interaction model with the delta-method CME, binning estimator with the Wald test of linearity, kernel estimator with cross-validated bandwidth and bootstrap intervals (Hainmueller, Mummolo & Xu 2019), common support, confounded moderators, Simonsohn's (2024) curve and the CME versus structural estimand | **done 2026-12-18** | `estimators/moderation.py`, `tests/test_course_moderation.py`; expander on the RCT page (on the page's data with a numeric covariate as moderator, and on four simulated worlds) |
 | 20 | Mediation (ACME, ANDE, ACDE by sequential g-estimation, Baron-Kenny/Sobel, rho sensitivity) | **done 2026-12-15** | `estimators/mediation.py`, `tests/test_course_mediation.py`; expander on the RCT page |
+| 20 | Testing the sharp null of full mediation with the instrument-validity inequalities, and sharp lower bounds on the share of never- and always-takers with a direct effect (Kwon & Roth 2026) | **done 2026-12-19** | `estimators/mechanism_tests.py`, `tests/test_course_mechanism_tests.py`; expander on the RCT page |
 | 21 | Interference: exposure mapping on a known network (Horvitz-Thompson, Hajek, Aronow-Samii variance), two-stage randomization (Hudgens-Halloran direct, indirect, total, overall effects) | **done 2026-12-15** | `estimators/interference.py`, `tests/test_course_interference.py`; simulated experiments on the RCT page. Spatial interference and contagion added 2026-12-17 (next rows) |
 | 21 | Contagion in a placebo-controlled design (Nickerson 2008): direct and secondary effects, S / T, the no-placebo comparison, the naive peer regression (Manski 1993), sensitivity of the contagion effect to other paths (Imai & Jiang 2020) | **done 2026-12-17** | `estimators/contagion.py`, `tests/test_course_contagion.py`; expander on the RCT page |
 | 21 | Spatial interference: AME(d) of Wang, Samii, Chang & Aronow (2025), Horvitz-Thompson and Hajek on circle averages, spatial HAC SEs, sharp-null band | **done 2026-12-17** | `estimators/spatial_interference.py`, `tests/test_course_spatial_missing.py`; expander on the RCT page |
@@ -65,6 +71,7 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 22 | Summary indices: sum score, ICW (Anderson 2008, with bootstrap), latent outcome (one-factor MIMIC by ML), inverse regression (Wald with HC2, randomization p-value) | **done 2026-12-15** | `estimators/summary_index.py`, `tests/test_course_summary_index.py`; table under the multiple-testing family on the RCT page |
 | 23 | Missing data under MAR: complete case, regression, IPW, imputation, AIPW for missing outcomes (bootstrap SEs); missing covariates by the five strategies of Zhao & Ding (2024) | **done 2026-12-17** | `estimators/missing_data.py`, `tests/test_course_spatial_missing.py`; expander on the RCT page (bounds were already on the RCT and matching pages) |
 | 23 | Testing attrition bias with baseline outcomes: IVal-R and IVal-P restrictions, mean and randomization tests, why the differential attrition rate test is neither necessary nor sufficient (Ghanem, Hirshleifer & Ortiz-Becerra 2026); selection into administrative data: naive bias and bounds as a function of the share of discriminatory stops (Knox, Lowe & Mummolo 2020) | **done 2026-12-19** | `estimators/attrition.py`, `estimators/admin_records.py`, `tests/test_course_attrition_admin.py`; two expanders on the RCT page |
+| 23 | Double sampling of attriters combined with worst-case bounds (Coppock, Gerber, Green & Kern 2017) | **done 2026-12-19** | `estimators/double_sampling.py`, `tests/test_course_double_sampling.py`; expander on the RCT page |
 
 Order chosen for the additions (agent's proposal, to be confirmed): Fisher
 exact test; Goodman-Bacon decomposition and Sun & Abraham; AIPW in DML; Manski
@@ -72,6 +79,80 @@ and Lee bounds; equivalence test of pre-trends; Holm and Benjamini-Hochberg;
 power and MDE.
 
 ## Validation notes
+
+### Second coverage pass: the lectures' text, 2026-12-19
+
+The first pass read slide titles. This one listed every author cited in the
+body of the 24 lectures and searched the code, the texts and the bibliography
+for each; of the 65 (lecture, name) pairs not found, the ones that name a method (not an
+example, a date or a dataset) were read in context. Seven notions were
+missing and were added the same day. Each check below is a Monte Carlo on
+simulated data, run once with the settings stated; none was tuned afterwards.
+
+**Few clusters (lecture 4).** CR1 and the homoskedastic SE equal statsmodels'
+to 1e-8; the exact expectation of CR2 under i.i.d. errors equals the true
+variance (0.020173 both); Bell-McCaffrey df = G - 2 in a balanced design.
+Coverage of 95% intervals, 500 draws per G (clusters of 30, ICC 0.2):
+
+| Design | G | homoskedastic | CR1 normal | CR1 t(G-1) | CR2 + BM df | WCR Rademacher | WCR Webb | mean BM df |
+|---|---|---|---|---|---|---|---|---|
+| half treated | 6 | 53.2% | 84.2% | 91.8% | 95.6% | 93.2% | 91.2% | 4.0 |
+| half treated | 10 | 52.0% | 91.2% | 94.2% | 94.8% | 95.0% | 94.4% | 8.0 |
+| half treated | 50 | 50.4% | 93.0% | 93.8% | 93.8% | 92.8% | 94.8% | 48.0 |
+| 20% treated, unequal sizes, treated SD x2 | 6 | 44.8% | 60.0% | 73.0% | 93.6% | 90.4% | 91.8% | 2.0 |
+| same | 10 | 36.8% | 54.2% | 60.6% | 96.2% | 89.8% | 92.4% | 1.6 |
+| same | 50 | 30.2% | 82.4% | 82.6% | 94.4% | 94.2% | 94.0% | 7.2 |
+
+The simulated variance over the homoskedastic one was 6.8 to 7.7 against a
+Moulton factor of 6.8. What matters is the number of treated clusters.
+
+**Inference for matching (lecture 7).** Abadie & Imbens' (2008) design, 500
+draws, mean SE over the simulated SD (coverage):
+
+| N1, controls per treated | Abadie-Imbens | naive bootstrap | weighted bootstrap | subsampling |
+|---|---|---|---|---|
+| 100, 0.5 | 0.98 (93.6%) | 0.96 (93.4%) | 0.97 (94.6%) | 0.92 (93.2%) |
+| 100, 4 | 1.02 (95.4%) | 1.18 (98.2%) | 1.01 (96.0%) | 0.99 (94.6%) |
+| 400, 0.5 | 0.96 (94.2%) | 0.93 (93.2%) | 0.95 (94.2%) | 0.91 (92.4%) |
+| 400, 4 | 0.92 (92.4%) | 1.06 (95.2%) | 0.92 (93.0%) | 0.90 (91.2%) |
+
+The naive bootstrap's SE sits 14-16% above the analytical one with four
+controls per treated at both sizes: its error does not vanish with N.
+
+**ML plug-ins and cross-fitting (lecture 8).** 150 draws of 1000 units, true
+ATE 1 (bias / SD / RMSE): outcome-regression plug-in 0.097 / 0.081 / 0.126;
+IPW plug-in 0.254 / 0.060 / 0.261; AIPW with in-sample forests 0.079 / 0.081 /
+0.113 with a mean SE of 0.046, coverage 56.7%; cross-fitted AIPW -0.053 /
+0.112 / 0.123, mean SE 0.126, coverage 97.3%. Cross-fitting makes the interval
+valid; at this size a bias of -0.053 remains and the RMSE is no better than
+the plug-in's.
+
+**Intensive margin (lecture 11).** 500 draws of 2000 units. With monotonicity,
+Lee bounds contain tau_P in 98.4% (width 0.774) and the within-cell bounds in
+93.2% (width 0.597), intervals 100%; the naive comparison is biased by -0.173.
+With the treatment lowering participation in one cell, the pooled bounds
+contain tau_P in 45.8% only, the within-cell bounds in 100%.
+
+**Synthetic control refinements (lecture 14).** 15 donors, 20 pre-periods.
+Treated level outside the donors' range (500 draws): bias / RMSE -0.152 / 0.690
+for the SC, 0.006 / 0.216 demeaned, -0.162 / 0.701 penalized. Treated unit
+inside the hull with 5 pre-periods (200 draws): exact SC solutions differ by
+0.136 on average; RMSE 0.094 for an exact solution against 0.193 penalized,
+so the penalty buys uniqueness at a cost when there is no interpolation bias.
+Placebo test at 10% (16 units): 5.8% rejections when the treated unit is
+drawn like the donors (exact 6.25%), 53% without effect when it fits better
+than the donors.
+
+**Full mediation (lecture 20).** 500 draws of 2000 units. Under full
+mediation the Kitagawa test rejects in 0%, while the regression direct effect
+is wrongly significant in 35% (M endogenous). Direct effect 0.3 on
+never-takers: rejection 68.8% (99.8% with 8000 units), mean lower bound 0.105
+against a true share of 0.227. A direct effect on always-takers only: 3.4%.
+
+**Double sampling (lecture 23).** 500 draws of 1000 units; complete cases
+biased by +0.065. Manski bounds 0.40 wide without follow-up, 0.08 with any
+follow-up share at 80% response; Imbens-Manski coverage 98.6-99.8%; with full
+response, point identification and 95.0-95.6% coverage.
 
 ### Coverage gaps found on 2026-12-19 (lectures 13, 15, 18-19, 23)
 
