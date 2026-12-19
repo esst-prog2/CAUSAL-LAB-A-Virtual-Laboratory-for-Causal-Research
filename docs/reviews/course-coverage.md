@@ -31,6 +31,7 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 10 | Overidentification test | done | Break My Design |
 | 10 | Tests of the LATE assumptions (Kitagawa, Huber-Mellace), judge IV (leave-one-out, JIVE, UJIVE, balance, monotonicity) | **done 2026-12-17** | `estimators/late_tests.py`, `estimators/judge_iv.py`, `tests/test_course_late_judge.py`; two expanders on the IV page |
 | 10 | Shift-share instruments: 2SLS with location-level and exposure-robust (Adão-Kolesár-Morales) SEs, the shock-level regression of Borusyak-Hull-Jaravel, Rotemberg weights (Goldsmith-Pinkham-Sorkin-Swift) | **done 2026-12-17** | `estimators/shift_share.py`, `tests/test_course_shift_share.py`; expander on the IV page, on a simulated world |
+| 10 | Checking exclusion with a placebo: the reduced form in a group where the first stage should be zero; the 2SLS estimate corrected by that reduced form (van Kippersluis & Rietveld 2018) and the union of intervals for a bounded direct effect (Conley, Hansen & Rossi 2012) | **done 2026-12-19** | `estimators/iv_exclusion.py`, `tests/test_course_iv_exclusion.py`; expander on the IV page |
 | 11, 23 | Manski bounds (no assumption, MTR, MTS, MTR + MTS) and Lee bounds, Imbens-Manski intervals | **done 2026-12-14** | `estimators/bounds.py`, `tests/test_course_bounds.py`; Manski on the matching page, Lee on the RCT page when outcomes are missing |
 | 11 | Balke-Pearl IV bounds: sharp bounds by linear program and closed form, with monotonicity, natural and worst-case bounds, Pearl's instrumental inequality, Imbens-Manski intervals | **done 2026-12-16** | `estimators/iv_bounds.py`, `tests/test_course_balke_pearl.py`; expander on the IV page (on the page's data when Y, D, Z are binary, and on a simulated world) |
 | 11 | Extensive and intensive margins of an outcome with a mass at zero (Staub 2014): Lee bounds on the always-positive's effect, and covariate-tightened bounds that allow the direction of monotonicity to differ across cells (Lee 2009; Semenova 2025; Samii, Wang & Zhou 2026) | **done 2026-12-19** | `estimators/intensive_margin.py`, `tests/test_course_intensive_margin.py`; expander on the RCT page |
@@ -64,6 +65,7 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 20 | Moderation: linear interaction model with the delta-method CME, binning estimator with the Wald test of linearity, kernel estimator with cross-validated bandwidth and bootstrap intervals (Hainmueller, Mummolo & Xu 2019), common support, confounded moderators, Simonsohn's (2024) curve and the CME versus structural estimand | **done 2026-12-18** | `estimators/moderation.py`, `tests/test_course_moderation.py`; expander on the RCT page (on the page's data with a numeric covariate as moderator, and on four simulated worlds) |
 | 20 | Mediation (ACME, ANDE, ACDE by sequential g-estimation, Baron-Kenny/Sobel, rho sensitivity) | **done 2026-12-15** | `estimators/mediation.py`, `tests/test_course_mediation.py`; expander on the RCT page |
 | 20 | Testing the sharp null of full mediation with the instrument-validity inequalities, and sharp lower bounds on the share of never- and always-takers with a direct effect (Kwon & Roth 2026) | **done 2026-12-19** | `estimators/mechanism_tests.py`, `tests/test_course_mechanism_tests.py`; expander on the RCT page |
+| 20 | Experimental designs for mechanisms: why two separate experiments do not identify the ACME, the parallel design (no interaction) and the crossover design (no carry-over) (Imai, Tingley & Yamamoto 2013; Imai, Keele, Tingley & Yamamoto 2011) | **done 2026-12-19** | `estimators/mediation_designs.py`, `tests/test_course_mediation_designs.py`; expander on the RCT page |
 | 21 | Interference: exposure mapping on a known network (Horvitz-Thompson, Hajek, Aronow-Samii variance), two-stage randomization (Hudgens-Halloran direct, indirect, total, overall effects) | **done 2026-12-15** | `estimators/interference.py`, `tests/test_course_interference.py`; simulated experiments on the RCT page. Spatial interference and contagion added 2026-12-17 (next rows) |
 | 21 | Contagion in a placebo-controlled design (Nickerson 2008): direct and secondary effects, S / T, the no-placebo comparison, the naive peer regression (Manski 1993), sensitivity of the contagion effect to other paths (Imai & Jiang 2020) | **done 2026-12-17** | `estimators/contagion.py`, `tests/test_course_contagion.py`; expander on the RCT page |
 | 21 | Spatial interference: AME(d) of Wang, Samii, Chang & Aronow (2025), Horvitz-Thompson and Hajek on circle averages, spatial HAC SEs, sharp-null band | **done 2026-12-17** | `estimators/spatial_interference.py`, `tests/test_course_spatial_missing.py`; expander on the RCT page |
@@ -72,6 +74,7 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 23 | Missing data under MAR: complete case, regression, IPW, imputation, AIPW for missing outcomes (bootstrap SEs); missing covariates by the five strategies of Zhao & Ding (2024) | **done 2026-12-17** | `estimators/missing_data.py`, `tests/test_course_spatial_missing.py`; expander on the RCT page (bounds were already on the RCT and matching pages) |
 | 23 | Testing attrition bias with baseline outcomes: IVal-R and IVal-P restrictions, mean and randomization tests, why the differential attrition rate test is neither necessary nor sufficient (Ghanem, Hirshleifer & Ortiz-Becerra 2026); selection into administrative data: naive bias and bounds as a function of the share of discriminatory stops (Knox, Lowe & Mummolo 2020) | **done 2026-12-19** | `estimators/attrition.py`, `estimators/admin_records.py`, `tests/test_course_attrition_admin.py`; two expanders on the RCT page |
 | 23 | Double sampling of attriters combined with worst-case bounds (Coppock, Gerber, Green & Kern 2017) | **done 2026-12-19** | `estimators/double_sampling.py`, `tests/test_course_double_sampling.py`; expander on the RCT page |
+| 23 | Selection modeling for outcomes missing not at random: Heckman's two-step with and without an exclusion restriction, series control function (Heckman 1979; Das, Newey & Vella 2003; Newey 2009; Puhani 2000) | **done 2026-12-19** | `estimators/selection_model.py`, `tests/test_course_selection_model.py`; expander on the RCT page |
 
 Order chosen for the additions (agent's proposal, to be confirmed): Fisher
 exact test; Goodman-Bacon decomposition and Sun & Abraham; AIPW in DML; Manski
@@ -79,6 +82,56 @@ and Lee bounds; equivalence test of pre-trends; Holm and Benjamini-Hochberg;
 power and MDE.
 
 ## Validation notes
+
+### Third coverage pass: method keywords, 2026-12-19
+
+The second pass searched for authors; this one searched the 24 lectures for
+about 150 method keywords (from "Anderson-Rubin" to "wild bootstrap") and
+listed those absent from the code and the texts. Six were left: "lasso" and
+"stepped wedge" appear only in lists (DML nuisances; designs "for next
+class", not covered there), "rerandomization" only in a list of further
+topics; three named a method the lecture teaches and were added the same
+day. The Monte Carlo settings were fixed before the runs and not tuned
+afterwards.
+
+**Exclusion placebo (lecture 10).** 500 draws of 2000 units, 30% in the
+zero-first-stage group, pi = 0.5, beta = 1, delta = 0.3:
+
+| Scenario | Placebo test rejects | 2SLS bias (coverage) | Corrected bias / RMSE (coverage) | Union covers |
+|---|---|---|---|---|
+| exclusion holds | 4.6% | -0.006 (95.4%) | -0.018 / 0.209 (95.8%) | 100% |
+| direct effect 0.2 | 54.8% | +0.397 (0%) | -0.018 / 0.209 (95.8%) | 100% |
+| direct effect 0.2 larger in the zero group | 98.8% | +0.397 (0%) | -0.421 / 0.473 (52.6%) | 100% |
+| first stage 0.2 in the zero group | 98.8% | +0.397 (0%) | -0.421 / 0.473 (52.6%) | 100% |
+| 10% in the zero group | 24.8% | +0.398 (0%) | -0.029 / 0.362 (95.2%) | 100% |
+
+The first-stage check in the zero group rejects 92.8% when that first stage
+is 0.2 and 4.0% when it is 0. The correction removes the bias when its two
+conditions hold, at a cost in precision (RMSE 0.209 against 0.076).
+
+**Mediation designs (lecture 20).** 500 draws of 2000 units per design (40%
+compliers, 20% always, effect of T 0.5, of M 1): bias (coverage).
+
+| Scenario | ACME(1), ACME(0) | Two experiments, vs ACME(0) | Parallel, vs ACME(1) / ACME(0) | Crossover, ACME(1) / ACME(0) |
+|---|---|---|---|---|
+| base | 0.4, 0.4 | -0.002 (94.6%) | -0.005 (94.8%) / same | -0.004 (95.8%) / -0.004 (93.8%) |
+| M effect +1 among compliers, 15% defiers | 0.65, 0.65 | -0.301 (0%) | -0.005 (95.2%) / same | -0.005 (94.0%) / -0.006 (93.8%) |
+| T x M interaction 1 | 0.8, 0.4 | -0.002 (94.6%) | -0.306 (39.8%) / +0.094 (88.6%) | -0.004 (95.6%) / -0.004 (93.8%) |
+| carry-over 0.5 | 0.4, 0.4 | -0.002 (94.6%) | -0.005 (94.8%) / same | -0.004 (95.8%) / +0.496 (0%) |
+
+**Selection models (lecture 23).** 200 draws of 2000 units, b = 1, rho =
+0.6, 100 bootstrap draws: bias / SD (coverage).
+
+| Scenario | Complete cases | Heckman with W | Heckman without W | Series (cubic) |
+|---|---|---|---|---|
+| normal errors | -0.080 / 0.056 (70.0%) | -0.000 / 0.058 (94.5%) | +0.007 / 0.193 (99.5%) | -0.000 / 0.058 (93.5%) |
+| skewed errors | -0.084 / 0.065 (74.0%) | +0.006 / 0.067 (92.5%) | +0.096 / 0.222 (95.0%) | -0.003 / 0.067 (92.5%) |
+| weak W (0.1) | -0.142 / 0.050 (23.0%) | +0.004 / 0.102 (96.0%) | +0.004 / 0.127 (94.5%) | +0.026 / 0.181 (99.0%) |
+| no selection (rho = 0) | -0.001 / 0.059 (94.5%) | -0.002 / 0.060 (94.0%) | +0.015 / 0.213 (96.5%) | -0.002 / 0.060 (94.0%) |
+
+On 5 samples of 200,000 units with skewed errors the biases are +0.006
+(Heckman), -0.002 (series) and +0.088 (Heckman without W): in this world the
+exclusion restriction matters more than normality.
 
 ### Second coverage pass: the lectures' text, 2026-12-19
 

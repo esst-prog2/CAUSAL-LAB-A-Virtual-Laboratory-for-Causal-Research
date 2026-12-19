@@ -38,6 +38,9 @@ from estimators import matching_inference as minf
 from estimators import mechanism_tests as mech
 from estimators import double_sampling as dsamp
 from estimators import dml_biases as dmlb
+from estimators import iv_exclusion as ivx
+from estimators import mediation_designs as mdes
+from estimators import selection_model as heck
 from estimators import iv_bounds as ivb
 from estimators import match_options as mopt
 from estimators import iv_compliers as ivc
@@ -1096,6 +1099,146 @@ def _dsamp_section(L) -> None:
             st.caption(L("dsamp.study_caption"))
         st.caption(L("dsamp.validation"))
         references_caption("double_sampling")
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def _ivx_example(cfg: ivx.ExclusionWorldConfig, delta: float):
+    y, d, z, g, beta = ivx.exclusion_world(cfg)
+    return ivx.exclusion_test(y, d, z, g, delta), beta
+
+
+@st.cache_data(show_spinner=False, max_entries=4)
+def _ivx_study(cfg: ivx.ExclusionWorldConfig, delta: float):
+    return ivx.exclusion_study(cfg, reps=200, delta=delta)
+
+
+def _ivx_section(L) -> None:
+    """Placebo test of exclusion where the first stage is zero (van Kippersluis & Rietveld 2018), lecture 10."""
+    with st.expander(L("ivx.title")):
+        st.caption(L("ivx.intro"))
+        c = st.columns(4)
+        cfg = ivx.ExclusionWorldConfig(
+            n=int(c[0].number_input(L("ivx.n"), 200, 100_000, 2000, 100, key="ivx_n")),
+            zero_share=c[1].number_input(L("ivx.zero_share"), 0.05, 0.95, 0.3, 0.05, key="ivx_zs"),
+            first_stage=c[2].number_input(L("ivx.first_stage"), 0.1, 2.0, 0.5, 0.1, key="ivx_pi"),
+            effect=c[3].number_input(L("ivx.effect"), -3.0, 3.0, 1.0, 0.1, key="ivx_beta"),
+            direct=c[0].number_input(L("ivx.direct"), -1.0, 1.0, 0.2, 0.05, key="ivx_gamma"),
+            direct_gap=c[1].number_input(L("ivx.direct_gap"), -1.0, 1.0, 0.0, 0.05, key="ivx_gap"),
+            zero_group_first_stage=c[2].number_input(L("ivx.zero_fs"), -1.0, 1.0, 0.0, 0.05, key="ivx_leak"),
+            seed=int(c[3].number_input(L("ivx.seed"), 0, 10 ** 6, 42, 1, key="ivx_seed")))
+        delta = c[0].number_input(L("ivx.delta"), 0.0, 2.0, 0.3, 0.05, key="ivx_delta")
+        try:
+            with st.spinner(L("ivx.running")):
+                r, beta = _ivx_example(cfg, delta)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        t = r.table.assign(estimator=[L(f"ivx.estimator.{v}") for v in r.table["estimator"]])
+        st.dataframe(t.rename(columns={k: L(f"ivx.col.{k}") for k in t.columns}).round(4), width="stretch",
+                     hide_index=True)
+        st.caption(F("ivx.caption", gamma=r.gamma, gamma_se=r.gamma_se, p=r.gamma_p, fs0=r.fs_zero, p0=r.fs_zero_p,
+                     fs=r.fs, f=r.fs_f, n0=r.n_zero, n1=r.n_main, beta=beta))
+        if st.toggle(L("ivx.run_study"), key="ivx_run"):
+            with st.spinner(L("ivx.running")):
+                s = _ivx_study(cfg, delta)
+            st.caption(F("ivx.study_caption", **s))
+        st.caption(L("ivx.validation"))
+        references_caption("iv_exclusion")
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def _mdes_example(cfg: mdes.MediationDesignConfig):
+    return mdes.run_designs(cfg)
+
+
+@st.cache_data(show_spinner=False, max_entries=4)
+def _mdes_study(cfg: mdes.MediationDesignConfig):
+    return mdes.design_study(cfg, reps=200)
+
+
+def _mdes_labels(t: pd.DataFrame, L) -> pd.DataFrame:
+    t = t.assign(design=[L(f"mdes.design.{v}") for v in t["design"]], target=[L(f"mdes.target.{v}") for v in t["target"]])
+    return t.rename(columns={k: L(f"mdes.col.{k}") for k in t.columns}).round(4)
+
+
+def _mdes_section(L) -> None:
+    """Parallel and crossover designs for mediation (Imai, Tingley & Yamamoto 2013), course lecture 20."""
+    with st.expander(L("mdes.title")):
+        st.caption(L("mdes.intro"))
+        c = st.columns(4)
+        cfg = mdes.MediationDesignConfig(
+            n=int(c[0].number_input(L("mdes.n"), 200, 100_000, 2000, 100, key="mdes_n")),
+            complier_share=c[1].number_input(L("mdes.compliers"), 0.0, 1.0, 0.4, 0.05, key="mdes_c"),
+            always_share=c[2].number_input(L("mdes.always"), 0.0, 1.0, 0.2, 0.05, key="mdes_a"),
+            defier_share=c[3].number_input(L("mdes.defiers"), 0.0, 1.0, 0.0, 0.05, key="mdes_d"),
+            effect_t=c[0].number_input(L("mdes.effect_t"), -3.0, 3.0, 0.5, 0.1, key="mdes_bt"),
+            effect_m=c[1].number_input(L("mdes.effect_m"), -3.0, 3.0, 1.0, 0.1, key="mdes_bm"),
+            complier_extra=c[2].number_input(L("mdes.complier_extra"), -3.0, 3.0, 0.0, 0.1, key="mdes_h"),
+            interaction=c[3].number_input(L("mdes.interaction"), -3.0, 3.0, 0.0, 0.1, key="mdes_btm"),
+            carryover=c[0].number_input(L("mdes.carryover"), -3.0, 3.0, 0.0, 0.1, key="mdes_carry"),
+            seed=int(c[1].number_input(L("mdes.seed"), 0, 10 ** 6, 42, 1, key="mdes_seed")))
+        try:
+            with st.spinner(L("mdes.running")):
+                r = _mdes_example(cfg)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        st.dataframe(_mdes_labels(r.table, L), width="stretch", hide_index=True)
+        a1, a0 = mdes.true_acme(cfg)
+        st.caption(F("mdes.caption", total=r.total_effect, acme1=a1, acme0=a0))
+        if st.toggle(L("mdes.run_study"), key="mdes_run"):
+            with st.spinner(L("mdes.running")):
+                s = _mdes_study(cfg)
+            st.dataframe(_mdes_labels(s, L), width="stretch", hide_index=True)
+            st.caption(L("mdes.study_caption"))
+        st.caption(L("mdes.validation"))
+        references_caption("mediation_designs")
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def _heck_example(cfg: heck.SelectionWorldConfig):
+    y, d, x, w, r, b = heck.selection_world(cfg)
+    return heck.selection_estimates(y, d, x, w, r, seed=cfg.seed), b
+
+
+@st.cache_data(show_spinner=False, max_entries=4)
+def _heck_study(cfg: heck.SelectionWorldConfig):
+    return heck.selection_study(cfg, reps=60, draws=50)
+
+
+def _heck_section(L) -> None:
+    """Selection models for missing outcomes (Heckman 1979; Das, Newey & Vella 2003), course lecture 23."""
+    with st.expander(L("heck.title")):
+        st.caption(L("heck.intro"))
+        c = st.columns(4)
+        cfg = heck.SelectionWorldConfig(
+            n=int(c[0].number_input(L("heck.n"), 200, 50_000, 2000, 100, key="heck_n")),
+            effect=c[1].number_input(L("heck.effect"), -3.0, 3.0, 1.0, 0.1, key="heck_b"),
+            rho=c[2].number_input(L("heck.rho"), -0.95, 0.95, 0.6, 0.05, key="heck_rho"),
+            exclusion=c[3].number_input(L("heck.exclusion"), 0.0, 3.0, 1.0, 0.1, key="heck_w"),
+            response_shift=c[0].number_input(L("heck.shift"), -2.0, 2.0, 0.5, 0.1, key="heck_shift"),
+            errors=c[1].selectbox(L("heck.errors"), ("normal", "skewed"), format_func=lambda v: L(f"heck.errors.{v}"),
+                                  key="heck_err"),
+            seed=int(c[2].number_input(L("heck.seed"), 0, 10 ** 6, 42, 1, key="heck_seed")))
+        try:
+            with st.spinner(L("heck.running")):
+                r, b = _heck_example(cfg)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        t = r.table.assign(estimator=[L(f"heck.est.{v}") for v in r.table["estimator"]])
+        st.dataframe(t.rename(columns={k: L(f"heck.col.{k}") for k in t.columns}).round(4), width="stretch",
+                     hide_index=True)
+        st.caption(F("heck.caption", b=b, rate=r.response_rate, draws=r.draws_used))
+        if st.toggle(L("heck.run_study"), key="heck_run"):
+            with st.spinner(L("heck.running")):
+                s = _heck_study(cfg)
+            s = s.assign(estimator=[L(f"heck.est.{v}") for v in s["estimator"]])
+            st.dataframe(s.rename(columns={k: L(f"heck.col.{k}") for k in s.columns}).round(4), width="stretch",
+                         hide_index=True)
+            st.caption(L("heck.study_caption"))
+        st.caption(L("heck.validation") + " " + L("heck.validation_note"))
+        references_caption("selection_model")
 
 
 def _attrition_section(L) -> None:
@@ -2191,6 +2334,7 @@ def _plots(method: str, result: MethodResult, state: dict, L) -> None:
         _moderation_section(state, L)
         _mediation_section(L)
         _mech_section(L)
+        _mdes_section(L)
         _design_section(L)
         _factorial_section(L)
         _cluster_pairs_section(L)
@@ -2202,6 +2346,7 @@ def _plots(method: str, result: MethodResult, state: dict, L) -> None:
         _missing_section(L)
         _attrition_section(L)
         _dsamp_section(L)
+        _heck_section(L)
         _admin_section(L)
         _imarg_section(L)
     elif method == "matching":
@@ -2246,6 +2391,7 @@ def _plots(method: str, result: MethodResult, state: dict, L) -> None:
         _bp_section(state, L)
         _cmp_section(state, L)
         _late_section(state, L)
+        _ivx_section(L)
         _judge_section(state, L)
         _ssiv_section(L)
     elif method == "rdd":
