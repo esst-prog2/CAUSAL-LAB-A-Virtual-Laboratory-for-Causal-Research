@@ -41,6 +41,7 @@ from estimators import dml_biases as dmlb
 from estimators import iv_exclusion as ivx
 from estimators import mediation_designs as mdes
 from estimators import selection_model as heck
+from estimators import sampling_design as samp
 from estimators import iv_bounds as ivb
 from estimators import match_options as mopt
 from estimators import iv_compliers as ivc
@@ -1241,6 +1242,75 @@ def _heck_section(L) -> None:
         references_caption("selection_model")
 
 
+@st.cache_data(show_spinner=False, max_entries=8)
+def _samp_example(cfg: samp.PopulationConfig, h: int):
+    y, codes = samp.population(cfg)
+    rng = np.random.default_rng(cfg.seed + 7)
+    s = rng.choice(cfg.clusters, h, replace=False)
+    keep = np.isin(codes, s)
+    res = samp.analyse_sample(y[keep], codes[keep], cfg.clusters, len(y), seed=cfg.seed)
+    exact = samp.exact_variances(y.reshape(cfg.clusters, cfg.mean_size), h) if not cfg.unequal else None
+    return res, float(y.mean()), exact
+
+
+@st.cache_data(show_spinner=False, max_entries=4)
+def _samp_study(cfg: samp.PopulationConfig, h: int):
+    return samp.sampling_study(cfg, h, reps=200, draws=199)
+
+
+def _samp_section(L) -> None:
+    """Design-based inference under simple random and cluster sampling, course lectures 3 and 4."""
+    with st.expander(L("samp.title")):
+        st.caption(L("samp.intro"))
+        toy = samp.enumerate_cluster_samples(samp.TOY, 2)
+        st.markdown(f"**{L('samp.toy_title')}**")
+        st.dataframe(pd.DataFrame({L("samp.col.sample"): ["{1,1} + {3,4}", "{1,1} + {10,20,30}", "{3,4} + {10,20,30}"],
+                                   L("samp.col.ratio"): toy["ratio_values"], L("samp.col.ht"): toy["ht_values"]}).round(4),
+                     width="stretch", hide_index=True)
+        st.caption(F("samp.toy_caption", mu=toy["mu"], ratio=toy["ratio_mean"], ht=toy["ht_mean"],
+                     vr=toy["ratio_var"], vh=toy["ht_var"]))
+        st.markdown(f"**{L('samp.pop_title')}**")
+        c = st.columns(4)
+        cfg = samp.PopulationConfig(
+            clusters=int(c[0].number_input(L("samp.clusters"), 10, 2000, 200, 10, key="samp_t")),
+            mean_size=int(c[1].number_input(L("samp.size"), 2, 200, 20, 1, key="samp_m")),
+            rho=c[2].number_input(L("samp.rho"), 0.0, 0.9, 0.2, 0.05, key="samp_rho"),
+            unequal=c[3].toggle(L("samp.unequal"), False, key="samp_uneq"),
+            size_mean_link=c[0].number_input(L("samp.link"), 0.0, 1.0, 0.0, 0.1, key="samp_link"),
+            skewed=c[1].toggle(L("samp.skewed"), True, key="samp_skew"),
+            seed=int(c[2].number_input(L("samp.seed"), 0, 10 ** 6, 42, 1, key="samp_seed")))
+        h = int(c[3].number_input(L("samp.h"), 3, 1999, 10, 1, key="samp_h"))
+        try:
+            with st.spinner(L("samp.running")):
+                res, mu, exact = _samp_example(cfg, h)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        t = res.table.assign(method=[L(f"samp.method.{v}") for v in res.table["method"]])
+        st.dataframe(t.rename(columns={k: L(f"samp.col.{k}") for k in t.columns}).round(4), width="stretch",
+                     hide_index=True)
+        st.caption(F("samp.sample_caption", mu=mu, h=res.clusters, ht=res.ht, ht_se=res.ht_se))
+        if exact is not None:
+            st.caption(F("samp.exact_caption", **{k: exact[k] for k in ("v_srs", "v_srswr", "v_cluster", "ratio", "rho", "deff")}))
+        cc = st.columns(2)
+        cost_c = cc[0].number_input(L("samp.cost_cluster"), 0.1, 1000.0, 10.0, 1.0, key="samp_cc")
+        rho_a = exact["rho"] if exact is not None else cfg.rho
+        alloc = samp.allocation_table(max(0.0, min(rho_a, 0.99)), cost_cluster=cost_c)
+        cc[1].metric(L("samp.kish"), f"{samp.kish_optimal_size(rho_a, cost_c, 1.0):.1f}")
+        st.dataframe(alloc.rename(columns={k: L(f"samp.col.{k}") for k in alloc.columns}).round(5), width="stretch",
+                     hide_index=True)
+        st.caption(F("samp.alloc_caption", rho=rho_a, cost=cost_c))
+        if st.toggle(L("samp.run_study"), key="samp_run"):
+            with st.spinner(L("samp.running")):
+                s = _samp_study(cfg, h)
+            s2 = s.assign(method=[L(f"samp.method.{v}") for v in s["method"]])
+            st.dataframe(s2.rename(columns={k: L(f"samp.col.{k}") for k in s2.columns}).round(4), width="stretch",
+                         hide_index=True)
+            st.caption(F("samp.study_caption", **s.attrs))
+        st.caption(L("samp.validation"))
+        references_caption("sampling_design")
+
+
 def _attrition_section(L) -> None:
     """Testing attrition bias with a baseline outcome (course lecture 23)."""
     with st.expander(L("attr.title")):
@@ -2339,6 +2409,7 @@ def _plots(method: str, result: MethodResult, state: dict, L) -> None:
         _factorial_section(L)
         _cluster_pairs_section(L)
         _css_section(L)
+        _samp_section(L)
         _design_ext_section(L)
         _interference_section(L)
         _spatial_section(L)

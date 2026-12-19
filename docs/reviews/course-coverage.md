@@ -16,6 +16,7 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 3 | HC (Huber-Eicker-White) variance, agnostic regression | done | `estimators/rct.py` (HC2) |
 | 4 | Cluster-robust SE, small-sample G - 1, wild cluster bootstrap | done | `estimators/did.py` |
 | 4 | Moulton factor; CR2 (Bell-McCaffrey adjustment) with Bell-McCaffrey / Imbens-Kolesár degrees of freedom (Pustejovsky & Tipton 2018); wild cluster bootstrap-t with Rademacher and Webb weights, compared by coverage as G and the number of treated clusters fall | **done 2026-12-19** | `estimators/cluster_small_sample.py`, `tests/test_course_cluster_small_sample.py`; expander on the RCT page |
+| 3-4 | Design-based inference for a finite population: SRSWOR and SRSWR variances; cluster sampling, the bias of the ratio mean (the lecture's toy example) and the Horvitz-Thompson mean; the exact design effect and the clusters / units trade-off (Kish 1965); naive, cluster (normal and t), pairs cluster bootstrap (percentile and bootstrap-t, asymptotic refinement) and wild cluster bootstrap-t intervals | **done 2026-12-19** | `estimators/sampling_design.py`, `tests/test_course_sampling_design.py`; expander on the RCT page |
 | 5 | Neyman variance, Lin covariate adjustment | done | `estimators/rct.py` |
 | 5 | Fisher exact test of the sharp null | **done 2026-12-14** | `estimators/rct.py`, `tests/test_course_fisher.py` |
 | 5 | SATE vs PATE, design and sampling variance, sharp variance bounds | **done 2026-12-17** | `estimators/sate_pate.py`, `tests/test_course_sate_pate.py`; expander on the RCT page |
@@ -82,6 +83,36 @@ and Lee bounds; equivalence test of pre-trends; Holm and Benjamini-Hochberg;
 power and MDE.
 
 ## Validation notes
+
+### Fourth coverage pass: recurring phrases, 2026-12-19
+
+Every two-word phrase repeated at least six times in the lectures and absent
+from the code, the texts and the docs was listed (about 150, most of them
+headers, notation or examples). Read in context, two named material the app
+did not have: the first half of lecture 4 (cluster sampling of a finite
+population) with lecture 3's sampling designs, and lecture 4's pairs cluster
+bootstrap and asymptotic refinement. "Strict exogeneity" (lecture 15) is a
+caution already stated with the factor models; "marginal causal effects"
+(lecture 21) are the Hudgens-Halloran effects of `estimators/interference.py`;
+"noise covariates" (lectures 7-8) is a figure from a cited simulation, not a
+method.
+
+One population of 200 clusters of 20 (intracluster correlation 0.2, skewed
+cluster means), 500 SRSWOR samples of H clusters, 199 bootstrap draws,
+coverage of the 95% interval for the population mean:
+
+| H | naive | cluster, normal | cluster, t(H-1) | pairs percentile | pairs bootstrap-t | wild bootstrap-t |
+|---|---|---|---|---|---|---|
+| 5 | 74.6% | 85.2% | 92.8% | 79.0% | 92.2% | 91.0% |
+| 10 | 75.6% | 89.6% | 93.4% | 87.0% | 92.0% | 92.6% |
+| 30 | 77.4% | 94.4% | 95.2% | 94.4% | 95.4% | 96.4% |
+| 10, unequal sizes | 64.4% | 80.2% | 83.6% | 82.0% | 86.8% | 88.6% |
+
+With unequal sizes tied to the cluster means the ratio mean is biased by
+-0.181 / -0.033 / -0.020 at H = 10 / 30 / 60, the Horvitz-Thompson mean by
+-0.037 / +0.015 / +0.006 with a larger SD; in that population no interval
+covers well (34-41% at H = 10, 51-76% at H = 30-60), a few large clusters
+with extreme means holding much of the total.
 
 ### Third coverage pass: method keywords, 2026-12-19
 
