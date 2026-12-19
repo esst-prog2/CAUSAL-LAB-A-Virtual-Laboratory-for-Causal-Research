@@ -81,8 +81,8 @@ def _row(est, se, n_clusters):
 
 
 # ---------------------------------------------------------------- ETWFE
-def etwfe(df: pd.DataFrame, outcome_col: str = "Y", treatment_col: str = "D", unit_col: str = "unit",
-          time_col: str = "period") -> StaggeredExtraResult:
+def _etwfe_fit(df, outcome_col, treatment_col, unit_col, time_col):
+    """The saturated regression: cells (cohort, period), their coefficients tau, CR1 covariance, cohort sizes, n."""
     y, periods, first = _long(df, outcome_col, unit_col, time_col, treatment_col)
     n, t_count = y.shape
     keep_unit = ~(first == periods[0])                          # always-treated units carry no information
@@ -108,8 +108,12 @@ def etwfe(df: pd.DataFrame, outcome_col: str = "Y", treatment_col: str = "D", un
     e = yy - x @ beta
     v = _cluster_cov(x, e, unit)
     sizes = pd.Series(first).value_counts()
-    tau = beta[cells_idx:]
-    vt = v[cells_idx:, cells_idx:]
+    return cells, beta[cells_idx:], v[cells_idx:, cells_idx:], sizes, n
+
+
+def etwfe(df: pd.DataFrame, outcome_col: str = "Y", treatment_col: str = "D", unit_col: str = "unit",
+          time_col: str = "period") -> StaggeredExtraResult:
+    cells, tau, vt, sizes, n = _etwfe_fit(df, outcome_col, treatment_col, unit_col, time_col)
     wts = np.array([sizes[c] for c, _ in cells], float)
 
     def combine(mask):
@@ -125,6 +129,69 @@ def etwfe(df: pd.DataFrame, outcome_col: str = "Y", treatment_col: str = "D", un
         rows.append((int(r), *_row(est, s, n)[:1], s, *_row(est, s, n)[2:4]))
     es = pd.DataFrame(rows, columns=["rel_period", "estimate", "se", "ci_low", "ci_high"])
     return StaggeredExtraResult(*_row(att, se, n), es, n)
+
+
+# ---------------------------------------------------------------- cohort homogeneity (Lal)
+@dataclass(frozen=True)
+class HomogeneityResult:
+    f: float
+    df: tuple[int, int]
+    p_value: float
+    cells: pd.DataFrame            # cohort, rel_period, estimate, se, common (cohort-size-weighted mean at that horizon)
+    n_units: int
+
+
+def cohort_homogeneity_test(df: pd.DataFrame, outcome_col: str = "Y", treatment_col: str = "D",
+                            unit_col: str = "unit", time_col: str = "period") -> HomogeneityResult:
+    """F-test that the post-treatment effects are the same for every cohort at each horizon (course lecture 13).
+
+    The saturated regression above estimates one effect per cohort x period cell, tau_gt; writing
+    tau_g,g+s = delta_s + gamma_gs, homogeneity across cohorts is gamma_gs = 0 for all g, s: at each horizon s
+    reached by at least two cohorts, the differences between each cohort's tau and the first cohort's are zero.
+    Wald F with the unit-clustered (CR1) covariance, (q, G - 1) degrees of freedom. A rejection means the TWFE
+    weights can mix cohorts with different effects; not rejecting does not prove homogeneity (power).
+    Post-treatment horizons only: pre-period deviations are the pre-trend test's job."""
+    cells, tau, vt, sizes, n = _etwfe_fit(df, outcome_col, treatment_col, unit_col, time_col)
+    se = np.sqrt(np.maximum(np.diag(vt), 0))
+    tab = pd.DataFrame({"cohort": [c for c, _ in cells], "rel_period": [int(t - c) for c, t in cells],
+                        "estimate": tau, "se": se})
+    tab["weight"] = [float(sizes[c]) for c, _ in cells]
+    tab["common"] = tab.groupby("rel_period")["estimate"].transform(
+        lambda s: np.average(s, weights=tab.loc[s.index, "weight"]))
+    rows = []
+    for s_rel, grp in tab.groupby("rel_period"):
+        idx = grp.index.to_numpy()
+        for j in idx[1:]:
+            r = np.zeros(len(tau))
+            r[j], r[idx[0]] = 1.0, -1.0
+            rows.append(r)
+    if not rows:
+        raise LocalizedError("err.hte_one_cohort")
+    R = np.array(rows)
+    b, V = R @ tau, R @ vt @ R.T
+    q = int(np.linalg.matrix_rank(V))
+    f = float(b @ np.linalg.pinv(V) @ b) / q
+    dof = (q, n - 1)
+    return HomogeneityResult(f, dof, float(stats.f.sf(f, *dof)), tab.drop(columns="weight"), n)
+
+
+def homogeneity_world(n_units: int = 300, periods: int = 8, cohorts=(4, 6), heterogeneity: float = 0.0,
+                      effect: float = 1.0, dynamic: float = 0.2, seed: int = 0) -> pd.DataFrame:
+    """A balanced staggered panel: equal shares in each cohort and never treated; the effect at horizon s of
+    cohort k (k = 0, 1, ...) is effect + dynamic s + heterogeneity k; unit and period effects, N(0, 1) noise."""
+    rng = np.random.default_rng(seed)
+    groups = list(cohorts) + [np.inf]
+    g = np.array(groups, float)[np.arange(n_units) % len(groups)]
+    k = np.array([groups.index(x) if np.isfinite(x) else 0 for x in g])
+    a = rng.standard_normal(n_units)
+    t = np.arange(1, periods + 1)
+    lam = 0.3 * t
+    d = (t[None, :] >= g[:, None]).astype(float)
+    s = np.where(d == 1, t[None, :] - g[:, None], 0)
+    tau = (effect + dynamic * s + heterogeneity * k[:, None]) * d
+    y = a[:, None] + lam[None, :] + tau + rng.standard_normal((n_units, periods))
+    return pd.DataFrame({"unit": np.repeat(np.arange(n_units), periods), "period": np.tile(t, n_units),
+                         "Y": y.ravel(), "D": d.ravel()})
 
 
 # ---------------------------------------------------------------- LP-DiD

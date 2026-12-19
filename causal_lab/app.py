@@ -41,6 +41,7 @@ from estimators import did_bracketing as brk
 from estimators import did_continuous as cdd
 from estimators import did_power as dpow
 from estimators import did_lp_etwfe as lpe
+from estimators import pooled_sc as psc
 from estimators import matched_did as mdid
 from estimators.conditional_did import time_invariant_covariates as _tic
 from estimators.factor_models import factor_row, factor_staggered
@@ -425,6 +426,123 @@ def cached_lp_vw(df: pd.DataFrame):
 @st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
 def cached_lp_rw(df: pd.DataFrame):
     return lpe.lp_did(df, reweight=True)
+
+
+@st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
+def cached_homogeneity(df: pd.DataFrame):
+    return lpe.cohort_homogeneity_test(df)
+
+
+def hte_test_section(df: pd.DataFrame) -> None:
+    """Lal's F-test of cohort homogeneity and the TWFE / imputation comparison (course lecture 13)."""
+    with st.expander(L("hte.title")):
+        st.caption(L("hte.intro"))
+        try:
+            r = cached_homogeneity(df)
+        except LocalizedError as exc:
+            st.caption(error_text(exc))
+            r = None
+        if r is not None:
+            _hte_output(df, r)
+        st.caption(L("hte.chiu"))
+        st.caption(L("hte.validation"))
+        references_caption("did_hte_test")
+
+
+def _hte_output(df: pd.DataFrame, r) -> None:
+    st.markdown(F("hte.result", f=r.f, q=r.df[0], d=r.df[1], p=r.p_value))
+    st.caption(L("hte.reject") if r.p_value < 0.05 else L("hte.no_reject"))
+    fig = go.Figure()
+    for c, grp in r.cells.groupby("cohort"):
+        fig.add_trace(go.Scatter(x=grp["rel_period"], y=grp["estimate"], mode="markers+lines",
+                                 error_y=dict(type="data", array=Z_95 * grp["se"]),
+                                 name=F("hte.series.cohort", g=c)))
+    common = r.cells.drop_duplicates("rel_period").sort_values("rel_period")
+    fig.add_trace(go.Scatter(x=common["rel_period"], y=common["common"], mode="lines",
+                             line=dict(color="black", dash="dash"), name=L("hte.series.common")))
+    fig.update_layout(xaxis_title=L("event_study.x_axis"), yaxis_title=L("event_study.y_axis"), height=360)
+    st.plotly_chart(fig, width="stretch")
+    cells_table = r.cells.rename(columns={k: L(f"hte.col.{k}") for k in r.cells.columns})
+    st.dataframe(cells_table.round(4), width="stretch", hide_index=True)
+    try:
+        tw, im = cached_did(df), cached_imputation(df)
+        st.caption(F("hte.compare", tw=tw.att, tw_se=tw.se, im=im.att, im_se=im.se,
+                     ratio=im.att / tw.att if tw.att else float("nan"),
+                     se_ratio=im.se / tw.se if tw.se else float("nan")))
+    except LocalizedError as exc:
+        st.caption(error_text(exc))
+
+
+@st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
+def cached_pooled_sc(df: pd.DataFrame, lags: int, horizons: int, intercept: bool):
+    return psc.pooled_sc(df, lags=lags, horizons=horizons, intercept=intercept)
+
+
+@st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
+def cached_pooled_world(cfg: psc.PooledWorldConfig, lags: int, intercept: bool):
+    df, truth = psc.pooled_world(cfg)
+    return psc.pooled_sc(df, lags=lags, horizons=4, intercept=intercept), truth
+
+
+def _pooled_sc_output(r, truth=None) -> None:
+    tab = r.table.assign(estimator=[L(f"psc.est.{e}") for e in r.table["estimator"]])
+    st.dataframe(tab.rename(columns={k: L(f"psc.col.{k}") for k in tab.columns}).round(4), width="stretch",
+                 hide_index=True)
+    st.caption(F("psc.summary", j=r.n_treated, lags=r.lags, nu=r.nu_default))
+    if truth is not None:
+        st.caption(F("psc.truth", truth=truth))
+    c1, c2 = st.columns(2)
+    fig = go.Figure()
+    for name, grp in r.event.groupby("estimator", sort=False):
+        fig.add_trace(go.Scatter(x=grp["k"], y=grp["estimate"], mode="markers+lines", name=L(f"psc.est.{name}"),
+                                 error_y=dict(type="data", array=Z_95 * grp["se"].fillna(0))))
+    fig.update_layout(xaxis_title=L("event_study.x_axis"), yaxis_title=L("event_study.y_axis"), height=340,
+                      legend=dict(orientation="h", y=-0.3), margin=dict(t=20))
+    c1.plotly_chart(fig, width="stretch")
+    fr = go.Figure(go.Scatter(x=r.frontier["q_sep"], y=r.frontier["q_pool"], mode="markers+lines+text",
+                              text=[f"{v:.1f}" for v in r.frontier["nu"]], textposition="top right"))
+    fr.update_layout(xaxis_title=L("psc.frontier_x"), yaxis_title=L("psc.frontier_y"), height=340,
+                     margin=dict(t=20))
+    c2.plotly_chart(fr, width="stretch")
+
+
+def pooled_sc_section(df: pd.DataFrame) -> None:
+    """Partially pooled synthetic control for staggered adoption (course lecture 15)."""
+    with st.expander(L("psc.title")):
+        st.caption(L("psc.intro"))
+        c = st.columns(3)
+        lags = int(c[0].number_input(L("psc.lags"), 2, 30, 6, 1, key="psc_lags", help=L("psc.lags_help")))
+        horizons = int(c[1].number_input(L("psc.horizons"), 0, 10, 3, 1, key="psc_h"))
+        intercept = c[2].checkbox(L("psc.intercept"), True, key="psc_int", help=L("psc.intercept_help"))
+        if not st.toggle(L("psc.run"), False, key="psc_run", help=L("psc.run_help")):
+            st.caption(L("psc.validation"))
+            references_caption("pooled_sc")
+            return
+        st.markdown(f"**{L('psc.data_title')}**")
+        try:
+            with st.spinner(L("psc.running")):
+                _pooled_sc_output(cached_pooled_sc(df, lags, horizons, intercept))
+        except LocalizedError as exc:
+            st.caption(error_text(exc))
+        st.markdown(f"**{L('psc.world_title')}**")
+        c = st.columns(4)
+        cfg = psc.PooledWorldConfig(
+            donors=int(c[0].number_input(L("psc.donors"), 5, 200, 40, 5, key="psc_w_n")),
+            treated=int(c[1].number_input(L("psc.treated"), 2, 50, 10, 1, key="psc_w_j")),
+            selection=c[2].number_input(L("psc.selection"), -3.0, 3.0, 1.0, 0.1, key="psc_w_sel",
+                                        help=L("psc.selection_help")),
+            noise=c[3].number_input(L("psc.noise"), 0.1, 5.0, 1.0, 0.1, key="psc_w_noise"),
+            effect=c[0].number_input(L("psc.effect"), -5.0, 5.0, 1.0, 0.1, key="psc_w_eff"),
+            dynamic=c[1].number_input(L("psc.dynamic"), -1.0, 1.0, 0.1, 0.05, key="psc_w_dyn"),
+            seed=int(c[2].number_input(L("psc.seed"), 0, 10 ** 6, 42, 1, key="psc_w_seed")))
+        try:
+            with st.spinner(L("psc.running")):
+                r, truth = cached_pooled_world(cfg, lags, intercept)
+            _pooled_sc_output(r, truth)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+        st.caption(L("psc.validation"))
+        references_caption("pooled_sc")
 
 
 def lp_etwfe_section(df: pd.DataFrame) -> None:
@@ -1326,6 +1444,8 @@ elif page == "estimation":
                 if sa is not None:
                     st.caption(F("staggered.sa_caption", clusters=sa.n_clusters))
                 lp_etwfe_section(df)
+                hte_test_section(df)
+                pooled_sc_section(df)
             bacon_section(df)
 
 # --------------------------------------------------------------------------

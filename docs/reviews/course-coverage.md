@@ -41,11 +41,13 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 13 | Sun & Abraham interaction-weighted estimator | **done 2026-12-14** | `estimators/sun_abraham.py` (equal to R fixest sunab) |
 | 13 | Imputation (Borusyak, Jaravel & Spiess 2024), DID_M (de Chaisemartin & D'Haultfoeuille 2020) | **done 2026-12-14** | `estimators/imputation_did.py`, `tests/test_course_imputation.py`; staggered tab and report |
 | 13 | LP-DiD (variance-weighted, reweighted, pooled), matched DiD, Wooldridge extended TWFE | **done 2026-12-17** | `estimators/did_lp_etwfe.py`, `estimators/matched_did.py`, `tests/test_course_did_lp_etwfe.py`; staggered and DiD tabs |
+| 13 | Bias-variance trade-off: Lal's (2025) F-test of cohort-specific event-study deviations; Chiu, Lan, Liu & Xu (2026) reanalysis | **done 2026-12-19** | `cohort_homogeneity_test` in `estimators/did_lp_etwfe.py`, `tests/test_course_did_hte.py`; expander on the staggered DiD tab, with the TWFE / imputation comparison on the page's data |
 | 14 | Synthetic control, placebo-in-space inference, RMSPE | done | `estimators/synthetic_control.py` |
 | 14 | Conformal inference (Chernozhukov, Wüthrich & Zhu 2021): sharp-null tests with q = 1, 2, inf, moving-block and i.i.d. permutations, confidence sets for a constant effect and per period, with synthetic control and DiD counterfactuals | **done 2026-12-16** | `estimators/conformal.py`, `tests/test_course_conformal.py`; expander on the Synthetic control page |
 | 14 | Prediction intervals (Cattaneo, Feng & Titiunik 2021: in-sample weight error by simulated refits, gaussian or empirical out-of-sample bound), subsampling for the average effect (Li 2020), with the naive bootstrap and a noise-only interval for comparison | **done 2026-12-17** | `estimators/sc_inference.py`, `tests/test_course_sc_inference.py`; expander on the Synthetic control page, on the page's data |
 | 15 | Synthetic DiD (unit and time weights, placebo variance) | **done 2026-12-14** | `estimators/sdid.py`, `tests/test_course_sdid.py`; row of the synthetic control table |
 | 15 | Generalized synthetic control (interactive fixed effects), matrix completion | **done 2026-12-14** | `estimators/factor_models.py`, `tests/test_course_factor_models.py`; rows of the synthetic control table (placebo SE) and of the staggered table (unit bootstrap SE) |
+| 15 | Partially pooled synthetic control for staggered adoption (Ben-Michael, Feller & Rothstein 2022): separate and pooled fit, the nu trade-off, intercept shift | **done 2026-12-19** | `estimators/pooled_sc.py`, `tests/test_course_pooled_sc.py`; expander on the staggered DiD tab (page's panel and a simulated factor panel, computed on demand) |
 | 16-17 | Sharp and fuzzy RD (rdrobust), CJM density test, bandwidth sensitivity | done | `estimators/rdd.py` |
 | 17 | Regression kink design (sharp with known rule, fuzzy, reduced form; p = 1, 2) | **done 2026-12-15** | `estimators/rd_kink.py` (rdbwselect "mserd" port), `rd_fit(p, deriv)` in `estimators/rdd.py`, `tests/test_course_rd_kink.py`; expander on the RD page |
 | 17 | Discrete running variable: EHW and clustered-by-value SEs (Lee & Card 2008), honest intervals with the exact worst-case bias for |f''| <= M (Kolesár & Rothe 2018; Armstrong & Kolesár 2020), local randomization (Cattaneo, Frandsen & Titiunik 2015) | **done 2026-12-16** | `estimators/rd_discrete.py`, `tests/test_course_rd_discrete.py`; expander on the RD page (on the page's data when the running variable has at most 100 values and the design is sharp, and on a simulated world) |
@@ -53,6 +55,7 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 18-19 | Power, MDE and sample size; Neyman allocation; covariates or blocks (R²), clusters (ICC), noncompliance (LATE) | **done 2026-12-14** | `estimators/power.py`, `tests/test_course_power.py`; design panel on the RCT page |
 | 18-19 | Blocked (Neyman by block, block fixed effects) and matched-pair estimators (paired, Fogarty 2018, Bai-Romano-Shaikh 2022 SEs), matched quartets | **done 2026-12-15** | `estimators/blocked.py`, `tests/test_course_blocked.py`; design simulation on the RCT page |
 | 18-19 | Factorial designs (long and short models, interaction MDE, policy effect at the status quo, pre-test distortion, three-arm comparison; Muralidharan, Romero & Wüthrich 2025) and cluster-randomized matched pairs (size-weighted estimator, cluster-robust, paired and pairs-of-pairs SEs) | **done 2026-12-17** | `estimators/factorial.py`, `tests/test_course_factorial.py`; two expanders on the RCT page |
+| 18-19 | Threshold blocking (Higgins, Sävje & Sekhon 2016); matched tuples for multi-arm and factorial designs (Bai, Liu & Tabord-Meehan 2024); matched pairs with imperfect compliance (Bai, Guo, Shaikh & Tabord-Meehan 2025) | **done 2026-12-19** | `estimators/design_extensions.py`, `tests/test_course_design_extensions.py`; expander on the RCT page (three simulations, on demand) |
 | 20 | Moderation: linear interaction model with the delta-method CME, binning estimator with the Wald test of linearity, kernel estimator with cross-validated bandwidth and bootstrap intervals (Hainmueller, Mummolo & Xu 2019), common support, confounded moderators, Simonsohn's (2024) curve and the CME versus structural estimand | **done 2026-12-18** | `estimators/moderation.py`, `tests/test_course_moderation.py`; expander on the RCT page (on the page's data with a numeric covariate as moderator, and on four simulated worlds) |
 | 20 | Mediation (ACME, ANDE, ACDE by sequential g-estimation, Baron-Kenny/Sobel, rho sensitivity) | **done 2026-12-15** | `estimators/mediation.py`, `tests/test_course_mediation.py`; expander on the RCT page |
 | 21 | Interference: exposure mapping on a known network (Horvitz-Thompson, Hajek, Aronow-Samii variance), two-stage randomization (Hudgens-Halloran direct, indirect, total, overall effects) | **done 2026-12-15** | `estimators/interference.py`, `tests/test_course_interference.py`; simulated experiments on the RCT page. Spatial interference and contagion added 2026-12-17 (next rows) |
@@ -61,6 +64,7 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 22 | Bonferroni, Holm, Romano-Wolf (permutation), Benjamini-Hochberg, Benjamini-Yekutieli | **done 2026-12-14** | `estimators/multiple_testing.py`, `tests/test_course_multiple_testing.py`; RCT with other outcomes |
 | 22 | Summary indices: sum score, ICW (Anderson 2008, with bootstrap), latent outcome (one-factor MIMIC by ML), inverse regression (Wald with HC2, randomization p-value) | **done 2026-12-15** | `estimators/summary_index.py`, `tests/test_course_summary_index.py`; table under the multiple-testing family on the RCT page |
 | 23 | Missing data under MAR: complete case, regression, IPW, imputation, AIPW for missing outcomes (bootstrap SEs); missing covariates by the five strategies of Zhao & Ding (2024) | **done 2026-12-17** | `estimators/missing_data.py`, `tests/test_course_spatial_missing.py`; expander on the RCT page (bounds were already on the RCT and matching pages) |
+| 23 | Testing attrition bias with baseline outcomes: IVal-R and IVal-P restrictions, mean and randomization tests, why the differential attrition rate test is neither necessary nor sufficient (Ghanem, Hirshleifer & Ortiz-Becerra 2026); selection into administrative data: naive bias and bounds as a function of the share of discriminatory stops (Knox, Lowe & Mummolo 2020) | **done 2026-12-19** | `estimators/attrition.py`, `estimators/admin_records.py`, `tests/test_course_attrition_admin.py`; two expanders on the RCT page |
 
 Order chosen for the additions (agent's proposal, to be confirmed): Fisher
 exact test; Goodman-Bacon decomposition and Sun & Abraham; AIPW in DML; Manski
@@ -68,6 +72,68 @@ and Lee bounds; equivalence test of pre-trends; Holm and Benjamini-Hochberg;
 power and MDE.
 
 ## Validation notes
+
+### Coverage gaps found on 2026-12-19 (lectures 13, 15, 18-19, 23)
+
+A pass over every slide title of the 24 lectures found six notions the table
+had not listed (the earlier rows for lectures 13, 15, 18-19 and 23 were
+incomplete). They were added as "absent" rows the same day and then
+implemented. References checked on Crossref: Ghanem, Hirshleifer &
+Ortiz-Becerra (2026), JHR 61(2) 690-731 (the slides say 2023, the working
+paper); Knox, Lowe & Mummolo (2020), APSR 114(3) 619-637; Chiu, Lan, Liu &
+Xu (2026), APSR 120(1) 245-266; Ben-Michael, Feller & Rothstein (2022),
+JRSS-B 84(2) 351-381 (the slides say 2021, the working paper); Higgins,
+Sävje & Sekhon (2016), PNAS 113(27) 7369-7376 (the slides cite "Sävje
+(2015)"); Bai, Liu & Tabord-Meehan (2024), QE 15(2) 279-330; Bai, Guo,
+Shaikh & Tabord-Meehan (2025), JBES 43(3) 627-642 (the slides say 2024).
+Lal (2025) was not found on Crossref: the test is implemented from the
+slide's description and not cited in the bibliography.
+
+Attrition tests (500 experiments of 2000 units per scenario, rejection at 5%):
+
+| Scenario | Rate test | IVal-R mean / KS | IVal-P mean / KS | Estimate covers ATE-R / ATE |
+|---|---|---|---|---|
+| Ignorable, equal rates | 4.8% | 5.6 / 4.4% | 7.0 / 4.8% | 93.8 / 93.6% |
+| Different rates, response unrelated to outcomes | 100% | 5.6 / 4.2% | 4.6 / 3.8% | 95.0 / 95.0% |
+| Same selection in both arms | 3.4% | 5.4 / 4.0% | 100 / 100% | 93.0 / 75.0% |
+| Selection in one arm, equal rates | 4.8% | 100 / 100% | 100 / 100% | 0.6 / 0.2% |
+
+Administrative records (1000 populations of 100,000 encounters, rho = 1/3):
+naive bias -0.099 for the effect among recorded minority stops (truth
+0.080), coverage 0%; corrected estimate at the true rho bias +0.001,
+coverage 95.3%; with rho from benchmark stop rates 92.3%; bounds contained
+the white-stop and all-stop effects in 100%. Agent's choice, to be
+confirmed: the point identification of the minority-stop effect given rho
+and the bounds are derived in the module from the stated assumptions, not
+copied from Knox et al.'s propositions.
+
+Lal's test (400 panels of 300 units, 8 periods, two cohorts): size 4.0%;
+power 27.5 / 88 / 100% for a cohort gap of 0.25 / 0.5 / 1. Static TWFE
+bias 0.000 (h = 0), +0.063 (0.5), +0.125 (1); imputation unbiased with SEs
+about 6% larger. With identical cohorts and an effect growing 0.2 per
+period, the test rejects 4% while static TWFE is biased by -0.139. Agent's
+choice, to be confirmed: post-treatment horizons only, ETWFE cells with
+CR1 SEs, F with (q, G - 1) degrees of freedom.
+
+Partially pooled SCM (300 panels, 10 treated units, truth 1.2): with
+parallel trends all unbiased, RMSE 0.43 separate / 0.41 partial / 0.41
+pooled / 0.59 DiD, jackknife coverage 91-94%; with treated loadings shifted
+on a trending factor, bias +0.46 / +0.40 / +0.45 / +0.91 and coverage
+78 / 82 / 80 / 57%: partial pooling best, none unbiased. Agent's choices, to
+be confirmed: normalization by the separate solution's imbalances, default
+nu = q_pool / q_sep, donors untreated through each unit's last horizon,
+jackknife SEs over treated units (not the paper's inference).
+
+Design refinements: see the `dx.validation` text (threshold blocks cut the
+largest within-block distance from 3.19 to 0.61 and the SD from 0.204 to
+0.186 against greedy pairs; tuples cut the interaction SD from 0.357 to
+0.208; the pairs-of-pairs LATE SE covered 95.5%). Agent's choices, to be
+confirmed: greedy pairing as the fixed-pair comparator; the spread of block
+differences as the threshold-block SE (conservative, 99-99.8%); the K-unit
+pairs-of-tuples variance and the matrix pairs-of-pairs LATE variance are
+derived here as generalizations of Bai, Romano & Shaikh (exact for K = 2),
+not copied from Bai, Liu & Tabord-Meehan or Bai, Guo, Shaikh &
+Tabord-Meehan.
 
 ### Moderation (lecture 20), 2026-12-18
 

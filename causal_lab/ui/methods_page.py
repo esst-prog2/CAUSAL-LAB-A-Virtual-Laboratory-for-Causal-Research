@@ -42,6 +42,9 @@ from estimators import boundary_rd as brd
 from estimators import contagion as ctg
 from estimators import factorial as fct
 from estimators import missing_data as mdat
+from estimators import design_extensions as dx
+from estimators import attrition as attr
+from estimators import admin_records as adm
 from estimators import moderation as mod
 from estimators import spatial_interference as spat
 from estimators import rd_discrete as rdd_d
@@ -786,6 +789,76 @@ def _moderation_section(state: dict, L) -> None:
 
 
 @st.cache_data(show_spinner=False, max_entries=8)
+def _dx_blocking(n: int, dim: int, reps: int, clustered: bool, seed: int):
+    return dx.blocking_study(n=n, dim=dim, reps=reps, clustered=clustered, seed=seed)
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def _dx_tuples(n: int, reps: int, main: float, interaction: float, het: float, seed: int):
+    return dx.tuple_study(n=n, reps=reps, main=main, interaction=interaction, het=het, seed=seed)
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def _dx_compliance(n_pairs: int, reps: int, share: float, gamma: float, seed: int):
+    return dx.compliance_study(n_pairs=n_pairs, reps=reps, complier_share=share, gamma=gamma, seed=seed)
+
+
+def _dx_table(df: pd.DataFrame, L) -> None:
+    out = df.copy()
+    for col in ("design", "se_type", "contrast"):
+        if col in out:
+            out[col] = [L(f"dx.{col}.{v}") for v in out[col]]
+    st.dataframe(out.rename(columns={c: L(f"dx.col.{c}") for c in out.columns}).round(4), width="stretch",
+                 hide_index=True)
+
+
+def _design_ext_section(L) -> None:
+    """Threshold blocking, matched tuples and matched pairs with noncompliance (course lectures 18-19)."""
+    with st.expander(L("dx.title")):
+        st.caption(L("dx.intro"))
+        c = st.columns(3)
+        reps = int(c[0].number_input(L("dx.reps"), 20, 5000, 200, 20, key="dx_reps"))
+        seed = int(c[1].number_input(L("dx.seed"), 0, 10 ** 6, 0, 1, key="dx_seed"))
+        if not c[2].toggle(L("dx.run"), False, key="dx_run"):
+            st.caption(L("dx.validation"))
+            references_caption("design_extensions")
+            return
+        try:
+            st.markdown(f"**{L('dx.block_title')}**")
+            st.caption(L("dx.block_intro"))
+            c = st.columns(3)
+            n = int(c[0].number_input(L("dx.n"), 12, 600, 120, 6, key="dx_bn"))
+            dim = int(c[1].number_input(L("dx.dim"), 1, 5, 2, 1, key="dx_dim"))
+            clustered = c[2].checkbox(L("dx.clustered"), True, key="dx_clu", help=L("dx.clustered_help"))
+            with st.spinner(L("dx.running")):
+                _dx_table(_dx_blocking(n - n % 2, dim, reps, clustered, seed), L)
+            st.caption(L("dx.block_caption"))
+            st.markdown(f"**{L('dx.tuple_title')}**")
+            st.caption(L("dx.tuple_intro"))
+            c = st.columns(4)
+            nt = int(c[0].number_input(L("dx.n"), 32, 4000, 400, 8, key="dx_tn"))
+            main = c[1].number_input(L("dx.main"), -3.0, 3.0, 0.3, 0.1, key="dx_main")
+            inter = c[2].number_input(L("dx.interaction"), -3.0, 3.0, 0.2, 0.1, key="dx_inter")
+            het = c[3].number_input(L("dx.het"), -3.0, 3.0, 0.5, 0.1, key="dx_het", help=L("dx.het_help"))
+            with st.spinner(L("dx.running")):
+                _dx_table(_dx_tuples(nt - nt % 8, reps, main, inter, het, seed), L)
+            st.caption(L("dx.tuple_caption"))
+            st.markdown(f"**{L('dx.comp_title')}**")
+            st.caption(L("dx.comp_intro"))
+            c = st.columns(3)
+            npairs = int(c[0].number_input(L("dx.pairs"), 10, 5000, 200, 10, key="dx_cp"))
+            share = c[1].number_input(L("dx.share"), 0.05, 1.0, 0.6, 0.05, key="dx_share")
+            gamma = c[2].number_input(L("dx.gamma"), -3.0, 3.0, 1.5, 0.1, key="dx_gamma", help=L("dx.gamma_help"))
+            with st.spinner(L("dx.running")):
+                _dx_table(_dx_compliance(npairs, reps, share, gamma, seed), L)
+            st.caption(L("dx.comp_caption"))
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+        st.caption(L("dx.validation"))
+        references_caption("design_extensions")
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
 def _contagion_example(cfg: ctg.ContagionConfig, zeta_max: float):
     zetas = tuple(round(zeta_max * k / 4, 4) for k in range(5))
     return ctg.contagion_truth(cfg), *ctg.contagion_estimates(ctg.contagion_data(cfg), zetas)
@@ -826,6 +899,111 @@ def _contagion_section(L) -> None:
         st.caption(L("cont.sens_caption"))
         st.caption(L("cont.validation"))
         references_caption("contagion")
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def _attrition_example(cfg: attr.AttritionConfig, permutations: int):
+    df = attr.attrition_world(cfg)
+    summary, tests = attr.attrition_tests(df["d"], df["y0"], df["r"], permutations=permutations, seed=cfg.seed)
+    return attr.attrition_truth(cfg), summary, tests, attr.respondent_estimate(df["d"], df["y1"], df["r"])
+
+
+def _attrition_section(L) -> None:
+    """Testing attrition bias with a baseline outcome (course lecture 23)."""
+    with st.expander(L("attr.title")):
+        st.caption(L("attr.intro"))
+        preset = st.selectbox(L("attr.preset"), list(attr.PRESETS), format_func=lambda s: L(f"attr.preset.{s}"),
+                              key="attr_preset")
+        p = attr.PRESETS[preset]
+        c = st.columns(4)
+        cfg = attr.AttritionConfig(
+            n=int(c[0].number_input(L("attr.n"), 100, 50000, 2000, 100, key=f"attr_n")),
+            rate_control=c[1].number_input(L("attr.rate_control"), 0.05, 0.99, p["rate_control"], 0.05,
+                                           key=f"attr_r0_{preset}"),
+            rate_treated=c[2].number_input(L("attr.rate_treated"), 0.05, 0.99, p["rate_treated"], 0.05,
+                                           key=f"attr_r1_{preset}"),
+            sel_control=c[3].number_input(L("attr.sel_control"), -3.0, 3.0, p["sel_control"], 0.1,
+                                          key=f"attr_s0_{preset}", help=L("attr.sel_help")),
+            sel_treated=c[0].number_input(L("attr.sel_treated"), -3.0, 3.0, p["sel_treated"], 0.1,
+                                          key=f"attr_s1_{preset}", help=L("attr.sel_help")),
+            effect=c[1].number_input(L("attr.effect"), -3.0, 3.0, 0.3, 0.1, key="attr_effect"),
+            heterogeneity=c[2].number_input(L("attr.heterogeneity"), -3.0, 3.0, 0.3, 0.1, key="attr_het",
+                                            help=L("attr.heterogeneity_help")),
+            seed=int(c[3].number_input(L("attr.seed"), 0, 10 ** 6, 42, 1, key="attr_seed")))
+        perms = int(c[0].number_input(L("attr.permutations"), 99, 4999, 499, 100, key="attr_perm"))
+        try:
+            with st.spinner(L("attr.running")):
+                truth, summary, tests, est = _attrition_example(cfg, perms)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        st.markdown(f"**{L('attr.cells_title')}**")
+        st.dataframe(summary.rename(columns={k: L(f"attr.col.{k}") for k in summary.columns}).round(4),
+                     width="stretch", hide_index=True)
+        st.markdown(f"**{L('attr.tests_title')}**")
+        t = tests.assign(test=[L(f"attr.test.{k}") for k in tests["test"]])
+        st.dataframe(t.rename(columns={k: L(f"attr.col.{k}") for k in t.columns}).round(4), width="stretch",
+                     hide_index=True)
+        st.caption(F("attr.estimate", est=est["estimate"], lo=est["ci_low"], hi=est["ci_high"],
+                     ate_r=truth["ate_r"], ate=truth["ate"]))
+        st.caption(L(f"attr.preset_note.{preset}"))
+        st.caption(L("attr.validation"))
+        references_caption("attrition")
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def _admin_example(cfg: adm.AdminConfig, rho_max: float):
+    pop, rec = adm.admin_world(cfg)
+    rhos = tuple(round(rho_max * k / 10, 4) for k in range(11))
+    naive, table = adm.admin_estimates(rec, rhos)
+    return adm.admin_truth(cfg), adm.rho_from_benchmark(pop), naive, table, len(rec)
+
+
+def _admin_section(L) -> None:
+    """Selection into administrative data (course lecture 23)."""
+    with st.expander(L("admin.title")):
+        st.caption(L("admin.intro"))
+        c = st.columns(4)
+        cfg = adm.AdminConfig(
+            encounters=int(c[0].number_input(L("admin.encounters"), 1000, 1_000_000, 100_000, 10_000,
+                                             key="admin_n")),
+            minority_share=c[1].number_input(L("admin.minority_share"), 0.05, 0.95, 0.4, 0.05, key="admin_pi"),
+            stop_rate=c[2].number_input(L("admin.stop_rate"), 0.01, 0.9, 0.2, 0.01, key="admin_s0"),
+            racial_stop_rate=c[3].number_input(L("admin.racial_stop_rate"), 0.0, 0.9, 0.1, 0.01, key="admin_sr",
+                                               help=L("admin.racial_stop_rate_help")),
+            force_as_white=c[0].number_input(L("admin.force_as_white"), 0.01, 0.99, 0.30, 0.01, key="admin_f0"),
+            force_as_minority=c[1].number_input(L("admin.force_as_minority"), 0.01, 0.99, 0.36, 0.01,
+                                                key="admin_f1"),
+            force_racial=c[2].number_input(L("admin.force_racial"), 0.01, 0.99, 0.12, 0.01, key="admin_fr",
+                                           help=L("admin.force_racial_help")),
+            seed=int(c[3].number_input(L("admin.seed"), 0, 10 ** 6, 42, 1, key="admin_seed")))
+        rho_max = c[0].number_input(L("admin.rho_max"), 0.05, 0.95, 0.5, 0.05, key="admin_rmax")
+        try:
+            with st.spinner(L("admin.running")):
+                truth, rho_b, naive, table, n_rec = _admin_example(cfg, rho_max)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        st.caption(F("admin.naive", n=n_rec, m1=naive["m1"], m0=naive["m0"], est=naive["estimate"],
+                     lo=naive["ci_low"], hi=naive["ci_high"]))
+        fig = go.Figure()
+        fig.add_trace(go.Scatter(x=list(table["rho"]) + list(table["rho"])[::-1],
+                                 y=list(table["ate_high"]) + list(table["ate_low"])[::-1], fill="toself",
+                                 line=dict(width=0), fillcolor="rgba(214,39,40,0.15)", name=L("admin.chart.ate")))
+        fig.add_trace(go.Scatter(x=table["rho"], y=table["att"], mode="lines+markers", name=L("admin.chart.att"),
+                                 line=dict(color="#1f77b4")))
+        fig.add_hline(y=naive["estimate"], line_dash="dash", line_color="#7f7f7f",
+                      annotation_text=L("admin.chart.naive"))
+        fig.add_vline(x=truth["rho"], line_dash="dot", line_color="#2ca02c", annotation_text=L("admin.chart.rho"))
+        fig.update_layout(xaxis_title=L("admin.chart.x"), yaxis_title=L("admin.chart.y"), height=380,
+                          legend=dict(orientation="h", y=-0.25), margin=dict(t=20))
+        st.plotly_chart(fig, width="stretch")
+        st.dataframe(table.rename(columns={k: L(f"admin.col.{k}") for k in table.columns}).round(4),
+                     width="stretch", hide_index=True)
+        st.caption(F("admin.truth", rho=truth["rho"], rho_b=rho_b, att=truth["att"], atc=truth["atc"],
+                     ate=truth["ate"]))
+        st.caption(L("admin.validation"))
+        references_caption("admin_records")
 
 
 @st.cache_data(show_spinner=False, max_entries=8)
@@ -1662,10 +1840,13 @@ def _plots(method: str, result: MethodResult, state: dict, L) -> None:
         _design_section(L)
         _factorial_section(L)
         _cluster_pairs_section(L)
+        _design_ext_section(L)
         _interference_section(L)
         _spatial_section(L)
         _contagion_section(L)
         _missing_section(L)
+        _attrition_section(L)
+        _admin_section(L)
     elif method == "matching":
         c1, c2 = st.columns(2)
         ps = d["propensity"]
