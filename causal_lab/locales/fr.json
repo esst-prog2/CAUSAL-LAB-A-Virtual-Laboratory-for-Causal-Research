@@ -1790,6 +1790,7 @@
   "err.imputation_no_treated": "L'estimateur par imputation demande des unités traitées observées au moins une fois sans traitement, et des observations non traitées.",
   "err.didm_no_switchers": "DID_M demande, à une période donnée, des unités qui commencent le traitement et des unités encore non traitées.",
   "staggered.estimators_note": "DID_M estime l'effet dans la période du basculement seulement : il diffère des ATT ci-dessus quand les effets croissent avec le temps. L'ET de l'imputation est conservatrice quand les effets diffèrent entre unités (BJS 2024) : sur des mondes simulés, elle a couvert 94 % avec des effets égaux et 100 % avec des effets inégaux. Les ET par bootstrap des unités du contrôle synthétique généralisé et de la complétion de matrice gardent r et la pénalité fixes et ignorent l'erreur des facteurs estimés : sur 200 mondes simulés où les unités traitées sont plus chargées sur des facteurs communs, elles ont couvert 78 % et 20,5 % (imputation : 17 %).",
+  "staggered.factor_run_large": "Ajouter le contrôle synthétique généralisé et la complétion de matrice pour ces {n:,} unités-périodes (leur bootstrap de 200 tirages réestime chaque modèle à chaque tirage : environ une demi-minute à 60 000 unités-périodes, une minute ou plus à 120 000)",
   "bounds.manski_title": "Ce que disent les données seules : bornes de Manski sur l'ATE",
   "bounds.col.assumption": "hypothèse",
   "bounds.col.lower": "borne inférieure",

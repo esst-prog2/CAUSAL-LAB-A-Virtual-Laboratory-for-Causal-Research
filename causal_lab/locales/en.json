@@ -1790,6 +1790,7 @@
   "err.imputation_no_treated": "The imputation estimator needs treated units observed untreated at least once, and untreated observations.",
   "err.didm_no_switchers": "DID_M needs, in some period, units that start treatment and units still untreated.",
   "staggered.estimators_note": "DID_M estimates the effect in the period of switching only, so it differs from the ATTs above when effects grow over time. The imputation SE is conservative when effects differ across units (BJS 2024): on simulated worlds it covered 94% with equal effects and 100% with unequal ones. The unit-bootstrap SEs of the generalized synthetic control and matrix completion keep r and the penalty fixed and miss the error of the estimated factors: on 200 simulated worlds where the treated units load more on common factors they covered 78% and 20.5% (imputation: 17%).",
+  "staggered.factor_run_large": "Add the generalized synthetic control and matrix completion for these {n:,} unit-periods (their 200-draw bootstrap refits each model in every draw: about half a minute at 60,000 unit-periods, a minute or more at 120,000)",
   "bounds.manski_title": "What the data alone say: Manski bounds on the ATE",
   "bounds.col.assumption": "assumption",
   "bounds.col.lower": "lower bound",

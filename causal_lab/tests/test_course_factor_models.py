@@ -142,3 +142,28 @@ def test_staggered_matrix_completion_without_factors_is_the_imputation_estimator
     # is then exactly the imputation estimator.
     assert result["mc"].rank == 0 and result["mc"].att == pytest.approx(twfe, abs=1e-7)
     assert result["gsynth"].rank == 0
+
+
+def test_a_large_staggered_panel_waits_for_a_toggle():
+    """Regression (page load times, 2026-12-20): on the largest virtual world
+    the factor models' bootstrap took most of the estimation page's three
+    minutes; above FACTOR_AUTO_CELLS unit-periods it now runs only when asked."""
+    from pathlib import Path
+    from streamlit.testing.v1 import AppTest
+    from utils.i18n import t
+    at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=600).run()
+    at.sidebar.radio(key="page").set_value("virtual_lab").run()
+    at.number_input(key="world_n_units").set_value(520)
+    at.number_input(key="world_n_periods").set_value(60).run()
+    at.checkbox(key="world_staggered").check().run()
+    next(b for b in at.button if b.label == t("virtual.generate", "en")).click().run()
+    at.sidebar.radio(key="page").set_value("estimation").run()
+    assert not at.exception, [e.message for e in at.exception]
+
+    def gsynth_shown():
+        return any("Generalized synthetic control" in str(v) for df in at.dataframe for v in df.value.to_numpy().ravel())
+    assert not at.toggle(key="factor_large").value
+    assert not gsynth_shown()
+    at.toggle(key="factor_large").set_value(True).run()
+    assert not at.exception, [e.message for e in at.exception]
+    assert gsynth_shown()

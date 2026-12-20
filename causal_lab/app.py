@@ -199,6 +199,12 @@ def cached_did_m(df: pd.DataFrame):
     return did_m(df)
 
 
+# The factor models' 200-draw unit bootstrap refits matrix completion by
+# iteration in every draw: about 17 s at 30,000 unit-periods, 31 s at 60,000
+# and a minute or more at 120,000 (2026-12-20). Above this size they wait for a toggle.
+FACTOR_AUTO_CELLS = 30_000
+
+
 @st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
 def cached_factor_staggered(df: pd.DataFrame):
     return factor_staggered(df)
@@ -1442,11 +1448,13 @@ elif page == "estimation":
                         rows.append(build(fn(df)))
                     except LocalizedError as exc:
                         st.caption(error_text(exc))
-                try:
-                    factor_rows = cached_factor_staggered(df)
-                except LocalizedError as exc:
-                    factor_rows = {}
-                    st.caption(error_text(exc))
+                factor_rows = {}
+                if len(df) <= FACTOR_AUTO_CELLS or st.toggle(F("staggered.factor_run_large", n=len(df)),
+                                                             key="factor_large"):
+                    try:
+                        factor_rows = cached_factor_staggered(df)
+                    except LocalizedError as exc:
+                        st.caption(error_text(exc))
                 rows.extend(factor_row(name, r) for name, r in factor_rows.items())
                 st.markdown(f"**{L('tbl.title')}**")
                 st.dataframe(estimates_frame(rows, L), width="stretch", hide_index=True)
