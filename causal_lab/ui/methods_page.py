@@ -36,6 +36,7 @@ from estimators import cluster_small_sample as css
 from estimators import intensive_margin as imarg
 from estimators import matching_inference as minf
 from estimators import mechanism_tests as mech
+from estimators import intermediate_outcome as iot
 from estimators import double_sampling as dsamp
 from estimators import dml_biases as dmlb
 from estimators import iv_exclusion as ivx
@@ -1196,6 +1197,54 @@ def _mdes_section(L) -> None:
             st.caption(L("mdes.study_caption"))
         st.caption(L("mdes.validation"))
         references_caption("mediation_designs")
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def _iot_example(cfg: iot.MediatorWorldConfig):
+    return iot.experiments(cfg), iot.truth(cfg)
+
+
+@st.cache_data(show_spinner=False, max_entries=4)
+def _iot_study(cfg: iot.MediatorWorldConfig):
+    return iot.study(cfg, reps=300)
+
+
+def _iot_section(L) -> None:
+    """The intermediate outcome test: gamma-hat = 0 does not rule out a mechanism (course lectures 20, 24)."""
+    with st.expander(L("iot.title")):
+        st.caption(L("iot.intro"))
+        c = st.columns(4)
+        cfg = iot.MediatorWorldConfig(
+            n=int(c[0].number_input(L("iot.n"), 20, 200_000, 2000, 100, key="iot_n")),
+            pi_up=c[1].number_input(L("iot.pi_up"), 0.0, 1.0, 0.3, 0.05, key="iot_up"),
+            pi_down=c[2].number_input(L("iot.pi_down"), 0.0, 1.0, 0.3, 0.05, key="iot_down"),
+            pi_always=c[3].number_input(L("iot.pi_always"), 0.0, 1.0, 0.2, 0.05, key="iot_always"),
+            kappa_up=c[0].number_input(L("iot.kappa_up"), -5.0, 5.0, 1.0, 0.1, key="iot_ku"),
+            kappa_down=c[1].number_input(L("iot.kappa_down"), -5.0, 5.0, -1.0, 0.1, key="iot_kd"),
+            kappa_other=c[2].number_input(L("iot.kappa_other"), -5.0, 5.0, 0.0, 0.1, key="iot_ko"),
+            theta=c[3].number_input(L("iot.theta"), -5.0, 5.0, 0.5, 0.1, key="iot_theta"),
+            seed=int(c[0].number_input(L("iot.seed"), 0, 10 ** 6, 42, 1, key="iot_seed")))
+        try:
+            e, tr = _iot_example(cfg)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        table = pd.DataFrame({
+            L("iot.col.quantity"): [L(f"iot.q.{k}") for k in ("gamma", "beta", "product", "total")],
+            L("iot.col.estimate"): [e["gamma"], e["beta"], e["product"], e["total"]],
+            L("iot.col.se"): [e["gamma_se"], e["beta_se"], e["product_se"], e["total_se"]],
+            L("iot.col.truth"): [tr["gamma"], tr["beta"], tr["product"], cfg.theta + tr["acme"]]})
+        st.dataframe(table.round(4), width="stretch", hide_index=True)
+        st.caption(F("iot.caption", p=e["gamma_p"], acme=tr["acme"], product=tr["product"]))
+        if st.toggle(L("iot.run_study"), key="iot_run"):
+            with st.spinner(L("iot.running")):
+                s = _iot_study(cfg)
+            s = s.assign(scenario=[L(f"iot.scenario.{v}") for v in s["scenario"]])
+            st.dataframe(s.rename(columns={k: L(f"iot.col.{k}") for k in s.columns}).round(3), width="stretch",
+                         hide_index=True)
+            st.caption(L("iot.study_caption"))
+        st.caption(L("iot.validation"))
+        references_caption("intermediate_outcome")
 
 
 @st.cache_data(show_spinner=False, max_entries=8)
@@ -2499,6 +2548,7 @@ def _plots(method: str, result: MethodResult, state: dict, L) -> None:
         _mediation_section(L)
         _mech_section(L)
         _mdes_section(L)
+        _iot_section(L)
         _design_section(L)
         _factorial_section(L)
         _cluster_pairs_section(L)

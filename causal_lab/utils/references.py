@@ -794,6 +794,7 @@ METHOD_REFERENCES: dict[str, tuple[str, ...]] = {
     "matched_did": ("daw_hatfield_2018",),
     "did_bracketing": ("ye_keele_hasegawa_small_2024",),
     "did_continuous": ("callaway_goodman_bacon_santanna_2026",),
+    "intermediate_outcome": ("imai_keele_yamamoto_2010", "imai_tingley_yamamoto_2013"),
     "bacon_att": ("goodman_bacon_2021", "dechaisemartin_dhaultfoeuille_2020"),
     "sate_pate": ("imbens_rubin_2015:ch. 6", "samii_aronow_2012", "freedman_2008", "aronow_green_lee_2014", "lin_2013"),
     "judge_iv": ("goldsmith_pinkham_hull_kolesar_2025", "angrist_imbens_krueger_1999"),

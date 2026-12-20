@@ -200,6 +200,12 @@ def mc_cv(y: np.ndarray, observed: np.ndarray, folds: int = CV_FOLDS, n_lambda: 
         train = observed & ~held
         # Every row and column keeps a training cell, so the fixed effects stay identified.
         held &= train.any(axis=0)[None, :] & train.any(axis=1)[:, None]
+        if not held.any():                             # small panel: hold out one cell instead
+            eligible = observed & (observed.sum(axis=0) > 1)[None, :] & (observed.sum(axis=1) > 1)[:, None]
+            if not eligible.any():
+                raise LocalizedError("err.mc_cv_small")
+            held = np.zeros_like(observed)
+            held.flat[rng.choice(np.flatnonzero(eligible))] = True
         splits.append((observed & ~held, held))
     starts = [None] * folds
     loss = np.full(n_lambda, np.nan)

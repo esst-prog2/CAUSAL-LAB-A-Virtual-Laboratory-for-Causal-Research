@@ -69,6 +69,7 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 20 | Mediation (ACME, ANDE, ACDE by sequential g-estimation, Baron-Kenny/Sobel, rho sensitivity) | **done 2026-12-15** | `estimators/mediation.py`, `tests/test_course_mediation.py`; expander on the RCT page |
 | 20 | Testing the sharp null of full mediation with the instrument-validity inequalities, and sharp lower bounds on the share of never- and always-takers with a direct effect (Kwon & Roth 2026) | **done 2026-12-19** | `estimators/mechanism_tests.py`, `tests/test_course_mechanism_tests.py`; expander on the RCT page |
 | 20 | Experimental designs for mechanisms: why two separate experiments do not identify the ACME, the parallel design (no interaction) and the crossover design (no carry-over) (Imai, Tingley & Yamamoto 2013; Imai, Keele, Tingley & Yamamoto 2011) | **done 2026-12-19** | `estimators/mediation_designs.py`, `tests/test_course_mediation_designs.py`; expander on the RCT page |
+| 20, 24 | The intermediate outcome test: gamma = pi_up - pi_down, the stratum decomposition of the ACME, why gamma-hat = 0 does not rule out the mechanism, and the effect-homogeneity restriction behind ACME = gamma x beta | **done 2026-12-20** | `estimators/intermediate_outcome.py`, `tests/test_course_intermediate_outcome.py`; expander on the RCT page. Blackwell et al. (2024), cited in the lecture, is not on Crossref and is not cited |
 | 21 | Interference: exposure mapping on a known network (Horvitz-Thompson, Hajek, Aronow-Samii variance), two-stage randomization (Hudgens-Halloran direct, indirect, total, overall effects) | **done 2026-12-15** | `estimators/interference.py`, `tests/test_course_interference.py`; simulated experiments on the RCT page. Spatial interference and contagion added 2026-12-17 (next rows) |
 | 21 | Contagion in a placebo-controlled design (Nickerson 2008): direct and secondary effects, S / T, the no-placebo comparison, the naive peer regression (Manski 1993), sensitivity of the contagion effect to other paths (Imai & Jiang 2020) | **done 2026-12-17** | `estimators/contagion.py`, `tests/test_course_contagion.py`; expander on the RCT page |
 | 21 | Spatial interference: AME(d) of Wang, Samii, Chang & Aronow (2025), Horvitz-Thompson and Hajek on circle averages, spatial HAC SEs, sharp-null band | **done 2026-12-17** | `estimators/spatial_interference.py`, `tests/test_course_spatial_missing.py`; expander on the RCT page |
@@ -140,6 +141,28 @@ The identity holds to 1e-10 on every panel tested; TWFE equals an OLS
 regression with unit and period dummies; ΔATT and VWCT equal their hand
 derivations (3.5 x growth x the later-vs-earlier weight; trend x (5, 3, -3.5)
 x the weights of the three affected 2x2s).
+
+A second item was only touched on: the intermediate outcome test of lecture
+20. It is now its own expander on the RCT page. 1000 draws of 2000 units per
+experiment (T randomized; M randomized at T = 0):
+
+| Case | gamma | true ACME | gamma x beta | test rejects gamma = 0 | product CI covers ACME |
+|---|---|---|---|---|---|
+| T moves M up for 30%, down for 30%, opposite M -> Y effects | 0 | 0.6 | 0 | 3.9% | 0.0% |
+| same M -> Y effect for everyone | 0.3 | 0.3 | 0.3 | 100% | 95.1% |
+| units moved up respond more (2 against 0.5) | 0.4 | 0.8 | 0.44 | 100% | 0.0% |
+| T moves M, M does nothing | 0.3 | 0 | 0 | 100% | 95.0% |
+
+The review's pen-and-paper exercises are tests now
+(`tests/test_course_review_exercises.py`): the synthetic control toy of
+lecture 14 (exact weights 1/2, 1/2, 0; none for the shifted unit) and the
+4 x 3 completion of lecture 15 (GSynth with one factor fills in 12 and 4, the
+rank-one answer; the additive model and matrix completion with its
+cross-validated penalty give 8.25 and 5.25). Writing that test found a bug:
+matrix completion crashed with a raw ValueError when no cross-validation fold
+held out a cell (tiny panels). A fold now holds out one eligible cell, and the
+estimator refuses with a message when none exists; results on larger panels
+are unchanged (the extra draw happens only in that case).
 
 ### Fourth coverage pass: recurring phrases, 2026-12-19
 
