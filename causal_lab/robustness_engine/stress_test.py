@@ -28,7 +28,8 @@ import pandas as pd
 import statsmodels.formula.api as smf
 from scipy import sparse, stats
 
-from estimators.did import nested_fe_factor, two_way_within as _two_way_within
+from estimators.did import (_nested_factor, nested_fe_factor, twfe_cluster_block, twfe_residuals,
+                           two_way_within as _two_way_within)
 from robustness_engine.neighbourhood import adjacent_control_ids
 from utils.i18n import Msg
 
@@ -110,8 +111,12 @@ def _wild_bootstrap_wald_p(y: np.ndarray, leads: np.ndarray, unit_codes: np.ndar
         """Clustered Wald statistic for each column of y_within (n x m)."""
         t = x.T @ y_within                                         # q x m
         e = y_within - x @ np.linalg.solve(xtx, t)
-        scores = np.stack([unit_ind.T @ (x[:, [j]] * e) for j in range(x.shape[1])])   # q x G x m
-        meat = np.einsum("jgm,kgm->mjk", scores, scores)
+        # Cluster scores x_i e_i summed by unit, every draw at once (G x m x q),
+        # then meat = S'S per draw as a batched product.
+        q, m = x.shape[1], e.shape[1]
+        products = (e[:, :, None] * x[:, None, :]).reshape(len(e), m * q)
+        scores = (unit_ind.T @ products).reshape(-1, m, q)
+        meat = scores.transpose(1, 2, 0) @ scores.transpose(1, 0, 2)
         # W = b' V^-1 b with V = xtx^-1 meat xtx^-1 and b = xtx^-1 t, so W = t' meat^-1 t.
         return np.einsum("jm,mj->m", t, np.linalg.solve(meat, t.T[:, :, None])[:, :, 0])
 
@@ -166,13 +171,16 @@ def _check_serial_correlation(df: pd.DataFrame, outcome_col, unit_col, time_col,
     # exactly opposite, and the -1/(T-1) correction turns that into rho = 1.
     if df[time_col].nunique() < 3:
         return CheckResult("Serial Correlation", NOT_APPLICABLE, Msg("stress.serial.not_enough"))
-    data = df.sort_values([unit_col, time_col]).reset_index(drop=True)
-    units, periods = data[unit_col].copy(), data[time_col].copy()
-    data[unit_col] = data[unit_col].astype("category")
-    data[time_col] = data[time_col].astype("category")
-    formula = f"{outcome_col} ~ {treatment_col} + C({unit_col}) + C({time_col})"
+    # Rows the regression cannot use are left out, as statsmodels would drop them.
+    data = (df.dropna(subset=[outcome_col, treatment_col, unit_col, time_col])
+            .sort_values([unit_col, time_col]).reset_index(drop=True))
+    units, periods = data[unit_col], data[time_col]
+    # Residuals of Y on D and unit and period dummies, by Frisch-Waugh-Lovell
+    # (estimators.did.twfe_residuals) rather than a dense regression with one
+    # dummy per unit: the same projection.
     try:
-        resid = smf.ols(formula, data=data).fit().resid.values
+        resid = twfe_residuals(data[outcome_col].to_numpy(float), data[[treatment_col]].to_numpy(float),
+                               pd.factorize(units)[0], pd.factorize(periods, sort=True)[0])
     except NUMERICAL_ERRORS as exc:
         return CheckResult("Serial Correlation", NOT_APPLICABLE, Msg("stress.error", error=str(exc)))
 
@@ -239,15 +247,9 @@ def _check_spillovers(df: pd.DataFrame, outcome_col, unit_col, time_col,
         return CheckResult("Spillovers", NOT_APPLICABLE, Msg("stress.spillovers.too_few"))
 
     controls["adj_post"] = controls["adjacent"] * (controls[time_col] >= treatment_period).astype(int)
-    controls[unit_col] = controls[unit_col].astype("category")
-    controls[time_col] = controls[time_col].astype("category")
+    controls = controls.dropna(subset=[outcome_col])
     try:
-        fitted = smf.ols(f"{outcome_col} ~ adj_post + C({unit_col}) + C({time_col})",
-                         data=controls).fit(cov_type="cluster",
-                                            cov_kwds={"groups": controls[unit_col]})
-        effect = float(fitted.params["adj_post"])
-        # Same small-sample correction as the DiD: unit dummies not counted in K.
-        se = float(fitted.bse["adj_post"]) * nested_fe_factor(controls, fitted, unit_col, unit_col)
+        effect, se = _adjacent_effect(controls, outcome_col, unit_col, time_col)
         p_value = float(2 * stats.norm.sf(abs(effect / se)))
     except NUMERICAL_ERRORS as exc:
         return CheckResult("Spillovers", NOT_APPLICABLE, Msg("stress.error", error=str(exc)))
@@ -257,6 +259,26 @@ def _check_spillovers(df: pd.DataFrame, outcome_col, unit_col, time_col,
                            statistic=effect, p_value=p_value)
     return CheckResult("Spillovers", "PASS", Msg("stress.spillovers.pass", effect=effect, p=p_value),
                        statistic=effect, p_value=p_value)
+
+
+def _adjacent_effect(controls: pd.DataFrame, outcome_col, unit_col, time_col) -> tuple[float, float]:
+    """Coefficient on adj_post in Y ~ adj_post + unit + period dummies and its
+    unit-clustered SE with the DiD's small-sample correction (unit dummies not
+    counted in K), by Frisch-Waugh-Lovell as the DiD; statsmodels' dense fit
+    when the design is collinear, so its pseudo-inverse solution is kept."""
+    unit = pd.factorize(controls[unit_col])[0]
+    coef, vcov, n, k, full_rank = twfe_cluster_block(
+        controls[outcome_col].to_numpy(float), controls[["adj_post"]].to_numpy(float), unit,
+        pd.factorize(controls[time_col], sort=True)[0], unit)
+    if full_rank:
+        return float(coef[0]), float(np.sqrt(vcov[0, 0])) * _nested_factor(controls, n, k, unit_col, unit_col)
+    data = controls.copy()
+    data[unit_col] = data[unit_col].astype("category")
+    data[time_col] = data[time_col].astype("category")
+    fitted = smf.ols(f"{outcome_col} ~ adj_post + C({unit_col}) + C({time_col})",
+                     data=data).fit(cov_type="cluster", cov_kwds={"groups": data[unit_col]})
+    return (float(fitted.params["adj_post"]),
+            float(fitted.bse["adj_post"]) * nested_fe_factor(data, fitted, unit_col, unit_col))
 
 
 def _check_heterogeneous_effects(df: pd.DataFrame, outcome_col, unit_col, time_col,

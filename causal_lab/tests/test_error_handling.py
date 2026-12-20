@@ -54,11 +54,14 @@ def test_upload_rejects_columns_the_estimators_cannot_use():
 
 def test_a_regression_that_cannot_be_computed_is_na_and_a_bug_is_not_hidden():
     # Before: any exception became a WARNING, i.e. counted as a threat.
-    # Parallel Trends runs its own bootstrap instead of smf.ols, so both are patched.
+    # Parallel Trends runs its own bootstrap instead of smf.ols, and Serial
+    # Correlation and Spillovers their Frisch-Waugh-Lovell fits, so all are patched.
     df = _world()
     singular = np.linalg.LinAlgError("Singular matrix")
     with patch.object(stress.smf, "ols", side_effect=singular), \
-            patch.object(stress, "_wild_bootstrap_wald_p", side_effect=singular):
+            patch.object(stress, "_wild_bootstrap_wald_p", side_effect=singular), \
+            patch.object(stress, "twfe_residuals", side_effect=singular), \
+            patch.object(stress, "_adjacent_effect", side_effect=singular):
         report = stress.run_stress_test(df, treatment_period=4, ids_encode_neighbourhood=True)
     for name in ("Parallel Trends", "Anticipation", "Spillovers", "Serial Correlation"):
         check = next(c for c in report.checks if c.name == name)
@@ -67,6 +70,9 @@ def test_a_regression_that_cannot_be_computed_is_na_and_a_bug_is_not_hidden():
         _raises(TypeError, stress.run_stress_test, df, treatment_period=4, ids_encode_neighbourhood=True)
     with patch.object(stress.smf, "ols", side_effect=TypeError("a programming error")):
         _raises(TypeError, stress.run_stress_test, df, treatment_period=4, ids_encode_neighbourhood=True)
+    for name in ("twfe_residuals", "_adjacent_effect"):
+        with patch.object(stress, name, side_effect=TypeError("a programming error")):
+            _raises(TypeError, stress.run_stress_test, df, treatment_period=4, ids_encode_neighbourhood=True)
 
 
 def test_leave_one_out_skips_only_units_whose_removal_removes_the_treatment():

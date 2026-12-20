@@ -109,3 +109,42 @@ def test_soft_thresholding_matches_the_svd(shape):
         kept = np.maximum(s - threshold, 0.0)
         assert np.allclose(fm._shrink(z, threshold), (u * kept) @ vt, atol=1e-10)
     assert not fm._shrink(np.zeros(shape), 1.0).any()
+
+
+@pytest.mark.parametrize("seed", range(3))
+def test_stress_test_regressions_match_the_dense_fits(seed):
+    from estimators.did import twfe_residuals
+    from robustness_engine.stress_test import _adjacent_effect
+    df = _panel(seed, n_units=30, n_periods=7).sort_values(["unit", "period"]).reset_index(drop=True)
+    fitted, _ = _dense(df, "Y ~ D + C(unit) + C(period)", "unit")
+    resid = twfe_residuals(df["Y"].to_numpy(float), df[["D"]].to_numpy(float),
+                           pd.factorize(df["unit"])[0], pd.factorize(df["period"], sort=True)[0])
+    assert np.allclose(resid, fitted.resid.to_numpy(), atol=1e-10)
+    controls = df[df["treated_unit"] == 0].assign(adj_post=lambda d: ((d["unit"] % 3 == 0) & (d["period"] >= 3)).astype(int))
+    fitted, factor = _dense(controls, "Y ~ adj_post + C(unit) + C(period)", "unit")
+    effect, se = _adjacent_effect(controls, "Y", "unit", "period")
+    assert effect == pytest.approx(fitted.params["adj_post"], abs=1e-10)
+    assert se == pytest.approx(fitted.bse["adj_post"] * factor, rel=1e-9)
+
+
+def test_the_rank_shortcut_agrees_with_matrix_rank():
+    from estimators.did import _column_rank
+    rng = np.random.default_rng(0)
+    for trial in range(200):
+        n, k = int(rng.integers(5, 500)), int(rng.integers(1, 20))
+        r = int(rng.integers(0, k + 1))
+        x = rng.normal(size=(n, max(r, 1))) @ rng.normal(size=(max(r, 1), k)) if r else np.zeros((n, k))
+        x *= 10.0 ** int(rng.integers(-6, 6))
+        if trial % 4 == 0 and k > 1:
+            x[:, -1] = 3 * x[:, 0] + 1e-9 * x[:, 1]
+        assert _column_rank(x, x.T @ x) == np.linalg.matrix_rank(x)
+
+
+def test_serial_correlation_survives_a_missing_outcome():
+    # One missing outcome used to crash the check (IndexError): the residuals
+    # of the rows statsmodels kept no longer lined up with the unit ids.
+    from robustness_engine.stress_test import _check_serial_correlation
+    df = _panel(0, n_units=30, n_periods=6, drop=0)
+    df.loc[df.index[5], "Y"] = np.nan
+    result = _check_serial_correlation(df, "Y", "unit", "period", "D")
+    assert result.verdict in ("PASS", "WARNING") and np.isfinite(result.statistic)

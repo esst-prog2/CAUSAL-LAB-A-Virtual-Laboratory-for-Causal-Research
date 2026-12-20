@@ -267,7 +267,42 @@ def twfe_cluster_block(y: np.ndarray, d: np.ndarray, unit: np.ndarray, time: np.
     (when it has not, the pseudo-inverse solution may differ from the full
     regression's, so callers that must match it fall back to that)."""
     n = len(y)
-    n_units, n_periods = int(unit.max()) + 1, int(time.max()) + 1
+    n_units = int(unit.max()) + 1
+    within = _unit_demeaner(unit)
+    p = d.shape[1]
+    x = _within_design(d, time, within)
+    yt = within(y)
+    xtx = x.T @ x
+    xtx_inv = np.linalg.pinv(xtx)
+    coef = xtx_inv @ (x.T @ yt)
+    resid = yt - x @ coef
+    rank = _column_rank(x, xtx)
+    k = n_units + rank
+    g = int(cluster.max()) + 1
+    scores = np.zeros((g, x.shape[1]))
+    np.add.at(scores, cluster, x * resid[:, None])
+    v = xtx_inv @ (scores.T @ scores) @ xtx_inv
+    correction = g / (g - 1) * (n - 1) / (n - k) if g > 1 and n > k else np.nan
+    return coef[:p], v[:p, :p] * correction, n, k, rank == x.shape[1]
+
+
+def _column_rank(x: np.ndarray, gram: np.ndarray) -> int:
+    """np.linalg.matrix_rank(x), without its SVD of the tall n x k matrix when
+    the answer is certain: if the smallest eigenvalue of gram = x'x exceeds
+    1e-6 times the largest (computed to within about k eps times it), every
+    singular value of x exceeds 1e-3 s_max, far above matrix_rank's threshold
+    s_max max(n, k) eps, so x has full column rank. Otherwise matrix_rank."""
+    if x.shape[1] == 0:
+        return 0
+    eig = np.linalg.eigvalsh(gram)
+    if eig[-1] > 0 and eig[0] > 1e-6 * eig[-1]:
+        return x.shape[1]
+    return int(np.linalg.matrix_rank(x))
+
+
+def _unit_demeaner(unit: np.ndarray):
+    """v minus its unit means, for a vector or each column of a matrix."""
+    n_units = int(unit.max()) + 1
     counts = np.bincount(unit, minlength=n_units)
 
     def within(v: np.ndarray) -> np.ndarray:
@@ -276,24 +311,27 @@ def twfe_cluster_block(y: np.ndarray, d: np.ndarray, unit: np.ndarray, time: np.
         sums = np.zeros((n_units, v.shape[1]))
         np.add.at(sums, unit, v)
         return v - (sums / counts[:, None])[unit]
+    return within
 
+
+def _within_design(d: np.ndarray, time: np.ndarray, within) -> np.ndarray:
+    """The columns of d and the period dummies (period 0 the reference), demeaned within units."""
+    n, n_periods = len(time), int(time.max()) + 1
     periods = np.zeros((n, max(n_periods - 1, 0)))
     later = time > 0
     periods[np.flatnonzero(later), time[later] - 1] = 1.0
-    p = d.shape[1]
-    x = np.column_stack([within(d), within(periods)])
+    return np.column_stack([within(d), within(periods)])
+
+
+def twfe_residuals(y: np.ndarray, d: np.ndarray, unit: np.ndarray, time: np.ndarray) -> np.ndarray:
+    """Residuals of OLS of y on the columns of d, unit and period dummies, by
+    Frisch-Waugh-Lovell (see twfe_cluster_block). Residuals are the projection
+    of y off the column space, so they are the full regression's even when
+    the design is collinear."""
+    within = _unit_demeaner(unit)
+    x = _within_design(d, time, within)
     yt = within(y)
-    xtx_inv = np.linalg.pinv(x.T @ x)
-    coef = xtx_inv @ (x.T @ yt)
-    resid = yt - x @ coef
-    rank = int(np.linalg.matrix_rank(x))
-    k = n_units + rank
-    g = int(cluster.max()) + 1
-    scores = np.zeros((g, x.shape[1]))
-    np.add.at(scores, cluster, x * resid[:, None])
-    v = xtx_inv @ (scores.T @ scores) @ xtx_inv
-    correction = g / (g - 1) * (n - 1) / (n - k) if g > 1 and n > k else np.nan
-    return coef[:p], v[:p, :p] * correction, n, k, rank == x.shape[1]
+    return yt - x @ np.linalg.lstsq(x, yt, rcond=None)[0]
 
 
 def nested_fe_factor(data: pd.DataFrame, fitted, unit_col: str, cluster_var: str) -> float:
