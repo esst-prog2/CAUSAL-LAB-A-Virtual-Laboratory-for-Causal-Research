@@ -43,7 +43,7 @@ from sklearn.neighbors import NearestNeighbors
 from statsmodels.tools.sm_exceptions import PerfectSeparationError
 
 from estimators.common import (MethodResult, estimate_row, format_summary, normal_inference,
-                               require_binary, standardized_difference)
+                               require_binary, require_non_redundant, standardized_difference)
 from estimators.bounds import manski_bounds
 from estimators.dml import aipw
 from estimators.weighting import ato as overlap_ato, cem_att, cem_weights, entropy_att, overlap_weights
@@ -158,6 +158,10 @@ def estimate_matching(df: pd.DataFrame, outcome_col: str = "Y", treatment_col: s
     y = data[outcome_col].to_numpy(float)
     d = data[treatment_col].to_numpy(int)
     x = data[covariate_cols].to_numpy(float)
+    if (d == 1).sum() < 1 or len(data) < 4:            # e.g. a covariate missing everywhere
+        raise LocalizedError("err.rct_complete_arms", treated=int((d == 1).sum()), control=int((d == 0).sum()),
+                             rows=len(df), complete=len(data))
+    require_non_redundant(x, covariate_cols)
 
     t_idx, c_idx = np.flatnonzero(d == 1), np.flatnonzero(d == 0)
     if len(c_idx) < 2:

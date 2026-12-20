@@ -102,11 +102,12 @@ def validate_mapping(df: pd.DataFrame, method: str, mapping: dict) -> list[Msg]:
 
 
 def prepare_mapped_frame(df: pd.DataFrame, method: str, mapping: dict) -> tuple[pd.DataFrame, int]:
-    """Keep only the mapped columns and drop rows with a missing value
-    in any of them. Returns (clean frame, number of rows dropped)."""
+    """Keep only the mapped columns and drop rows with a missing or infinite
+    value in any of them (a CSV cell "inf" parses as infinity and no estimator
+    can use it). Returns (clean frame, number of rows dropped)."""
     columns: list[str] = []
     for role in METHOD_ROLES[method]:
         columns.extend(c for c in _as_list(mapping.get(role.key)) if c not in columns)
     subset = df[columns]
-    clean = subset.dropna().reset_index(drop=True)
+    clean = subset.replace([float("inf"), float("-inf")], float("nan")).dropna().reset_index(drop=True)
     return clean, len(subset) - len(clean)

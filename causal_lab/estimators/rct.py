@@ -108,6 +108,9 @@ def estimate_rct(df: pd.DataFrame, outcome_col: str = "Y", treatment_col: str = 
     y = data[outcome_col].astype(float)
     d = data[treatment_col].astype(int).rename("D")
     treated, control = data[d == 1], data[d == 0]
+    if len(treated) < 1 or len(control) < 1:          # e.g. a covariate missing everywhere
+        raise LocalizedError("err.rct_complete_arms", treated=len(treated), control=len(control),
+                             rows=len(df), complete=len(data))
 
     diff_means, diff_se = _ols_effect(y, d.to_frame())
 

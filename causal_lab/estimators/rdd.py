@@ -99,6 +99,8 @@ def ik_bandwidth(x: np.ndarray, y: np.ndarray, cutoff: float) -> float:
         raise LocalizedError("err.rdd_bandwidth_data")
     f_c = (in_l.sum() + in_r.sum()) / (2 * n * h1)
     var_l, var_r = np.var(y[in_l], ddof=1), np.var(y[in_r], ddof=1)
+    if not var_l + var_r > 0:                          # the optimal bandwidth would be 0 / 0
+        raise LocalizedError("err.rdd_constant_outcome", h=h1)
 
     # Step 2: third derivative from a global cubic with a jump, fit
     # between the medians of X on each side.
@@ -174,14 +176,22 @@ def rd_fit(x: np.ndarray, y: np.ndarray, cutoff: float, h: float, treatment: np.
     order p. deriv = 0 estimates the jump in the level; deriv = 1 the change
     in slope (kink design), as rdrobust's `deriv` argument."""
     b = h if b is None else b
+    if not (np.isfinite(h) and h > 0 and np.isfinite(b) and b > 0):
+        raise LocalizedError("err.rdd_bandwidth_positive")
     d = np.column_stack([y] if treatment is None else [y, treatment]).astype(float)
     below, above = x < cutoff, x >= cutoff
-    sides = [_side(x[below], d[below], cutoff, h, b, p), _side(x[above], d[above], cutoff, h, b, p)]
-    left, right = sides
-    n_left, n_right = left["n_h"], right["n_h"]
+    # Count before fitting: with too few points inside the kernel the local design is singular.
+    inside = np.abs(x - cutoff) < h                    # the points with a positive triangular weight
+    n_left, n_right = int((below & inside).sum()), int((above & inside).sum())
     if n_left < MIN_OBS_PER_SIDE or n_right < MIN_OBS_PER_SIDE:
         raise LocalizedError("err.rdd_bandwidth_sides", h=h, cutoff=cutoff, left=n_left, right=n_right,
                              minimum=MIN_OBS_PER_SIDE)
+    try:
+        sides = [_side(x[below], d[below], cutoff, h, b, p), _side(x[above], d[above], cutoff, h, b, p)]
+    except np.linalg.LinAlgError:                      # e.g. tied running-variable values inside the kernel
+        raise LocalizedError("err.rdd_singular", h=h, b=b) from None
+    left, right = sides
+    n_left, n_right = left["n_h"], right["n_h"]
     scale = math.factorial(deriv)                          # derivative = deriv! x coefficient
     jump = scale * (right["beta_p"][deriv] - left["beta_p"][deriv])    # per column: Y, and D if fuzzy
     jump_bc = scale * (right["beta_bc"][deriv] - left["beta_bc"][deriv])

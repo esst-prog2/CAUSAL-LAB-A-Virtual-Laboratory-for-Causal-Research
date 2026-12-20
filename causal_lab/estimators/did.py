@@ -35,7 +35,6 @@ from dataclasses import dataclass, field
 
 import numpy as np
 import pandas as pd
-import statsmodels.formula.api as smf
 from scipy import sparse, stats
 
 from utils.i18n import LocalizedError, Msg
@@ -98,13 +97,12 @@ def estimate_did(df: pd.DataFrame, outcome_col: str = "Y", treatment_col: str = 
     data[time_col] = data[time_col].astype("category")
 
     formula = f"{outcome_col} ~ {treatment_col} + C({unit_col}) + C({time_col})"
-    model = smf.ols(formula, data=data)
-
     cluster_var = cluster_col or unit_col
-    fitted = model.fit(cov_type="cluster", cov_kwds={"groups": data[cluster_var]})
-
-    beta = fitted.params[treatment_col]
-    se = fitted.bse[treatment_col] * nested_fe_factor(data, fitted, unit_col, cluster_var)
+    beta, cr1_se, n_obs, n_params = twfe_cluster(
+        data[outcome_col].to_numpy(float), data[treatment_col].to_numpy(float),
+        pd.factorize(data[unit_col])[0], pd.factorize(data[time_col], sort=True)[0],
+        pd.factorize(data[cluster_var])[0])
+    se = cr1_se * _nested_factor(data, n_obs, n_params, unit_col, cluster_var)
     n_clusters = int(data[cluster_var].nunique())
     dof = max(n_clusters - 1, 1)
     t_stat = beta / se
@@ -133,7 +131,7 @@ def estimate_did(df: pd.DataFrame, outcome_col: str = "Y", treatment_col: str = 
         p_value=float(p_value),
         ci_low=float(ci[0]),
         ci_high=float(ci[1]),
-        n_obs=int(fitted.nobs),
+        n_obs=int(n_obs),
         n_units=data[unit_col].nunique(),
         n_periods=data[time_col].nunique(),
         formula=formula,
@@ -245,13 +243,57 @@ def drop_singletons(data: pd.DataFrame, unit_col: str, time_col: str) -> pd.Data
         data = data[keep]
 
 
+def twfe_cluster(y: np.ndarray, d: np.ndarray, unit: np.ndarray, time: np.ndarray,
+                 cluster: np.ndarray) -> tuple[float, float, int, int]:
+    """Coefficient on d in OLS of y on d, unit and period dummies, and its
+    CR1 cluster-robust SE as statsmodels computes it (cov_type="cluster"),
+    without the dense design: by Frisch-Waugh-Lovell, demeaning y, d and the
+    period dummies within units leaves the coefficients on d and on the
+    periods, the residuals and the d row of (X'X)^-1 X' of the full
+    regression unchanged, so the sandwich is the same. Only the
+    small-sample factor G / (G - 1) (N - 1) / (N - K) needs K, the rank of
+    the full design: the U unit columns (intercept included) plus the rank
+    of the demeaned (d, periods) block. Returns (beta, se, N, K). Codes are
+    0-based integers; period 0 is the reference."""
+    n = len(y)
+    n_units, n_periods = int(unit.max()) + 1, int(time.max()) + 1
+    counts = np.bincount(unit, minlength=n_units)
+
+    def within(v: np.ndarray) -> np.ndarray:
+        if v.ndim == 1:
+            return v - (np.bincount(unit, weights=v, minlength=n_units) / counts)[unit]
+        sums = np.zeros((n_units, v.shape[1]))
+        np.add.at(sums, unit, v)
+        return v - (sums / counts[:, None])[unit]
+
+    periods = np.zeros((n, max(n_periods - 1, 0)))
+    later = time > 0
+    periods[np.flatnonzero(later), time[later] - 1] = 1.0
+    x = np.column_stack([within(d), within(periods)])
+    yt = within(y)
+    xtx_inv = np.linalg.pinv(x.T @ x)
+    coef = xtx_inv @ (x.T @ yt)
+    resid = yt - x @ coef
+    rank = int(np.linalg.matrix_rank(x))
+    k = n_units + rank
+    g = int(cluster.max()) + 1
+    scores = np.zeros((g, x.shape[1]))
+    np.add.at(scores, cluster, x * resid[:, None])
+    v = xtx_inv @ (scores.T @ scores) @ xtx_inv
+    correction = g / (g - 1) * (n - 1) / (n - k) if g > 1 and n > k else np.nan
+    return float(coef[0]), float(np.sqrt(v[0, 0] * correction)), n, k
+
+
 def nested_fe_factor(data: pd.DataFrame, fitted, unit_col: str, cluster_var: str) -> float:
     """Rescale statsmodels' CR1 SE so the unit dummies are not counted in K
     when every unit lies in a single cluster: sqrt((N - K) / (N - K + U - 1)).
     Also used by the stress-test regressions, so every unit-clustered fit in
     the app follows the same convention."""
+    return _nested_factor(data, fitted.nobs, len(fitted.params), unit_col, cluster_var)
+
+
+def _nested_factor(data: pd.DataFrame, n: float, k: int, unit_col: str, cluster_var: str) -> float:
     if data.groupby(unit_col, observed=True)[cluster_var].nunique().max() != 1:
         return 1.0
-    n, k = fitted.nobs, len(fitted.params)
     n_unit_dummies = data[unit_col].nunique() - 1
     return float(np.sqrt((n - k) / (n - k + n_unit_dummies)))

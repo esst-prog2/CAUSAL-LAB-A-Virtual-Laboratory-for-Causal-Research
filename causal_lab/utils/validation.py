@@ -34,9 +34,10 @@ def missing_required_columns(df: pd.DataFrame) -> list[str]:
 
 
 def drop_incomplete_rows(df: pd.DataFrame) -> tuple[pd.DataFrame, int]:
-    """Leave out rows with a missing unit, period or outcome, as the other
+    """Leave out rows with a missing (or infinite) unit, period or outcome, as the other
     estimators do (listwise deletion), and say how many. Missing values in
     the 0/1 indicators are refused instead (invalid_required_columns): a
     missing treatment status is not something to guess."""
-    keep = df[["unit", "period", "Y"]].notna().all(axis=1)
+    key = df[["unit", "period", "Y"]].replace([float("inf"), float("-inf")], float("nan"))
+    keep = key.notna().all(axis=1)                    # an infinite value counts as missing
     return df[keep].reset_index(drop=True), int((~keep).sum())
