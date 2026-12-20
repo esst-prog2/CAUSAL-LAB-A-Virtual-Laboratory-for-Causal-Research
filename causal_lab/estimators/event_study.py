@@ -30,7 +30,7 @@ import pandas as pd
 import statsmodels.formula.api as smf
 from scipy import stats
 
-from estimators.did import drop_singletons, nested_fe_factor
+from estimators.did import _nested_factor, drop_singletons, nested_fe_factor, twfe_cluster_block
 
 
 @dataclass
@@ -120,31 +120,17 @@ def estimate_event_study(df: pd.DataFrame, outcome_col: str = "Y",
     data[unit_col] = data[unit_col].astype("category")
     data[time_col] = data[time_col].astype("category")
 
-    formula = f"{outcome_col} ~ C(rel_bucket, Treatment('ref')) + C({unit_col}) + C({time_col})"
-    fitted = smf.ols(formula, data=data).fit(cov_type="cluster", cov_kwds={"groups": data[unit_col]})
-    factor = nested_fe_factor(data, fitted, unit_col, unit_col)
+    params, vcov, n_obs = _fit_buckets(data, outcome_col, unit_col, time_col)
     crit = float(stats.t.ppf(0.975, max(data[unit_col].nunique() - 1, 1)))
-
+    order = sorted(params)
     rows = []
-    names: dict[int, str] = {}
-    for name, coef in fitted.params.items():
-        if "rel_bucket" not in name:
-            continue
-        bucket = name.split("[T.")[-1].rstrip("]")
-        try:
-            k = int(bucket.replace("k", ""))
-        except ValueError:
-            continue
-        names[k] = name
-        se = fitted.bse[name] * factor
+    for k in order:
+        coef, se = params[k], float(np.sqrt(vcov.loc[k, k]))
         rows.append(dict(rel_period=k, estimate=coef, se=se, ci_low=coef - crit * se, ci_high=coef + crit * se))
-    order = sorted(names)
-    vcov = fitted.cov_params().loc[[names[k] for k in order], [names[k] for k in order]] * factor ** 2
-    vcov.index = vcov.columns = order
 
     leads = [k for k in order if k < reference_period]
     n_clusters = int(data[unit_col].nunique())
-    pretrend = joint_wald_f(np.array([fitted.params[names[k]] for k in leads]), vcov.loc[leads, leads].to_numpy(),
+    pretrend = joint_wald_f(np.array([params[k] for k in leads]), vcov.loc[leads, leads].to_numpy(),
                             n_clusters) if leads else (float("nan"), (0, 0), float("nan"))
 
     lead_rows = [r for r in rows if r["rel_period"] < reference_period]
@@ -157,13 +143,51 @@ def estimate_event_study(df: pd.DataFrame, outcome_col: str = "Y",
     return EventStudyResult(
         coefficients=coef_df,
         reference_period=reference_period,
-        n_obs=int(fitted.nobs),
+        n_obs=n_obs,
         vcov=vcov,
         n_clusters=n_clusters,
         binned=binned,
         pretrend_f=pretrend[0], pretrend_df=pretrend[1], pretrend_p=pretrend[2],
         equivalence_bound=c_star,
     )
+
+
+def _fit_buckets(data: pd.DataFrame, outcome_col: str, unit_col: str,
+                 time_col: str) -> tuple[dict[int, float], pd.DataFrame, int]:
+    """Coefficients on the relative-period dummies of the two-way fixed
+    effects regression, and their unit-clustered covariance with the unit
+    dummies left out of the small-sample factor. Computed by Frisch-Waugh-
+    Lovell (estimators.did.twfe_cluster_block), which gives statsmodels'
+    numbers without its dense design of one dummy per unit; when the dummies
+    are collinear with the period effects, statsmodels' own fit is used so the
+    pseudo-inverse solution stays the one it reports."""
+    levels = sorted((b for b in data["rel_bucket"].unique() if b != "ref"), key=lambda b: int(b.replace("k", "")))
+    ks = [int(b.replace("k", "")) for b in levels]
+    dummies = (data["rel_bucket"].to_numpy()[:, None] == np.array(levels, dtype=object)[None, :]).astype(float)
+    unit = pd.factorize(data[unit_col])[0]
+    coef, vcov, n, k, full_rank = twfe_cluster_block(
+        data[outcome_col].to_numpy(float), dummies, unit,
+        pd.factorize(data[time_col], sort=True)[0], unit)
+    if full_rank:
+        factor = _nested_factor(data, n, k, unit_col, unit_col)
+        v = pd.DataFrame(vcov * factor ** 2, index=ks, columns=ks)
+        return dict(zip(ks, map(float, coef))), v, n
+
+    formula = f"{outcome_col} ~ C(rel_bucket, Treatment('ref')) + C({unit_col}) + C({time_col})"
+    fitted = smf.ols(formula, data=data).fit(cov_type="cluster", cov_kwds={"groups": data[unit_col]})
+    factor = nested_fe_factor(data, fitted, unit_col, unit_col)
+    names: dict[int, str] = {}
+    for name in fitted.params.index:
+        if "rel_bucket" not in name:
+            continue
+        try:
+            names[int(name.split("[T.")[-1].rstrip("]").replace("k", ""))] = name
+        except ValueError:
+            continue
+    order = sorted(names)
+    v = fitted.cov_params().loc[[names[j] for j in order], [names[j] for j in order]] * factor ** 2
+    v.index = v.columns = order
+    return {j: float(fitted.params[names[j]]) for j in order}, v, int(fitted.nobs)
 
 
 def joint_wald_f(b: np.ndarray, v: np.ndarray, n_clusters: int) -> tuple[float, tuple[int, int], float]:

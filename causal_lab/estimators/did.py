@@ -245,16 +245,27 @@ def drop_singletons(data: pd.DataFrame, unit_col: str, time_col: str) -> pd.Data
 
 def twfe_cluster(y: np.ndarray, d: np.ndarray, unit: np.ndarray, time: np.ndarray,
                  cluster: np.ndarray) -> tuple[float, float, int, int]:
-    """Coefficient on d in OLS of y on d, unit and period dummies, and its
-    CR1 cluster-robust SE as statsmodels computes it (cov_type="cluster"),
+    """The one-regressor case of twfe_cluster_block: (beta, CR1 SE, N, K)."""
+    coef, vcov, n, k, _ = twfe_cluster_block(y, d[:, None], unit, time, cluster)
+    return float(coef[0]), float(np.sqrt(vcov[0, 0])), n, k
+
+
+def twfe_cluster_block(y: np.ndarray, d: np.ndarray, unit: np.ndarray, time: np.ndarray,
+                       cluster: np.ndarray) -> tuple[np.ndarray, np.ndarray, int, int, bool]:
+    """Coefficients on the columns of d in OLS of y on d, unit and period
+    dummies, and their CR1 cluster-robust covariance as statsmodels computes
+    it (cov_type="cluster"),
     without the dense design: by Frisch-Waugh-Lovell, demeaning y, d and the
     period dummies within units leaves the coefficients on d and on the
     periods, the residuals and the d row of (X'X)^-1 X' of the full
     regression unchanged, so the sandwich is the same. Only the
     small-sample factor G / (G - 1) (N - 1) / (N - K) needs K, the rank of
     the full design: the U unit columns (intercept included) plus the rank
-    of the demeaned (d, periods) block. Returns (beta, se, N, K). Codes are
-    0-based integers; period 0 is the reference."""
+    of the demeaned (d, periods) block. Codes are 0-based integers; period 0
+    is the reference. Returns the coefficients, their covariance, N, K and
+    whether the demeaned (d, periods) block has full column rank
+    (when it has not, the pseudo-inverse solution may differ from the full
+    regression's, so callers that must match it fall back to that)."""
     n = len(y)
     n_units, n_periods = int(unit.max()) + 1, int(time.max()) + 1
     counts = np.bincount(unit, minlength=n_units)
@@ -269,6 +280,7 @@ def twfe_cluster(y: np.ndarray, d: np.ndarray, unit: np.ndarray, time: np.ndarra
     periods = np.zeros((n, max(n_periods - 1, 0)))
     later = time > 0
     periods[np.flatnonzero(later), time[later] - 1] = 1.0
+    p = d.shape[1]
     x = np.column_stack([within(d), within(periods)])
     yt = within(y)
     xtx_inv = np.linalg.pinv(x.T @ x)
@@ -281,7 +293,7 @@ def twfe_cluster(y: np.ndarray, d: np.ndarray, unit: np.ndarray, time: np.ndarra
     np.add.at(scores, cluster, x * resid[:, None])
     v = xtx_inv @ (scores.T @ scores) @ xtx_inv
     correction = g / (g - 1) * (n - 1) / (n - k) if g > 1 and n > k else np.nan
-    return float(coef[0]), float(np.sqrt(v[0, 0] * correction)), n, k
+    return coef[:p], v[:p, :p] * correction, n, k, rank == x.shape[1]
 
 
 def nested_fe_factor(data: pd.DataFrame, fitted, unit_col: str, cluster_var: str) -> float:
