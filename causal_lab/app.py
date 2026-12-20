@@ -35,6 +35,7 @@ from estimators.did import estimate_did
 from estimators.event_study import estimate_event_study
 from estimators.honest_did import breakdown_m, sensitivity
 from estimators.bacon import bacon_decomposition
+from estimators import bacon_att as batt
 from estimators.conditional_did import conditional_did, time_invariant_covariates
 from estimators.triple_diff import triple_difference
 from estimators import did_bracketing as brk
@@ -683,6 +684,42 @@ def bacon_section(df: pd.DataFrame) -> None:
     st.plotly_chart(fig, width="stretch")
     forbidden = float(bd.by_kind.loc[bd.by_kind["kind"] == "later_vs_earlier", "weight"].sum())
     st.caption(F("bacon.caption", twfe=bd.twfe, n=len(bd.comparisons), forbidden=forbidden, gap=bd.identity_gap))
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def cached_bacon_att(cfg: batt.StaggerWorldConfig):
+    return batt.decompose(batt.stagger_world(cfg)), batt.scenario_table(cfg)
+
+
+def bacon_att_section() -> None:
+    """TWFE = VWATT + VWCT - DeltaATT on a simulated staggered panel (Goodman-Bacon 2021, eq. 15)."""
+    with st.expander(L("batt.title")):
+        st.caption(L("batt.intro"))
+        c = st.columns(4)
+        cfg = batt.StaggerWorldConfig(
+            n_units=int(c[0].number_input(L("batt.n_units"), 6, 3000, 90, 3, key="batt_n")),
+            effect=c[1].number_input(L("batt.effect"), -10.0, 10.0, 1.0, 0.1, key="batt_eff"),
+            late_ratio=c[2].number_input(L("batt.late_ratio"), -5.0, 10.0, 1.0, 0.5, key="batt_ratio"),
+            growth=c[3].number_input(L("batt.growth"), -2.0, 2.0, 0.5, 0.1, key="batt_growth"),
+            trend_gap=c[0].number_input(L("batt.trend_gap"), -1.0, 1.0, 0.0, 0.05, key="batt_trend"),
+            noise=c[1].number_input(L("batt.noise"), 0.0, 5.0, 0.5, 0.1, key="batt_noise"),
+            seed=int(c[2].number_input(L("batt.seed"), 0, 10 ** 6, 0, 1, key="batt_seed")))
+        try:
+            r, table = cached_bacon_att(cfg)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        cols = {k: L(f"batt.col.{k}") for k in ("kind", "weight", "vwatt", "vwct", "delta_att", "scenario",
+                                                 "twfe", "att", "gap")}
+        parts = r.by_kind.assign(kind=[L(f"bacon.kind.{k}") for k in r.by_kind["kind"]])
+        st.dataframe(parts.rename(columns=cols).round(4), width="stretch", hide_index=True)
+        st.caption(F("batt.caption", twfe=r.twfe, vwatt=r.vwatt, vwct=r.vwct, delta=r.delta_att, att=r.att,
+                     gap=r.identity_gap))
+        scen = table.assign(scenario=[L(f"batt.scenario.{s}") for s in table["scenario"]])
+        st.dataframe(scen.rename(columns=cols).round(4), width="stretch", hide_index=True)
+        st.caption(L("batt.scenario_caption"))
+        st.caption(L("batt.validation"))
+        references_caption("bacon_att")
 
 
 @st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
@@ -1447,6 +1484,7 @@ elif page == "estimation":
                 hte_test_section(df)
                 pooled_sc_section(df)
             bacon_section(df)
+            bacon_att_section()
 
 # --------------------------------------------------------------------------
 # GUIDED DEMO (simulation study and Card & Krueger replication)

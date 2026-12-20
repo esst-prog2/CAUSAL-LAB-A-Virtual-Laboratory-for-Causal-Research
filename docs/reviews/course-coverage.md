@@ -24,6 +24,7 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 7 | Coarsened exact matching (exact matching when covariates are discrete), overlap weights (ATO), entropy balancing; balance after each | **done 2026-12-14** | `estimators/weighting.py`, `tests/test_course_weighting.py`; rows of the matching table |
 | 7 | M > 1 neighbours, calipers, propensity-score and genetic-weight distances (GenMatch-style search), bias correction on or off, equivalence tests of balance (Hartman & Hidalgo 2018) and the balance test fallacy | **done 2026-12-17** | `estimators/match_options.py` (equal to R Matching 4.10.15), `tests/test_course_match_options.py`; expander on the Matching page, on the page's data |
 | 7 | Inference for matching with replacement: why the naive bootstrap fails (Abadie & Imbens 2008), the analytical variance, a weighted bootstrap with the matches fixed (Otsu & Rai 2017) and subsampling (Politis & Romano 1994) | **done 2026-12-19** | `estimators/matching_inference.py`, `tests/test_course_matching_inference.py`; expander on the Matching page |
+| 7 | Covariate balance as the objective, under limits on the dispersion of the weights: stable balancing weights (Zubizarreta 2015) against entropy balancing and IPW, bootstrap SEs (Chattopadhyay, Hase & Zubizarreta 2020) | **done 2026-12-19** | `estimators/stable_balancing.py`, `tests/test_course_stable_balancing.py`; expander on the Matching page |
 | 8 | DML partially linear model with cross-fitting | done | `estimators/dml.py` |
 | 8 | AIPW (Neyman-orthogonal score for the ATE), cross-fitted | **done 2026-12-14** | `estimators/dml.py`, `tests/test_course_aipw.py`; binary treatment only |
 | 8 | Regularization bias of ML plug-ins (outcome regression, IPW) and overfitting bias without cross-fitting, against cross-fitted AIPW | **done 2026-12-19** | `estimators/dml_biases.py`, `tests/test_course_dml_biases.py`; expander on the DML page |
@@ -44,6 +45,7 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 12 | Power of DiD designs: exact TWFE variance with AR(1) errors, MDE and power curve, design table by units and periods, simulated size, power and coverage (CR1 normal, CR1 t, block bootstrap) | **done 2026-12-17** | `estimators/did_power.py`, `tests/test_course_did_power.py`; DiD tab |
 | 13 | Callaway & Sant'Anna | done | `estimators/staggered_did.py` |
 | 13 | Goodman-Bacon decomposition | **done 2026-12-14** | `estimators/bacon.py`, `tests/test_course_staggered.py` |
+| 13, 24 | TWFE = VWATT + VWCT - ΔATT (Goodman-Bacon 2021, eq. 15) | **done 2026-12-20** | `estimators/bacon_att.py`, `tests/test_course_bacon_att.py`; expander under the Bacon decomposition on the staggered DiD tab, on a simulated panel with known Y(0) |
 | 13 | Sun & Abraham interaction-weighted estimator | **done 2026-12-14** | `estimators/sun_abraham.py` (equal to R fixest sunab) |
 | 13 | Imputation (Borusyak, Jaravel & Spiess 2024), DID_M (de Chaisemartin & D'Haultfoeuille 2020) | **done 2026-12-14** | `estimators/imputation_did.py`, `tests/test_course_imputation.py`; staggered tab and report |
 | 13 | LP-DiD (variance-weighted, reweighted, pooled), matched DiD, Wooldridge extended TWFE | **done 2026-12-17** | `estimators/did_lp_etwfe.py`, `estimators/matched_did.py`, `tests/test_course_did_lp_etwfe.py`; staggered and DiD tabs |
@@ -71,6 +73,7 @@ Status: **done** (implemented and tested), **partial**, **absent**.
 | 21 | Contagion in a placebo-controlled design (Nickerson 2008): direct and secondary effects, S / T, the no-placebo comparison, the naive peer regression (Manski 1993), sensitivity of the contagion effect to other paths (Imai & Jiang 2020) | **done 2026-12-17** | `estimators/contagion.py`, `tests/test_course_contagion.py`; expander on the RCT page |
 | 21 | Spatial interference: AME(d) of Wang, Samii, Chang & Aronow (2025), Horvitz-Thompson and Hajek on circle averages, spatial HAC SEs, sharp-null band | **done 2026-12-17** | `estimators/spatial_interference.py`, `tests/test_course_spatial_missing.py`; expander on the RCT page |
 | 22 | Bonferroni, Holm, Romano-Wolf (permutation), Benjamini-Hochberg, Benjamini-Yekutieli | **done 2026-12-14** | `estimators/multiple_testing.py`, `tests/test_course_multiple_testing.py`; RCT with other outcomes |
+| 22 | The classical omnibus test: Hotelling's T^2 and the SUR Wald test of the joint significance of the effects, and why it is non-directional, against the directional index and Bonferroni (Hotelling 1931; Zellner 1962) | **done 2026-12-19** | `estimators/omnibus.py`, `tests/test_course_omnibus.py`; expander on the RCT page |
 | 22 | Summary indices: sum score, ICW (Anderson 2008, with bootstrap), latent outcome (one-factor MIMIC by ML), inverse regression (Wald with HC2, randomization p-value) | **done 2026-12-15** | `estimators/summary_index.py`, `tests/test_course_summary_index.py`; table under the multiple-testing family on the RCT page |
 | 23 | Missing data under MAR: complete case, regression, IPW, imputation, AIPW for missing outcomes (bootstrap SEs); missing covariates by the five strategies of Zhao & Ding (2024) | **done 2026-12-17** | `estimators/missing_data.py`, `tests/test_course_spatial_missing.py`; expander on the RCT page (bounds were already on the RCT and matching pages) |
 | 23 | Testing attrition bias with baseline outcomes: IVal-R and IVal-P restrictions, mean and randomization tests, why the differential attrition rate test is neither necessary nor sufficient (Ghanem, Hirshleifer & Ortiz-Becerra 2026); selection into administrative data: naive bias and bounds as a function of the share of discriminatory stops (Knox, Lowe & Mummolo 2020) | **done 2026-12-19** | `estimators/attrition.py`, `estimators/admin_records.py`, `tests/test_course_attrition_admin.py`; two expanders on the RCT page |
@@ -83,6 +86,60 @@ and Lee bounds; equivalence test of pre-trends; Holm and Benjamini-Hochberg;
 power and MDE.
 
 ## Validation notes
+
+### Fifth coverage pass: single words, 2026-12-19
+
+Words of six letters or more that recur in the lectures and appear nowhere in
+the code, the texts or the docs (about 400, nearly all ordinary English or
+garbled notation). The technical ones, read in context: matched quartets
+(lecture 18), Z-bias (6), mean reversion in matched DiD (13), the TWFE weights
+(13) and Hudgens-Halloran saturation (21) were already covered under other
+words; two were not and were added.
+
+**Stable balancing weights (lecture 7).** 200 draws of 1000 units, 100
+bootstrap draws: bias / SD / coverage / effective sample size of the controls.
+
+| World | IPW | Entropy | SBW, delta 0 | SBW, delta 0.02 | SBW, delta 0.1 |
+|---|---|---|---|---|---|
+| moderate overlap | 0.000 / 0.083 / 96.0% / 370 | -0.000 / 0.073 / 96.5% / 368 | -0.000 / 0.073 / 95.0% / 398 | +0.030 / 0.074 / 93.0% / 413 | +0.150 / 0.081 / 45.5% / 469 |
+| poor overlap | 0.006 / 0.223 / 88.5% / 92 | -0.004 / 0.107 / 95.5% / 85 | 0.001 / 0.094 / 96.5% / 126 | +0.029 / 0.093 / 95.5% / 136 | +0.141 / 0.095 / 65.0% / 177 |
+| outcome nonlinear in X1 | +0.023 / 0.187 / 91.5% / 197 | +0.021 / 0.109 / 92.0% / 191 | +0.138 / 0.093 / 68.5% / 242 | +0.174 / 0.094 / 58.5% / 255 | +0.315 / 0.099 / 8.0% / 309 |
+
+In the nonlinear world only the means are balanced; entropy balancing stays
+nearly unbiased because its weights have the form of the true logit
+propensity (Zhao & Percival 2017), stable balancing weights do not.
+
+**Omnibus test (lecture 22).** 1000 draws of 400 units, 4 outcomes
+correlated at 0.5, effects of 0.15 SD, rejection at 5%:
+
+| Effects | Hotelling | SUR Wald | ICW index | Bonferroni |
+|---|---|---|---|---|
+| none | 4.8% | 5.2% | 4.4% | 4.8% |
+| all positive | 25.5% | 27.3% | 46.2% | 36.4% |
+| opposite signs | 95.3% | 95.8% | 5.0% | 47.6% |
+| one outcome, 0.3 | 89.1% | 89.6% | 14.4% | 70.8% |
+
+### Sixth coverage pass: the lecture 24 review, 2026-12-20
+
+The review lecture was read item by item against the app. Matrix completion,
+Neyman allocation and the MDE, the convex hull of synthetic control, the Bacon
+weights and the forbidden comparison, exposure mappings: all already there.
+One item was not: the decomposition of the TWFE coefficient into VWATT, VWCT
+and ΔATT. It needs Y(0), so it runs on a simulated panel (10 periods, never
+treated, adoption at 4 and at 7, a third of the units each). Noise-free
+values:
+
+| Case | TWFE | VWATT | VWCT | ΔATT | true ATT |
+|---|---|---|---|---|---|
+| constant effect 1, parallel trends | 1.000 | 1.000 | 0.000 | 0.000 | 1.000 |
+| late cohort effect 3 | 2.091 | 2.091 | 0.000 | 0.000 | 1.727 |
+| effect growing by 0.5 per period | 1.636 | 1.955 | 0.000 | 0.318 | 2.227 |
+| early cohort trend +0.2 per period | 1.273 | 1.000 | 0.273 | 0.000 | 1.000 |
+
+The identity holds to 1e-10 on every panel tested; TWFE equals an OLS
+regression with unit and period dummies; ΔATT and VWCT equal their hand
+derivations (3.5 x growth x the later-vs-earlier weight; trend x (5, 3, -3.5)
+x the weights of the three affected 2x2s).
 
 ### Fourth coverage pass: recurring phrases, 2026-12-19
 

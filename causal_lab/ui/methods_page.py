@@ -42,6 +42,8 @@ from estimators import iv_exclusion as ivx
 from estimators import mediation_designs as mdes
 from estimators import selection_model as heck
 from estimators import sampling_design as samp
+from estimators import stable_balancing as sbw
+from estimators import omnibus as omni
 from estimators import iv_bounds as ivb
 from estimators import match_options as mopt
 from estimators import iv_compliers as ivc
@@ -1311,6 +1313,98 @@ def _samp_section(L) -> None:
         references_caption("sampling_design")
 
 
+@st.cache_data(show_spinner=False, max_entries=8)
+def _sbw_example(cfg: sbw.BalanceWorldConfig, small: float, large: float):
+    y, d, x, tau = sbw.balance_world(cfg)
+    return sbw.balancing_estimates(y, d, x, small, large, seed=cfg.seed), tau
+
+
+@st.cache_data(show_spinner=False, max_entries=4)
+def _sbw_study(cfg: sbw.BalanceWorldConfig, small: float, large: float):
+    return sbw.balance_study(cfg, reps=40, draws=50, delta_small=small, delta_large=large)
+
+
+def _sbw_section(L) -> None:
+    """Stable balancing weights (Zubizarreta 2015) against IPW and entropy balancing, course lecture 7."""
+    with st.expander(L("sbw.title")):
+        st.caption(L("sbw.intro"))
+        c = st.columns(4)
+        cfg = sbw.BalanceWorldConfig(
+            n=int(c[0].number_input(L("sbw.n"), 200, 20_000, 1000, 100, key="sbw_n")),
+            selection=c[1].number_input(L("sbw.selection"), 0.0, 3.0, 0.6, 0.1, key="sbw_sel"),
+            nonlinearity=c[2].number_input(L("sbw.nonlinearity"), 0.0, 2.0, 0.0, 0.1, key="sbw_nl"),
+            effect=c[3].number_input(L("sbw.effect"), -3.0, 3.0, 1.0, 0.1, key="sbw_tau"),
+            seed=int(c[0].number_input(L("sbw.seed"), 0, 10 ** 6, 42, 1, key="sbw_seed")))
+        small = c[1].number_input(L("sbw.delta_small"), 0.0, 0.5, 0.02, 0.01, key="sbw_ds")
+        large = c[2].number_input(L("sbw.delta_large"), 0.0, 1.0, 0.1, 0.01, key="sbw_dl")
+        try:
+            with st.spinner(L("sbw.running")):
+                r, tau = _sbw_example(cfg, small, max(small, large))
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        t = r.table.assign(method=[L(f"sbw.method.{v}") for v in r.table["method"]])
+        st.dataframe(t.rename(columns={k: L(f"sbw.col.{k}") for k in t.columns}).round(4), width="stretch",
+                     hide_index=True)
+        st.caption(F("sbw.caption", tau=tau, naive=r.naive, n0=r.n_control))
+        if st.toggle(L("sbw.run_study"), key="sbw_run"):
+            with st.spinner(L("sbw.running")):
+                s = _sbw_study(cfg, small, max(small, large))
+            s = s.assign(method=[L(f"sbw.method.{v}") for v in s["method"]])
+            st.dataframe(s.rename(columns={k: L(f"sbw.col.{k}") for k in s.columns}).round(4), width="stretch",
+                         hide_index=True)
+            st.caption(L("sbw.study_caption"))
+        st.caption(L("sbw.validation"))
+        references_caption("stable_balancing")
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def _omni_example(cfg: omni.OmnibusWorldConfig):
+    y, d, eff = omni.omnibus_world(cfg)
+    return omni.omnibus(y, d), eff
+
+
+@st.cache_data(show_spinner=False, max_entries=4)
+def _omni_study(cfg: omni.OmnibusWorldConfig):
+    return omni.omnibus_study(cfg, reps=300)
+
+
+def _omni_section(L) -> None:
+    """The classical omnibus test is non-directional (Hotelling 1931; SUR), course lecture 22."""
+    with st.expander(L("omni.title")):
+        st.caption(L("omni.intro"))
+        c = st.columns(4)
+        cfg = omni.OmnibusWorldConfig(
+            n=int(c[0].number_input(L("omni.n"), 40, 20_000, 400, 20, key="omni_n")),
+            outcomes=int(c[1].number_input(L("omni.outcomes"), 2, 20, 4, 1, key="omni_k")),
+            rho=c[2].number_input(L("omni.rho"), 0.0, 0.95, 0.5, 0.05, key="omni_rho"),
+            size=c[3].number_input(L("omni.size"), 0.0, 1.0, 0.15, 0.01, key="omni_size"),
+            pattern=c[0].selectbox(L("omni.pattern"), ("mixed", "same", "single", "null"),
+                                   format_func=lambda v: L(f"omni.pattern.{v}"), key="omni_pat"),
+            seed=int(c[1].number_input(L("omni.seed"), 0, 10 ** 6, 42, 1, key="omni_seed")))
+        try:
+            r, eff = _omni_example(cfg)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        e = r.effects.assign(true_effect=eff)
+        st.dataframe(e.rename(columns={k: L(f"omni.col.{k}") for k in e.columns}).round(4), width="stretch",
+                     hide_index=True)
+        t = r.tests.assign(test=[L(f"omni.test.{v}") for v in r.tests["test"]])
+        st.dataframe(t.rename(columns={k: L(f"omni.col.{k}") for k in t.columns}).round(4), width="stretch",
+                     hide_index=True)
+        st.caption(F("omni.caption", sum_t2=r.sum_t2, index=r.index_effect))
+        if st.toggle(L("omni.run_study"), key="omni_run"):
+            with st.spinner(L("omni.running")):
+                s = _omni_study(cfg)
+            s2 = s.assign(test=[L(f"omni.test.{v}") for v in s["test"]])
+            st.dataframe(s2.rename(columns={k: L(f"omni.col.{k}") for k in s2.columns}).round(4), width="stretch",
+                         hide_index=True)
+            st.caption(F("omni.study_caption", index=s.attrs["index_effect"]))
+        st.caption(L("omni.validation"))
+        references_caption("omnibus")
+
+
 def _attrition_section(L) -> None:
     """Testing attrition bias with a baseline outcome (course lecture 23)."""
     with st.expander(L("attr.title")):
@@ -2410,6 +2504,7 @@ def _plots(method: str, result: MethodResult, state: dict, L) -> None:
         _cluster_pairs_section(L)
         _css_section(L)
         _samp_section(L)
+        _omni_section(L)
         _design_ext_section(L)
         _interference_section(L)
         _spatial_section(L)
@@ -2447,6 +2542,7 @@ def _plots(method: str, result: MethodResult, state: dict, L) -> None:
         st.caption(R(d["notes"]))
         _mo_section(state, L)
         _minf_section(L)
+        _sbw_section(L)
         _dag_section(L)
     elif method == "iv":
         z = m["instruments"][0]
