@@ -308,13 +308,13 @@ def _power_section(result: MethodResult, L) -> None:
         c1, c2, c3 = st.columns(3)
         sd1 = c1.number_input(L("power.sd1"), min_value=0.0, value=round(d["sd_treated"], 4), key="pw_sd1")
         sd0 = c2.number_input(L("power.sd0"), min_value=0.0, value=round(d["sd_control"], 4), key="pw_sd0")
-        p = c3.number_input(L("power.p"), min_value=0.01, max_value=0.99, value=round(p_obs, 2), key="pw_p")
+        p = c3.number_input(L("power.p"), min_value=0.01, max_value=0.99, value=min(0.99, max(0.01, round(p_obs, 2))), key="pw_p")
         c1, c2, c3, c4 = st.columns(4)
         r2 = c1.number_input(L("power.r2"), min_value=0.0, max_value=0.99, value=0.0, step=0.05, key="pw_r2")
         m = c2.number_input(L("power.cluster"), min_value=1, value=1, key="pw_m")
         icc = c3.number_input(L("power.icc"), min_value=0.0, max_value=1.0, value=0.0, step=0.01, key="pw_icc")
         comp = c4.number_input(L("power.compliance"), min_value=0.01, max_value=1.0, value=1.0, step=0.05, key="pw_c")
-        target = st.number_input(L("power.target"), min_value=0.0001, value=round(0.2 * max(sd0, 1e-4), 4), key="pw_t")
+        target = st.number_input(L("power.target"), min_value=0.0001, value=max(0.0001, round(0.2 * sd0, 4)), key="pw_t")
         try:
             levers = dict(r2=r2, cluster_size=m, icc=icc, compliance=comp)
             this_mde = power.mde(n, sd1, sd0, p, **levers)
@@ -817,6 +817,10 @@ def _spatial_section(L) -> None:
         references_caption("spatial_interference")
 
 
+MOD_AUTO_N = 3000         # page data: above this the kernel analysis waits for a toggle
+MOD_WORLD_MAX_N = 5000    # simulated world: about a minute at the maximum (1000 bootstrap draws)
+
+
 @st.cache_data(show_spinner=False, max_entries=8)
 def _moderation_run(y, d, w, controls, bins: int, boot: int, seed: int):
     return mod.moderation_analysis(y, d, w, controls, bins=bins, boot=boot, seed=seed)
@@ -898,19 +902,23 @@ def _moderation_section(state: dict, L) -> None:
             others = [x for x in (m.get("covariates") or []) if x != w_col and x in df
                       and pd.api.types.is_numeric_dtype(df[x])] if use_ctrl else []
             sub = df[[y, d, w_col] + others].dropna()
-            try:
-                with st.spinner(L("mod.running")):
-                    res = _moderation_run(sub[y].to_numpy(float), sub[d].to_numpy(float), sub[w_col].to_numpy(float),
-                                          sub[others].to_numpy(float) if others else None, bins, boot, 0)
-                st.plotly_chart(_moderation_chart(res, sub[w_col].to_numpy(float), L), width="stretch")
-                _moderation_tables(res, L)
-            except LocalizedError as exc:
-                st.error(error_text(exc))
+            # The kernel estimator's cross-validation is quadratic in n: above MOD_AUTO_N units
+            # (about 15 s) it runs only on request, so a large upload does not block the page.
+            if len(sub) <= MOD_AUTO_N or st.toggle(F("mod.run_large", n=len(sub)), key="mod_large"):
+                try:
+                    with st.spinner(L("mod.running")):
+                        res = _moderation_run(sub[y].to_numpy(float), sub[d].to_numpy(float),
+                                              sub[w_col].to_numpy(float),
+                                              sub[others].to_numpy(float) if others else None, bins, boot, 0)
+                    st.plotly_chart(_moderation_chart(res, sub[w_col].to_numpy(float), L), width="stretch")
+                    _moderation_tables(res, L)
+                except LocalizedError as exc:
+                    st.error(error_text(exc))
         st.markdown(f"**{L('mod.world_title')}**")
         c = st.columns(4)
         shape = c[0].selectbox(L("mod.shape"), mod.SHAPES, format_func=lambda s: L(f"mod.shape.{s}"), key="mod_shape")
         cfg = mod.ModerationConfig(
-            n=int(c[1].number_input(L("mod.n"), 50, 20000, 1000, 50, key="mod_n")),
+            n=int(c[1].number_input(L("mod.n"), 50, MOD_WORLD_MAX_N, 1000, 50, key="mod_n")),
             shape=shape,
             effect=c[2].number_input(L("mod.effect"), -5.0, 5.0, 1.0, 0.1, key="mod_effect"),
             slope=c[3].number_input(L("mod.slope"), -3.0, 3.0, 0.5, 0.1, key="mod_slope", help=L("mod.slope_help")),

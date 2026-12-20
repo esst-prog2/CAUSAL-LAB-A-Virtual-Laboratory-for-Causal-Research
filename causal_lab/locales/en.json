@@ -2923,6 +2923,7 @@
   "err.sbw_config": "Balancing weights need at least 10 treated and 10 control units, 100 units in the simulation, a non-negative selection strength and 0 <= small delta <= large delta.",
   "err.iot_config": "The mediator world needs at least 20 units, non-negative shares with pi_up + pi_down + pi_always <= 1 and a non-negative noise SD.",
   "err.mc_cv_small": "Matrix completion cannot choose its penalty by cross-validation: no observed cell can be held out while its row and column keep another observed cell.",
+  "mod.run_large": "Run the moderation analysis on these {n:,} units (the kernel estimator's cross-validation grows with the square of n: about a minute at 6,000 units, four at 12,000)",
   "iot.title": "The intermediate outcome test: no effect on the mediator does not rule out the mechanism",
   "iot.intro": "Common practice tests whether T moves the mediator M (gamma = E[M(1) - M(0)]) and reads gamma = 0 as 'M is not a mechanism'. Split the units by their mediator response: pi_up have M moved up by T, pi_down have it moved down, so gamma = pi_up - pi_down, and the true ACME = pi_up E[Y(t,1) - Y(t,0) | up] - pi_down E[Y(t,1) - Y(t,0) | down]. The product formula ACME = gamma x beta needs the same M -> Y effect for the units moved up and those moved down (and, with beta measured on everyone, for the units T does not move). Two simulated experiments: one randomizes T, the other randomizes M at T = 0.",
   "iot.n": "units per experiment",

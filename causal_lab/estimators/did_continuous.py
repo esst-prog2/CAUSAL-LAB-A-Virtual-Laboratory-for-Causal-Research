@@ -61,7 +61,7 @@ def _spline_fit(dose, dy, untreated_dy, grid, knots):
     xg = design(grid)
     m0, v0 = untreated_dy.mean(), untreated_dy.var(ddof=1) / len(untreated_dy)
     att = xg @ fit.params - m0
-    se = np.sqrt(np.einsum("ij,jk,ik->i", xg, fit.cov_params(), xg) + v0)
+    se = np.sqrt(((xg @ fit.cov_params()) * xg).sum(axis=1) + v0)
     acrt_o = float(np.mean(design(dose, nu=1) @ fit.params))
     return att, se, acrt_o, fit.params
 

@@ -64,3 +64,14 @@ def test_the_rct_page_shows_the_calculator_and_all_new_sections():
         assert needle in texts, needle
     labels = [m.label for m in at.metric]
     assert any("MDE with these" in label for label in labels) and any("Neyman" in label for label in labels)
+
+
+def test_the_calculator_survives_extreme_samples():
+    """Regression (UI stress test, 2026-12-20): a control SD of 0 rounded the
+    default target effect to 0, and a treated share under 0.5% rounded the
+    default allocation to 0, both below the inputs' minimum: the page crashed."""
+    from tests.test_methods_page_tools import _app_with_result
+    at = _app_with_result("rct", n=2000, share_treated=0.002)
+    assert any("MDE with these" in m.label for m in at.metric)
+    at.number_input(key="pw_sd0").set_value(0.0).run()
+    assert not at.exception, [e.value for e in at.exception]

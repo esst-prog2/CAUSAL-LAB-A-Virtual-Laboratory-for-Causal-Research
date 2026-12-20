@@ -110,3 +110,15 @@ def test_section_on_the_rct_page():
     assert not at.exception, [e.message for e in at.exception]
     assert any("Moderation" in e.label for e in at.expander)
     assert any("Hainmueller" in c.value for c in at.caption)
+
+
+def test_a_large_dataset_waits_for_a_toggle():
+    """Regression (UI stress test, 2026-12-20): the kernel estimator's
+    cross-validation is quadratic in n and ran on every page load; above
+    MOD_AUTO_N units it now runs only when asked."""
+    from tests.test_methods_page_tools import _app_with_result
+    from ui.methods_page import MOD_AUTO_N
+    at = _app_with_result("rct", n=MOD_AUTO_N + 500)
+    toggle = at.toggle(key="mod_large")
+    assert not toggle.value
+    assert not at.exception, [e.value for e in at.exception]

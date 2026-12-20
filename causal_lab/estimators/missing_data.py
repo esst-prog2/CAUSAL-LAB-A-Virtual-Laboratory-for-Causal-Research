@@ -134,7 +134,7 @@ def lin(y, d, x) -> tuple[float, float]:
     bread = np.linalg.pinv(design.T @ design)
     beta = bread @ design.T @ y
     e = y - design @ beta
-    h = np.einsum("ij,jk,ik->i", design, bread, design)
+    h = ((design @ bread) * design).sum(axis=1)
     meat = (design * (e ** 2 / np.clip(1 - h, 1e-8, None))[:, None]).T @ design
     return float(beta[1]), float(np.sqrt((bread @ meat @ bread)[1, 1]))
 

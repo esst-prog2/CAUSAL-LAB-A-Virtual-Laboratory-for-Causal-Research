@@ -73,15 +73,25 @@ def blocked(y: np.ndarray, d: np.ndarray, block: np.ndarray) -> DesignEstimate:
 
 
 def block_fixed_effects(y: np.ndarray, d: np.ndarray, block: np.ndarray) -> DesignEstimate:
-    """OLS of Y on D and block dummies, HC2 standard error."""
-    dummies = pd.get_dummies(pd.Series(block).astype(str)).to_numpy(float)
-    x = np.column_stack([d, dummies])
-    xtx_inv = np.linalg.pinv(x.T @ x)
-    beta = xtx_inv @ x.T @ y
-    resid = y - x @ beta
-    leverage = np.einsum("ij,jk,ik->i", x, xtx_inv, x)
-    meat = (x * (resid ** 2 / np.clip(1 - leverage, 1e-12, None))[:, None]).T @ x
-    return DesignEstimate(float(beta[0]), float(np.sqrt((xtx_inv @ meat @ xtx_inv)[0, 0])))
+    """OLS of Y on D and block dummies, HC2 standard error.
+
+    By Frisch-Waugh-Lovell, with dt = D minus its block mean: beta = sum(dt y) /
+    sum(dt^2), the D row of (X'X)^-1 X' is dt / sum(dt^2), and the leverage of
+    the full model is 1 / n_block + dt^2 / sum(dt^2). The HC2 variance of beta
+    is then sum(dt^2 e^2 / (1 - h)) / sum(dt^2)^2: O(n), exactly the dense
+    regression's (equal to R estimatr, tests/test_course_blocked.py), without
+    a matrix with one column per block."""
+    codes, inverse, counts = np.unique(block, return_inverse=True, return_counts=True)
+    size = counts[inverse].astype(float)
+    dt = d - (np.bincount(inverse, weights=d) / counts)[inverse]
+    ssd = float(dt @ dt)
+    if ssd <= 0:
+        raise LocalizedError("err.no_variation", column="D")
+    beta = float(dt @ y) / ssd
+    resid_within = y - (np.bincount(inverse, weights=y) / counts)[inverse] - beta * dt
+    leverage = 1 / size + dt ** 2 / ssd
+    var = float((dt ** 2 * resid_within ** 2 / np.clip(1 - leverage, 1e-12, None)).sum()) / ssd ** 2
+    return DesignEstimate(beta, float(np.sqrt(var)))
 
 
 @dataclass

@@ -245,8 +245,9 @@ def _local_fits(y, d, w, c, points, h, chunk_cells: int = 2_000_000):
         X[..., 3] = d[None, :] * u
         if q:
             X[..., 4:] = c[None, :, :]
-        A = np.einsum("mn,mni,mnj->mij", k, X, X)
-        bvec = np.einsum("mn,mni,n->mi", k, X, y)
+        xk_t = (X * k[..., None]).transpose(0, 2, 1)        # batched products (BLAS), not einsum loops
+        A = xk_t @ X
+        bvec = xk_t @ y
         if binary:
             for a, msk in ((0, d == 1), (1, d == 0)):
                 kk = k[:, msk]
@@ -259,8 +260,9 @@ def _local_fits(y, d, w, c, points, h, chunk_cells: int = 2_000_000):
         Ag = A[good]
         bg = np.linalg.solve(Ag, bvec[good][..., None])[..., 0]
         beta[s:s + len(pts)][good] = bg
-        e = y[None, :] - np.einsum("mni,mi->mn", X[good], bg)
-        meat = np.einsum("mn,mni,mnj->mij", (k[good] * e) ** 2, X[good], X[good])
+        Xg = X[good]
+        e = y[None, :] - (Xg @ bg[..., None])[..., 0]
+        meat = (Xg * ((k[good] * e) ** 2)[..., None]).transpose(0, 2, 1) @ Xg
         inv = np.linalg.inv(Ag)
         V = inv @ meat @ inv
         idx = np.flatnonzero(good) + s

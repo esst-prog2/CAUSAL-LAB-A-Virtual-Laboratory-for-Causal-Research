@@ -188,7 +188,7 @@ def inverse_regression(z: np.ndarray, d: np.ndarray, draws: int = PERMUTATIONS, 
     n, k = z.shape
     x = np.column_stack([np.ones(n), z])
     xtx_inv = np.linalg.inv(x.T @ x)
-    h = np.einsum("ij,jk,ik->i", x, xtx_inv, x)
+    h = ((x @ xtx_inv) * x).sum(axis=1)
     gamma = (xtx_inv @ x.T @ d)[1:]
     wald = float(_wald(x, xtx_inv, h, d[:, None])[0])
     rng = np.random.default_rng(seed)

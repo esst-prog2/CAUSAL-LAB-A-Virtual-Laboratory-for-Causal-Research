@@ -344,7 +344,7 @@ def sample_ols(df: pd.DataFrame, d: str, y: str, z) -> tuple[float, float]:
     xtx_inv = np.linalg.inv(x.T @ x)
     beta = xtx_inv @ x.T @ yv
     e = yv - x @ beta
-    h = np.einsum("ij,jk,ik->i", x, xtx_inv, x)
+    h = ((x @ xtx_inv) * x).sum(axis=1)
     meat = (x * (e ** 2 / (1 - h))[:, None]).T @ x
     v = xtx_inv @ meat @ xtx_inv
     return float(beta[1]), float(np.sqrt(v[1, 1]))

@@ -86,7 +86,7 @@ def _hc2(design: np.ndarray, y: np.ndarray):
     bread = np.linalg.inv(design.T @ design)
     beta = bread @ design.T @ y
     e = y - design @ beta
-    h = np.einsum("ij,jk,ik->i", design, bread, design)
+    h = ((design @ bread) * design).sum(axis=1)
     meat = (design * (e ** 2 / (1 - h))[:, None]).T @ design
     return beta, np.sqrt(np.diag(bread @ meat @ bread))
 
@@ -110,7 +110,7 @@ def factorial_estimates(df: pd.DataFrame, status_quo_b: float = 0.0) -> pd.DataF
     xl = np.c_[one, a, b, a * b]
     bread = np.linalg.inv(xl.T @ xl)
     e = y - xl @ bl
-    h = np.einsum("ij,jk,ik->i", xl, bread, xl)
+    h = ((xl @ bread) * xl).sum(axis=1)
     cov = bread @ ((xl * (e ** 2 / (1 - h))[:, None]).T @ xl) @ bread
     rows = [("long_a", bl[1], sl[1]), ("long_b", bl[2], sl[2]), ("interaction", bl[3], sl[3]),
             ("short_a", bs[1], ss[1]), ("short_b", bs[2], ss[2]), ("both", both, both_se),
