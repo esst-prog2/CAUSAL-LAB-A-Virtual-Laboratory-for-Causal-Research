@@ -294,10 +294,20 @@ def _column_rank(x: np.ndarray, gram: np.ndarray) -> int:
     s_max max(n, k) eps, so x has full column rank. Otherwise matrix_rank."""
     if x.shape[1] == 0:
         return 0
-    eig = np.linalg.eigvalsh(gram)
-    if eig[-1] > 0 and eig[0] > 1e-6 * eig[-1]:
+    if well_conditioned(gram):
         return x.shape[1]
     return int(np.linalg.matrix_rank(x))
+
+
+def well_conditioned(gram: np.ndarray) -> bool:
+    """Whether the smallest eigenvalue of the Gram matrix x'x exceeds 1e-6
+    times the largest, i.e. every singular value of x exceeds 1e-3 s_max:
+    x has full column rank and least squares by the normal equations agrees
+    with np.linalg.lstsq to rounding (relative error about cond(x)^2 eps)."""
+    if gram.shape[0] == 0:
+        return False
+    eig = np.linalg.eigvalsh(gram)
+    return bool(eig[-1] > 0 and eig[0] > 1e-6 * eig[-1])
 
 
 def _unit_demeaner(unit: np.ndarray):

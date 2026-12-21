@@ -34,23 +34,31 @@ from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
-from scipy import stats
+from scipy import sparse, stats
 
+from estimators.did import _column_rank, well_conditioned
 from estimators.staggered_did import _wide
 from utils.i18n import LocalizedError
 
 POOL = 4                       # pooled LP-DiD: horizons 0..POOL
 
 
-def _cluster_cov(x: np.ndarray, e: np.ndarray, groups: np.ndarray, w: np.ndarray | None = None) -> np.ndarray:
-    """CR1 cluster-robust covariance of (weighted) OLS coefficients."""
+def _cluster_cov(x: np.ndarray, e: np.ndarray, groups: np.ndarray, w: np.ndarray | None = None,
+                 gram: np.ndarray | None = None) -> np.ndarray:
+    """CR1 cluster-robust covariance of (weighted) OLS coefficients. gram, if
+    given, is x'x (unweighted). The rank of x skips its SVD when x'x is well
+    conditioned (estimators.did._column_rank), and the cluster scores are
+    summed by one sparse product."""
+    unweighted = w is None
     w = np.ones(len(e)) if w is None else w
     xw = x * w[:, None]
-    bread = np.linalg.pinv(x.T @ xw)
+    if gram is None:
+        gram = x.T @ x
+    bread = np.linalg.pinv(gram if unweighted else x.T @ xw)
     codes, inv = np.unique(groups, return_inverse=True)
-    scores = np.zeros((len(codes), x.shape[1]))
-    np.add.at(scores, inv, xw * e[:, None])
-    g, n, k = len(codes), len(e), np.linalg.matrix_rank(x)
+    members = sparse.csr_matrix((np.ones(len(e)), (inv, np.arange(len(e)))), shape=(len(codes), len(e)))
+    scores = members @ (xw * e[:, None])
+    g, n, k = len(codes), len(e), _column_rank(x, gram)
     adj = g / (g - 1) * (n - 1) / (n - k)
     return adj * bread @ (scores.T @ scores) @ bread
 
@@ -104,9 +112,16 @@ def _etwfe_fit(df, outcome_col, treatment_col, unit_col, time_col):
     cells_idx = len(cols)
     cols += [((g == c) & (per == p)).astype(float) for c, p in cells]
     x = np.column_stack(cols)
-    beta, *_ = np.linalg.lstsq(x, yy, rcond=None)
+    # Least squares by the normal equations when x'x is well conditioned (the
+    # same coefficients as lstsq to rounding, without the SVD of this large
+    # dummy design); lstsq's minimum-norm solution otherwise.
+    gram = x.T @ x
+    if well_conditioned(gram):
+        beta = np.linalg.solve(gram, x.T @ yy)
+    else:
+        beta, *_ = np.linalg.lstsq(x, yy, rcond=None)
     e = yy - x @ beta
-    v = _cluster_cov(x, e, unit)
+    v = _cluster_cov(x, e, unit, gram=gram)
     sizes = pd.Series(first).value_counts()
     return cells, beta[cells_idx:], v[cells_idx:, cells_idx:], sizes, n
 

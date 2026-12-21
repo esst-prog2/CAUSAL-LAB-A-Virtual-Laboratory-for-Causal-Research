@@ -148,3 +148,41 @@ def test_serial_correlation_survives_a_missing_outcome():
     df.loc[df.index[5], "Y"] = np.nan
     result = _check_serial_correlation(df, "Y", "unit", "period", "D")
     assert result.verdict in ("PASS", "WARNING") and np.isfinite(result.statistic)
+
+
+def test_the_etwfe_normal_equations_match_lstsq():
+    # The saturated ETWFE design solved by the normal equations when x'x is
+    # well conditioned gives lstsq's coefficients and the same CR1 covariance
+    # as the direct path (lstsq, matrix_rank).
+    import estimators.did_lp_etwfe as lpe
+    out = generate(VirtualWorldConfig(n_units=120, n_periods=12, treatment_period=6, staggered_adoption=True, seed=4))
+    df = out[0] if isinstance(out, tuple) else out
+    taken = []
+    real = lpe.well_conditioned
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(lpe, "well_conditioned", lambda g: taken.append(real(g)) or taken[-1])
+        _, tau, vt, _, _ = lpe._etwfe_fit(df, "Y", "D", "unit", "period")
+    assert taken == [True], "the well-conditioned path was not taken"
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(lpe, "well_conditioned", lambda g: False)
+        mp.setattr(lpe, "_column_rank", lambda x, g: int(np.linalg.matrix_rank(x)))
+        _, tau_ref, vt_ref, _, _ = lpe._etwfe_fit(df, "Y", "D", "unit", "period")
+    assert np.allclose(tau, tau_ref, atol=1e-10)
+    assert np.allclose(vt, vt_ref, rtol=1e-8, atol=1e-14)
+
+
+def test_cluster_scores_match_add_at():
+    import estimators.did_lp_etwfe as lpe
+    rng = np.random.default_rng(1)
+    x, e = rng.normal(size=(400, 6)), rng.normal(size=400)
+    groups, w = rng.integers(0, 37, 400), rng.uniform(0.5, 2, 400)
+    for weights in (None, w):
+        ww = np.ones(400) if weights is None else weights
+        xw = x * ww[:, None]
+        bread = np.linalg.pinv(x.T @ xw)
+        codes, inv = np.unique(groups, return_inverse=True)
+        scores = np.zeros((len(codes), 6))
+        np.add.at(scores, inv, xw * e[:, None])
+        g, n, k = len(codes), 400, np.linalg.matrix_rank(x)
+        expected = g / (g - 1) * (n - 1) / (n - k) * bread @ (scores.T @ scores) @ bread
+        assert np.allclose(lpe._cluster_cov(x, e, groups, weights), expected, rtol=1e-12)
