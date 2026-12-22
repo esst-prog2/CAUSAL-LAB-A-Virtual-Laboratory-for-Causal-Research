@@ -145,18 +145,26 @@ def _design(*blocks) -> np.ndarray:
                                                          for b in blocks])
 
 
-def _cf_point(y, d, zs, xs, probit: bool) -> tuple[float, float, float]:
-    """(effect, coefficient on the control, its HC1 t-statistic)."""
+def _cf_point(y, d, zs, xs, probit: bool, start=None, effect_only: bool = False):
+    """(effect, coefficient on the control, its HC1 t-statistic, probit coefficients).
+
+    The bootstrap draws need the effect only: their second stage is a least-squares
+    solve (the same coefficient as statsmodels' fit, without its HC1 covariance), and
+    their probit starts from the full sample's coefficients (start)."""
     first = _design(zs, xs)
+    gamma = None
     if probit:
-        fit = sm.Probit(d, first).fit(disp=0)
-        index = first @ fit.params
+        fit = sm.Probit(d, first).fit(disp=0, start_params=start)
+        gamma = fit.params
+        index = first @ gamma
         phi, cdf = stats.norm.pdf(index), np.clip(stats.norm.cdf(index), 1e-12, 1 - 1e-12)
         control = d * phi / cdf - (1 - d) * phi / (1 - cdf)          # generalized residual
     else:
         control = d - first @ np.linalg.lstsq(first, d, rcond=None)[0]
+    if effect_only:
+        return float(np.linalg.lstsq(_design(d, xs, control), y, rcond=None)[0][1]), None, None, gamma
     second = sm.OLS(y, _design(d, xs, control)).fit(cov_type="HC1")
-    return float(second.params[1]), float(second.params[-1]), float(second.tvalues[-1])
+    return float(second.params[1]), float(second.params[-1]), float(second.tvalues[-1]), gamma
 
 
 @dataclass(frozen=True)
@@ -186,7 +194,8 @@ def control_function(df: pd.DataFrame, outcome: str, treatment: str, instruments
         i = rng.integers(0, n, n)
         for k in kinds:
             try:
-                boots[k].append(_cf_point(y[i], d[i], zs[i], xs[i], k == "probit")[0])
+                boots[k].append(_cf_point(y[i], d[i], zs[i], xs[i], k == "probit", start=point[k][3],
+                                          effect_only=True)[0])
             except (np.linalg.LinAlgError, ValueError, Exception):     # noqa: BLE001 - separation in a draw
                 continue
     rows = [dict(estimator="2sls", estimate=float(tsls.params[treatment]), se=float(tsls.std_errors[treatment]),

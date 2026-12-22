@@ -76,19 +76,23 @@ def factorial_data(cfg: FactorialConfig, rng=None) -> pd.DataFrame:
     _check(cfg)
     rng = np.random.default_rng(cfg.seed) if rng is None else rng
     cell = rng.permutation(np.repeat(np.arange(4), cfg.n // 4))
-    a = np.array([CELLS[c][0] for c in cell])
-    b = np.array([CELLS[c][1] for c in cell])
+    a, b = np.array(CELLS)[cell].T
     y = cfg.effect_a * a + cfg.effect_b * b + cfg.interaction * a * b + cfg.sd * rng.standard_normal(cfg.n)
     return pd.DataFrame({"y": y, "a": a, "b": b})
 
 
-def _hc2(design: np.ndarray, y: np.ndarray):
+def _hc2_cov(design: np.ndarray, y: np.ndarray):
     bread = np.linalg.inv(design.T @ design)
     beta = bread @ design.T @ y
     e = y - design @ beta
     h = ((design @ bread) * design).sum(axis=1)
     meat = (design * (e ** 2 / (1 - h))[:, None]).T @ design
-    return beta, np.sqrt(np.diag(bread @ meat @ bread))
+    return beta, bread @ meat @ bread
+
+
+def _hc2(design: np.ndarray, y: np.ndarray):
+    beta, cov = _hc2_cov(design, y)
+    return beta, np.sqrt(np.diag(cov))
 
 
 def factorial_estimates(df: pd.DataFrame, status_quo_b: float = 0.0) -> pd.DataFrame:
@@ -98,7 +102,8 @@ def factorial_estimates(df: pd.DataFrame, status_quo_b: float = 0.0) -> pd.DataF
             ((a == i) & (b == j)).sum() for i, j in CELLS) < 3:
         raise LocalizedError("err.fact_cells")
     one = np.ones(len(y))
-    bl, sl = _hc2(np.c_[one, a, b, a * b], y)
+    bl, cov = _hc2_cov(np.c_[one, a, b, a * b], y)
+    sl = np.sqrt(np.diag(cov))
     bs, ss = _hc2(np.c_[one, a, b], y)
     m = {c: y[(a == c[0]) & (b == c[1])] for c in CELLS}
     both = m[1, 1].mean() - m[0, 0].mean()
@@ -107,11 +112,6 @@ def factorial_estimates(df: pd.DataFrame, status_quo_b: float = 0.0) -> pd.DataF
     q = status_quo_b
     pol = bl[1] + q * bl[3]
     grad = np.array([0, 1, 0, q])
-    xl = np.c_[one, a, b, a * b]
-    bread = np.linalg.inv(xl.T @ xl)
-    e = y - xl @ bl
-    h = ((xl @ bread) * xl).sum(axis=1)
-    cov = bread @ ((xl * (e ** 2 / (1 - h))[:, None]).T @ xl) @ bread
     rows = [("long_a", bl[1], sl[1]), ("long_b", bl[2], sl[2]), ("interaction", bl[3], sl[3]),
             ("short_a", bs[1], ss[1]), ("short_b", bs[2], ss[2]), ("both", both, both_se),
             ("policy_a", pol, float(np.sqrt(grad @ cov @ grad)))]
@@ -233,14 +233,15 @@ def cluster_pairs_estimates(size, ybar, d, pair) -> pd.DataFrame:
     size, ybar, d, pair = (np.asarray(v) for v in (size, ybar, d, pair))
     theta, mu1, mu0 = _cluster_estimate(size, ybar, d)
     nbar1, nbar0 = size[d == 1].mean(), size[d == 0].mean()
-    ids = np.unique(pair)
-    delta = np.empty(len(ids))
-    for k, p in enumerate(ids):
-        t, c = np.flatnonzero((pair == p) & (d == 1)), np.flatnonzero((pair == p) & (d == 0))
-        if len(t) != 1 or len(c) != 1:
-            raise LocalizedError("err.cpair_pairs")
-        t, c = t[0], c[0]
-        delta[k] = size[t] * (ybar[t] - mu1) / nbar1 - size[c] * (ybar[c] - mu0) / nbar0
+    ids, slot = np.unique(pair, return_inverse=True)
+    # each pair holds exactly one treated and one control cluster: their positions, by pair
+    treated, control = np.flatnonzero(d == 1), np.flatnonzero(d == 0)
+    if (np.bincount(slot[treated], minlength=len(ids)) != 1).any() \
+            or (np.bincount(slot[control], minlength=len(ids)) != 1).any():
+        raise LocalizedError("err.cpair_pairs")
+    t, c = np.empty(len(ids), int), np.empty(len(ids), int)
+    t[slot[treated]], c[slot[control]] = treated, control
+    delta = size[t] * (ybar[t] - mu1) / nbar1 - size[c] * (ybar[c] - mu0) / nbar0
     p = len(ids)
     rows = [("cluster_robust", _cr_se(size, ybar, d, mu1, mu0)),
             ("paired", float(np.sqrt((delta ** 2).sum() / (p * (p - 1))))),

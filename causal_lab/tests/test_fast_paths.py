@@ -251,3 +251,151 @@ def test_the_spatial_field_in_blocks_is_the_single_pass():
     dist = np.sqrt(((w[..., None, :] - world.x) ** 2).sum(axis=-1))
     direct = world.baseline(w) + world.cfg.effect * np.exp(-dist / world.cfg.decay) @ z
     assert np.allclose(world.field(w, z), direct, atol=1e-12)
+
+
+def test_conley_covariance_in_blocks_is_the_dense_kernel():
+    # S' K S summed over blocks of kernel rows equals the full n x n Bartlett kernel,
+    # for samples smaller and larger than one block.
+    from estimators import boundary_rd as B
+    rng = np.random.default_rng(3)
+    for n in (7, 250, 4500):
+        design = np.column_stack([np.ones(n), rng.random(n) < 0.5, rng.normal(size=(n, 2))]).astype(float)
+        e, w = rng.normal(size=n), rng.uniform(0.1, 1, n)
+        xw = design * w[:, None]
+        bread = np.linalg.inv(design.T @ xw)
+        coords, cutoff = rng.uniform(0, 1, (n, 2)), 0.3
+        s = xw * e[:, None]
+        dist = np.sqrt(((coords[:, None, :] - coords[None, :, :]) ** 2).sum(axis=2))
+        dense = bread @ (s.T @ np.clip(1 - dist / cutoff, 0, None) @ s) @ bread * n / (n - design.shape[1])
+        assert np.allclose(B.conley_cov(design, e, bread, xw, coords, cutoff), dense, rtol=1e-10, atol=0)
+
+
+def test_judge_regressions_within_locations_match_the_dense_dummies():
+    # Frisch-Waugh-Lovell: the slope, HC1 SE and p-value of v ~ x1 + location dummies, and
+    # the just-identified IV with HC0 SE, computed within locations equal statsmodels and
+    # the dense IV, also with locations left empty by a subgroup.
+    import statsmodels.api as sm
+    from estimators import judge_iv as J
+    rng = np.random.default_rng(4)
+    for trial in range(30):
+        n, g = int(rng.integers(30, 800)), int(rng.integers(1, 12))
+        codes = rng.integers(0, g, n) * 7 + 3
+        x1, v, d = rng.normal(size=n) + codes / 10, rng.normal(size=n), (rng.random(n) < 0.4).astype(float)
+        w = J._dummies(codes)
+        fit = sm.OLS(v, np.column_stack([x1, w])).fit(cov_type="HC1")
+        assert np.allclose(J._slope_hc1(v, x1, codes), (fit.params[0], fit.bse[0], fit.pvalues[0]), rtol=1e-9)
+        inst = d + rng.normal(size=n)
+        assert np.allclose(J._robust_iv_within(v, d, codes, inst), J._robust_iv(v, d, w, inst), rtol=1e-9)
+        keep = codes != codes[0]
+        if keep.sum() > 10:
+            sub = sm.OLS(v[keep], np.column_stack([x1[keep], w[keep]])).fit(cov_type="HC1")
+            assert np.allclose(J._slope_hc1(v[keep], x1[keep], codes[keep]), (sub.params[0], sub.bse[0], sub.pvalues[0]),
+                               rtol=1e-9)
+    # a regressor constant within locations has no within slope: statsmodels decides
+    codes = np.repeat([0, 1, 2], 20)
+    assert J._slope_hc1(rng.normal(size=60), codes.astype(float), codes) is None
+
+
+def test_the_control_function_bootstrap_shortcut_gives_the_full_fit_effect():
+    # A bootstrap draw solves the second stage by least squares and starts its probit
+    # at the full sample's coefficients: the same effect as the full statsmodels fit.
+    from estimators import iv_compliers as ivc
+    for seed in range(6):
+        df, _ = ivc.complier_world(ivc.ComplierWorldConfig(n=600 + 200 * seed, skewed=seed % 2, seed=seed))
+        y, d = df["Y"].to_numpy(float), df["D"].to_numpy(float)
+        zs, xs = df[["Z"]].to_numpy(float), df[["X", "W"]].to_numpy(float)
+        i = np.random.default_rng(seed).integers(0, len(y), len(y))
+        for probit in (False, True):
+            full = ivc._cf_point(y, d, zs, xs, probit)
+            draw = ivc._cf_point(y[i], d[i], zs[i], xs[i], probit)
+            fast = ivc._cf_point(y[i], d[i], zs[i], xs[i], probit, start=full[3], effect_only=True)
+            assert abs(fast[0] - draw[0]) < 1e-10
+
+
+def test_matched_cluster_pairs_by_index_match_the_pair_loop():
+    # The pair differences found by index equal the loop over pairs, in any pair order,
+    # and a pair without exactly one treated and one control cluster is still refused.
+    from estimators import factorial as fct
+    from utils.i18n import LocalizedError
+    rng = np.random.default_rng(5)
+    for trial in range(40):
+        j = int(rng.integers(2, 30)) * 2
+        size, ybar = rng.integers(2, 50, j).astype(float), rng.normal(size=j)
+        pair = rng.permutation(np.repeat(rng.permutation(j // 2) * 3 + 1, 2))
+        d = np.zeros(j)
+        for p in np.unique(pair):
+            d[rng.choice(np.flatnonzero(pair == p))] = 1
+        out = fct.cluster_pairs_estimates(size, ybar, d, pair).set_index("variance")
+        theta, mu1, mu0 = fct._cluster_estimate(size, ybar, d)
+        nbar1, nbar0 = size[d == 1].mean(), size[d == 0].mean()
+        delta = []
+        for p in np.unique(pair):
+            t = np.flatnonzero((pair == p) & (d == 1))[0]
+            c = np.flatnonzero((pair == p) & (d == 0))[0]
+            delta.append(size[t] * (ybar[t] - mu1) / nbar1 - size[c] * (ybar[c] - mu0) / nbar0)
+        delta = np.array(delta)
+        assert out.loc["paired", "se"] == np.sqrt((delta ** 2).sum() / (len(delta) * (len(delta) - 1)))
+        broken = d.copy()
+        broken[np.flatnonzero(pair == pair[0])] = 1
+        with pytest.raises(LocalizedError):
+            fct.cluster_pairs_estimates(size, ybar, broken, pair)
+
+
+def test_blocked_designs_by_bincount_match_the_block_loop():
+    # The blocked Neyman estimate and SE, the members of each group and the Fogarty SE
+    # without the m x m hat matrix equal the direct computations; the first block with
+    # fewer than two units in an arm is still the one refused.
+    from estimators import blocked as B
+    from utils.i18n import LocalizedError
+    rng = np.random.default_rng(6)
+    for trial in range(60):
+        n = int(rng.integers(8, 120))
+        y, d, blk = rng.normal(size=n), (rng.random(n) < 0.5).astype(float), rng.integers(0, 4, n) * 5 - 3
+        levels = np.unique(blk)
+        assert [(lv, list(m)) for lv, m in B._members(blk)] == [(lv, list(np.flatnonzero(blk == lv))) for lv in levels]
+        arms = [(y[(blk == lv) & (d == 1)], y[(blk == lv) & (d == 0)]) for lv in levels]
+        bad = [lv for lv, (y1, y0) in zip(levels, arms) if len(y1) < 2 or len(y0) < 2]
+        if bad:
+            with pytest.raises(LocalizedError) as err:
+                B.blocked(y, d, blk)
+            assert err.value.msg.params["block"] == str(bad[0])
+            continue
+        w = np.array([(blk == lv).mean() for lv in levels])
+        est = sum(wk * (y1.mean() - y0.mean()) for wk, (y1, y0) in zip(w, arms))
+        var = sum(wk ** 2 * (y1.var(ddof=1) / len(y1) + y0.var(ddof=1) / len(y0)) for wk, (y1, y0) in zip(w, arms))
+        r = B.blocked(y, d, blk)
+        assert np.isclose(r.estimate, est, rtol=1e-12, atol=1e-14) and np.isclose(r.se, np.sqrt(var), rtol=1e-12)
+        diffs, xbar = rng.normal(size=n), rng.normal(size=n)
+        q = np.column_stack([np.ones(n), xbar])
+        h = q @ np.linalg.pinv(q.T @ q) @ q.T
+        dense = np.sqrt(((diffs - h @ diffs) ** 2 / (1 - np.diag(h))).sum()) / n
+        assert np.isclose(B.fogarty_se(diffs, xbar), dense, rtol=1e-12)
+
+
+def test_factorial_cells_and_the_reused_hc2_covariance_are_unchanged():
+    from estimators import factorial as fct
+    cfg = fct.FactorialConfig(n=480, status_quo_b=0.3, seed=7)
+    df = fct.factorial_data(cfg)
+    cell = np.random.default_rng(cfg.seed).permutation(np.repeat(np.arange(4), cfg.n // 4))
+    assert (df["a"].to_numpy() == [fct.CELLS[c][0] for c in cell]).all()
+    assert (df["b"].to_numpy() == [fct.CELLS[c][1] for c in cell]).all()
+    est = fct.factorial_estimates(df, cfg.status_quo_b).set_index("estimand")
+    import statsmodels.formula.api as smf_
+    fit = smf_.ols("y ~ a * b", df).fit(cov_type="HC2")
+    assert np.isclose(est.loc["long_a", "se"], fit.bse["a"], rtol=1e-10)
+    grad = np.array([0, 1, 0, cfg.status_quo_b])
+    assert np.isclose(est.loc["policy_a", "se"], np.sqrt(grad @ fit.cov_params().to_numpy() @ grad), rtol=1e-10)
+
+
+def test_attrition_ks_with_y0_sorted_once_is_the_direct_statistic():
+    # Exactly the statistics of _stat_r and _stat_p, with ties and with a cell left empty.
+    from estimators import attrition as A
+    rng = np.random.default_rng(8)
+    for trial in range(80):
+        n = int(rng.integers(10, 300))
+        y0 = np.round(rng.normal(size=n), 1) if trial % 2 else rng.normal(size=n)
+        d = (rng.random(n) < 0.5).astype(float)
+        r = (rng.random(n) < (1.0 if trial % 9 == 0 else 0.6)).astype(float)
+        fast = A._SortedKS(y0, r)
+        assert fast.stat_r(d) == A._stat_r(y0, d, r)
+        assert fast.stat_p(d, r) == A._stat_p(y0, d, r)

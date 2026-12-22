@@ -84,6 +84,51 @@ def leave_one_out_leniency(d: np.ndarray, judge: np.ndarray) -> np.ndarray:
     return (total - d) / (count - 1)
 
 
+def _within(v: np.ndarray, codes: np.ndarray) -> np.ndarray:
+    """v minus its mean within each code: the residual of v on the dummies of codes."""
+    return v - pd.Series(v).groupby(codes).transform("mean").to_numpy()
+
+
+def _slope_hc1(v, x1, codes) -> tuple[float, float, float] | None:
+    """Coefficient on x1 of OLS(v ~ x1 + dummies of codes), its HC1 SE and normal p-value.
+
+    Frisch-Waugh-Lovell: the coefficient's row of (X'X)^-1 X' is x1~' / x1~'x1~, with
+    x1~ = x1 demeaned within codes, so the HC1 sandwich of that coefficient is
+    sum(x1~^2 e^2) / (x1~'x1~)^2 * n / (n - k), k = 1 + the number of codes. The same
+    numbers as statsmodels on the dense dummies (checked by the tests) without the
+    n x (locations + 1) matrix. None when x1 is (almost) constant within the codes."""
+    xr, vr = _within(x1, codes), _within(v, codes)
+    sxx = float(xr @ xr)
+    if not sxx > 1e-10 * float(x1 @ x1):
+        return None
+    b = float(xr @ vr) / sxx
+    e = vr - b * xr
+    n, k = len(v), 1 + len(np.unique(codes))
+    se = float(np.sqrt(np.sum(xr ** 2 * e ** 2) * n / (n - k))) / sxx
+    return b, se, float(2 * stats.norm.sf(abs(b / se)))
+
+
+def _ols_slope(v, x1, codes) -> tuple[float, float, float]:
+    fast = _slope_hc1(v, x1, codes)
+    if fast is not None:
+        return fast
+    fit = sm.OLS(v, np.column_stack([x1, _dummies(codes)])).fit(cov_type="HC1")
+    return float(fit.params[0]), float(fit.bse[0]), float(fit.pvalues[0])
+
+
+def _robust_iv_within(y, d, codes, inst) -> tuple[float, float]:
+    """_robust_iv with w = the dummies of codes, by Frisch-Waugh-Lovell: the row of
+    (Z'X)^-1 Z' for d is z~' / z~'d (z~ = inst demeaned within codes), and the residual
+    is y~ - beta d~, so the HC0 variance is sum(z~^2 e^2) / (z~'d)^2."""
+    zr = _within(inst, codes)
+    zd = float(zr @ d)
+    if not float(zr @ zr) > 1e-10 * float(inst @ inst) or zd == 0:
+        return _robust_iv(y, d, _dummies(codes), inst)
+    beta = float(zr @ y) / zd
+    e = _within(y, codes) - beta * _within(d, codes)
+    return beta, float(np.sqrt(np.sum(zr ** 2 * e ** 2))) / abs(zd)
+
+
 def _robust_iv(y, d, w, inst) -> tuple[float, float]:
     """Just-identified IV of y on d with exogenous w, instrument inst; HC0 SE."""
     x = np.column_stack([d, w])
@@ -117,37 +162,39 @@ def judge_iv(df: pd.DataFrame, outcome: str, treatment: str, judge: str, locatio
     q = data[judge].to_numpy()
     if len(np.unique(q)) < 3:
         raise LocalizedError("err.judge_few", judges=len(np.unique(q)))
-    w = _dummies(data[location].to_numpy()) if location else np.ones((len(y), 1))
     loo = leave_one_out_leniency(d, q)
 
+    # W = the location dummies (a constant without locations); every regression on W is
+    # computed within locations (Frisch-Waugh-Lovell), so the dense n x locations matrix is
+    # built only for the projections of the non-nested case.
     loc_codes = data[location].to_numpy() if location else np.zeros(len(y))
+    n_loc = len(np.unique(loc_codes))
     nested = bool(pd.Series(loc_codes).groupby(q).nunique().max() == 1)
-    rows = []
-    ols = sm.OLS(y, np.column_stack([d, w])).fit(cov_type="HC1")
-    rows.append(("ols", float(ols.params[0]), float(ols.bse[0])))
+    rows = [("ols", *_ols_slope(y, d, loc_codes)[:2])]
     if nested:
         # judges sit in one location each: the projections on the judge (and location) dummies are group means
         fit_full, h_full = _group_fit(d, q)
         fit_w, h_w = _group_fit(d, loc_codes)
-        k = len(np.unique(q)) - len(np.unique(loc_codes))
-        rows.append(("tsls_dummies", *_robust_iv(y, d, w, fit_full)))   # 2SLS on the dummies (tests: = IV2SLS)
+        k = len(np.unique(q)) - n_loc
+        rows.append(("tsls_dummies", *_robust_iv_within(y, d, loc_codes, fit_full)))   # (tests: = IV2SLS)
     else:
+        w = _dummies(loc_codes)
         zfull = np.column_stack([w, _dummies(q)])
         fit_full, h_full = _proj(zfull, d)
         fit_w, h_w = _proj(w, d)
         k = np.linalg.matrix_rank(zfull) - np.linalg.matrix_rank(w)
-        rows.append(("tsls_dummies", *_robust_iv(y, d, w, fit_full)))
+        rows.append(("tsls_dummies", *_robust_iv_within(y, d, loc_codes, fit_full)))
     loo_full = (fit_full - h_full * d) / (1 - h_full)
     loo_w = (fit_w - h_w * d) / (1 - h_w)
     rss_full, rss_w = float(np.sum((d - fit_full) ** 2)), float(np.sum((d - fit_w) ** 2))
-    first_f = ((rss_w - rss_full) / k) / (rss_full / (len(y) - k - w.shape[1]))
-    rows.append(("leniency_loo", *_robust_iv(y, d, w, loo)))
+    first_f = ((rss_w - rss_full) / k) / (rss_full / (len(y) - k - n_loc))
+    rows.append(("leniency_loo", *_robust_iv_within(y, d, loc_codes, loo)))
     if not nested:
-        rows.append(("jive", *_robust_iv(y, d, w, loo_full)))             # equals leniency_loo when nested
+        rows.append(("jive", *_robust_iv_within(y, d, loc_codes, loo_full)))   # equals leniency_loo when nested
     ujive_inst = loo_full - loo_w
     b_u = float(ujive_inst @ y / (ujive_inst @ d))
     resid = y - d * b_u
-    resid = resid - w @ np.linalg.lstsq(w, resid, rcond=None)[0]
+    resid = _within(resid, loc_codes)
     se_u = float(np.sqrt(np.sum(ujive_inst ** 2 * resid ** 2)) / abs(ujive_inst @ d))
     rows.append(("ujive", b_u, se_u))
     est = pd.DataFrame(rows, columns=["estimator", "estimate", "se"])
@@ -155,8 +202,8 @@ def judge_iv(df: pd.DataFrame, outcome: str, treatment: str, judge: str, locatio
 
     bal = []
     for c in covariates:
-        fit = sm.OLS(data[c].to_numpy(float), np.column_stack([loo, w])).fit(cov_type="HC1")
-        bal.append(dict(covariate=c, slope=float(fit.params[0]), se=float(fit.bse[0]), p_value=float(fit.pvalues[0])))
+        slope, se, p = _ols_slope(data[c].to_numpy(float), loo, loc_codes)
+        bal.append(dict(covariate=c, slope=slope, se=se, p_value=p))
     mono = []
     for c in covariates:
         v = data[c].to_numpy(float)
@@ -165,10 +212,9 @@ def judge_iv(df: pd.DataFrame, outcome: str, treatment: str, judge: str, locatio
         for name, mask in groups:
             if mask.sum() < 20:
                 continue
-            fit = sm.OLS(d[mask], np.column_stack([loo[mask], w[mask]])).fit(cov_type="HC1")
-            mono.append(dict(subgroup=name, slope=float(fit.params[0]), se=float(fit.bse[0]),
-                             p_negative=float(stats.norm.cdf(fit.params[0] / fit.bse[0]))))
-    return JudgeResult(est, first_f, pd.DataFrame(bal), pd.DataFrame(mono), len(np.unique(q)), w.shape[1])
+            slope, se, _ = _ols_slope(d[mask], loo[mask], loc_codes[mask])
+            mono.append(dict(subgroup=name, slope=slope, se=se, p_negative=float(stats.norm.cdf(slope / se))))
+    return JudgeResult(est, first_f, pd.DataFrame(bal), pd.DataFrame(mono), len(np.unique(q)), n_loc)
 
 
 # ---------------------------------------------------------------- world

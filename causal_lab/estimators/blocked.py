@@ -59,17 +59,34 @@ def neyman(y: np.ndarray, d: np.ndarray) -> DesignEstimate:
                           float(np.sqrt(y1.var(ddof=1) / len(y1) + y0.var(ddof=1) / len(y0))))
 
 
+def _members(group: np.ndarray):
+    """(level, indices of its members in increasing order) for each level of group, in sorted
+    level order: the np.flatnonzero(group == level) of every level from one stable sort."""
+    levels, inverse = np.unique(group, return_inverse=True)
+    order = np.argsort(inverse, kind="stable")
+    return zip(levels, np.split(order, np.cumsum(np.bincount(inverse, minlength=len(levels)))[:-1]))
+
+
 def blocked(y: np.ndarray, d: np.ndarray, block: np.ndarray) -> DesignEstimate:
-    est, var, n = 0.0, 0.0, len(y)
-    for b in np.unique(block):
-        inb = block == b
-        y1, y0 = y[inb & (d == 1)], y[inb & (d == 0)]
-        if len(y1) < 2 or len(y0) < 2:
-            raise LocalizedError("err.block_arm_size", block=str(b))
-        w = inb.sum() / n
-        est += w * (y1.mean() - y0.mean())
-        var += w ** 2 * (y1.var(ddof=1) / len(y1) + y0.var(ddof=1) / len(y0))
-    return DesignEstimate(float(est), float(np.sqrt(var)))
+    """Sum over blocks of (block share) x (difference in means), with the Neyman variance
+    of each block; block means and variances from bincount (O(n), one pass per arm)."""
+    y, d = np.asarray(y, float), np.asarray(d)
+    levels, inverse, counts = np.unique(np.asarray(block), return_inverse=True, return_counts=True)
+    stats_ = []
+    for arm in (d == 1, d == 0):
+        g, v = inverse[arm], y[arm]
+        k = np.bincount(g, minlength=len(levels))
+        stats_.append((k, g, v))
+    small = (stats_[0][0] < 2) | (stats_[1][0] < 2)
+    if small.any():
+        raise LocalizedError("err.block_arm_size", block=str(levels[np.argmax(small)]))
+    mean, var_ = [], []
+    for k, g, v in stats_:
+        m = np.bincount(g, weights=v, minlength=len(levels)) / k
+        mean.append(m)
+        var_.append(np.bincount(g, weights=(v - m[g]) ** 2, minlength=len(levels)) / (k - 1) / k)
+    w = counts / len(y)
+    return DesignEstimate(float(w @ (mean[0] - mean[1])), float(np.sqrt(w ** 2 @ (var_[0] + var_[1]))))
 
 
 def block_fixed_effects(y: np.ndarray, d: np.ndarray, block: np.ndarray) -> DesignEstimate:
@@ -135,9 +152,9 @@ def pairs(y, d, pair, x=None) -> PairEstimates:
 
 def fogarty_se(diffs: np.ndarray, xbar: np.ndarray) -> float:
     q = np.column_stack([np.ones(len(diffs)), xbar])
-    h = q @ np.linalg.pinv(q.T @ q) @ q.T
-    resid = diffs - h @ diffs
-    return float(np.sqrt((resid ** 2 / (1 - np.diag(h))).sum()) / len(diffs))
+    qp = q @ np.linalg.pinv(q.T @ q)                 # the hat matrix qp q' is never formed (m x m)
+    resid = diffs - qp @ (q.T @ diffs)
+    return float(np.sqrt((resid ** 2 / (1 - (qp * q).sum(axis=1))).sum()) / len(diffs))
 
 
 def brs_se(diffs: np.ndarray) -> float:
@@ -169,8 +186,7 @@ def _assign(design: str, x: np.ndarray, rng, n_blocks: int) -> tuple[np.ndarray,
         size = 4 if design == "quartets" else 2
         group[order] = np.arange(n) // size
     d = np.zeros(n)
-    for g in np.unique(group):
-        members = np.flatnonzero(group == g)
+    for _, members in _members(group):
         d[rng.permutation(members)[:len(members) // 2]] = 1
     return d, group
 

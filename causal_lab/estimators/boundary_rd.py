@@ -58,10 +58,10 @@ def geometry(x: np.ndarray, amplitude: float) -> dict:
     treated = x[:, 1] > 0.5 + amplitude * np.sin(2 * np.pi * x[:, 0])
     dist = np.empty(len(x))
     near = np.empty(len(x), int)
-    for s in range(0, len(x), 2000):
-        d2 = ((x[s:s + 2000, None, :] - pts[None, :, :]) ** 2).sum(axis=2)
-        near[s:s + 2000] = d2.argmin(axis=1)
-        dist[s:s + 2000] = np.sqrt(d2.min(axis=1))
+    for s in range(0, len(x), 500):              # 500 x 4001 x 2 floats: 32 MB per block
+        d2 = ((x[s:s + 500, None, :] - pts[None, :, :]) ** 2).sum(axis=2)
+        near[s:s + 500] = d2.argmin(axis=1)
+        dist[s:s + 500] = np.sqrt(d2.min(axis=1))
     return dict(treated=treated, signed=np.where(treated, dist, -dist), near_x1=pts[near, 0], near_arc=arc[near])
 
 
@@ -90,10 +90,17 @@ def _hc1(design, e, bread, xw) -> np.ndarray:
 def conley_cov(design, e, bread, xw, coords: np.ndarray, cutoff: float) -> np.ndarray:
     """Spatial HAC (Conley 1999) with the Bartlett kernel max(0, 1 - distance / cutoff)."""
     s = xw * e[:, None]
-    dist = np.sqrt(((coords[:, None, :] - coords[None, :, :]) ** 2).sum(axis=2))
-    kern = np.clip(1 - dist / cutoff, 0, None)
     n, k = design.shape
-    return bread @ (s.T @ kern @ s) @ bread * n / (n - k)
+    # S' K S summed over blocks of rows of the kernel: the n x n distance and
+    # kernel matrices (and an n x n x 2 difference) are never formed whole,
+    # which took about 1.8 GB at 20,000 points.
+    meat = np.zeros((s.shape[1], s.shape[1]))
+    block = max(1, int(2e6 // max(1, n)))
+    for start in range(0, n, block):
+        part = coords[start:start + block]
+        dist = np.sqrt(((part[:, None, :] - coords[None, :, :]) ** 2).sum(axis=2))
+        meat += s[start:start + block].T @ (np.clip(1 - dist / cutoff, 0, None) @ s)
+    return bread @ meat @ bread * n / (n - k)
 
 
 @dataclass(frozen=True)

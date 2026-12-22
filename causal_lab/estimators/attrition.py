@@ -117,6 +117,42 @@ def _stat_p(y0, d, r) -> float:
     return sum(_ks(y0[(d == a) & (r == k)], y0[~((d == a) & (r == k))]) for a in (0, 1) for k in (0, 1))
 
 
+class _SortedKS:
+    """The statistics of _stat_r and _stat_p for many relabellings of the same y0, with y0
+    sorted once: the empirical CDFs of two groups at every pooled value are cumulative
+    counts at the ends of the tie groups of the sorted pooled sample, divided by the group
+    sizes, so the numbers are those of _ks (same integer counts, same divisions)."""
+
+    def __init__(self, y0, r):
+        order = np.argsort(y0, kind="stable")
+        self.order, self.last = order, self._ends(y0[order])
+        self.strata = []
+        for k in (0, 1):
+            pos = order[r[order] == k]
+            self.strata.append((pos, self._ends(y0[pos])))
+
+    @staticmethod
+    def _ends(v):
+        return np.flatnonzero(np.r_[v[1:] != v[:-1], True]) if len(v) else np.zeros(0, int)
+
+    @staticmethod
+    def _ks(in_a, ends) -> float:
+        na = int(in_a.sum())
+        nb = len(in_a) - na
+        if na == 0 or nb == 0:
+            return 0.0
+        ca = np.cumsum(in_a)[ends]
+        cb = (ends + 1) - ca
+        return float(np.sqrt(na * nb / (na + nb)) * np.abs(ca / na - cb / nb).max())
+
+    def stat_r(self, d) -> float:
+        return sum(self._ks(d[pos] == 1, ends) for pos, ends in self.strata)
+
+    def stat_p(self, d, r) -> float:
+        ds, rs = d[self.order], r[self.order]
+        return sum(self._ks((ds == a) & (rs == k), self.last) for a in (0, 1) for k in (0, 1))
+
+
 def attrition_tests(d, y0, r, permutations: int = 499, seed: int = 0) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Cell summary and the four tests: attrition rates, IVal-R and IVal-P by means and by distributions."""
     d, y0, r = (np.asarray(a, float) for a in (d, y0, r))
@@ -153,15 +189,16 @@ def attrition_tests(d, y0, r, permutations: int = 499, seed: int = 0) -> tuple[p
     # 4-5. distributional tests by permutation
     rng = np.random.default_rng(seed)
     t_r, t_p = _stat_r(y0, d, r), _stat_p(y0, d, r)
+    fast = _SortedKS(y0, r) if np.isfinite(y0).all() else None
     ge_r = ge_p = 0
     idx_strata = [np.flatnonzero(r == k) for k in (0, 1)]
     for _ in range(permutations):
         dp = d.copy()
         for idx in idx_strata:
             dp[idx] = rng.permutation(d[idx])
-        ge_r += _stat_r(y0, dp, r) >= t_r
+        ge_r += (fast.stat_r(dp) if fast else _stat_r(y0, dp, r)) >= t_r
         perm = rng.permutation(len(d))
-        ge_p += _stat_p(y0, d[perm], r[perm]) >= t_p
+        ge_p += (fast.stat_p(d[perm], r[perm]) if fast else _stat_p(y0, d[perm], r[perm])) >= t_p
     rows.append(dict(test="ivalr_ks", statistic=t_r, df=np.nan, p_value=(1 + ge_r) / (1 + permutations),
                      value=np.nan))
     rows.append(dict(test="ivalp_ks", statistic=t_p, df=np.nan, p_value=(1 + ge_p) / (1 + permutations),
