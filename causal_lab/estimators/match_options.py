@@ -62,6 +62,7 @@ EQUIVALENCE_DELTA = 0.2       # in treated SDs; agent's default, to be confirmed
 GENETIC_ITER = 12
 GENETIC_POP = 6
 CHUNK = 2000
+CHUNK_CELLS = 4_000_000   # at most this many row x candidate x covariate cells per block (32 MB a temporary)
 R_CALIPER_SE = False      # True reproduces R Matching's SE with a caliper (see the docstring)
 
 
@@ -71,13 +72,21 @@ def _pscore(d: np.ndarray, x: np.ndarray) -> np.ndarray:
     return np.asarray(fit.predict(sm.add_constant(x, has_constant="add")))
 
 
+def _chunk(candidates: int, dims: int) -> int:
+    """Rows per block: CHUNK, fewer when the candidates are many (each row is computed on its
+    own, so the block size does not change the result; 2,000 rows x 10,000 controls x 3
+    covariates took about 1.5 GB)."""
+    return max(1, min(CHUNK, CHUNK_CELLS // max(1, candidates * dims)))
+
+
 def _matches(z: np.ndarray, raw: np.ndarray, t_idx: np.ndarray, c_idx: np.ndarray, m: int,
              caliper: float | None, sd: np.ndarray) -> list[np.ndarray]:
     """For each treated unit, the indices of its matched controls (empty if none within the caliper)."""
     out = []
     zc, rc = z[c_idx], raw[c_idx]
-    for start in range(0, len(t_idx), CHUNK):
-        rows = t_idx[start:start + CHUNK]
+    chunk = _chunk(len(c_idx), z.shape[1])
+    for start in range(0, len(t_idx), chunk):
+        rows = t_idx[start:start + chunk]
         dist = ((z[rows][:, None, :] - zc[None, :, :]) ** 2).sum(axis=2)        # squared, as R Matching
         far = (np.abs(raw[rows][:, None, :] - rc[None, :, :]) > caliper * sd[None, None, :]).any(axis=2) \
             if caliper is not None else None
@@ -97,8 +106,9 @@ def _sigma2(y: np.ndarray, z: np.ndarray, group: np.ndarray) -> np.ndarray:
     """Var.calc = 1: half the squared difference with the nearest other unit of the group (ties averaged)."""
     out = np.zeros(len(y))
     zg = z[group]
-    for start in range(0, len(group), CHUNK):
-        rows = group[start:start + CHUNK]
+    chunk = _chunk(len(group), z.shape[1])
+    for start in range(0, len(group), chunk):
+        rows = group[start:start + chunk]
         dist = ((z[rows][:, None, :] - zg[None, :, :]) ** 2).sum(axis=2)
         dist[np.arange(len(rows)), np.arange(start, start + len(rows))] = np.inf
         near = dist <= dist.min(axis=1, keepdims=True) + TIE_TOLERANCE

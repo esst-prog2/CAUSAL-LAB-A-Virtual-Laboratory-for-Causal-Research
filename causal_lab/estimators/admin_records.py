@@ -86,14 +86,27 @@ def admin_world(cfg: AdminConfig) -> tuple[pd.DataFrame, pd.DataFrame]:
     return pop, pop.loc[pop["m"] == 1, ["d", "y"]].reset_index(drop=True)
 
 
+TRUTH_DRAWS = 4_000_000
+
+
 def admin_truth(cfg: AdminConfig) -> dict:
     """rho and the effects among recorded stops, on 4 million encounters."""
     _check(cfg)
-    p = _draw(cfg, 4_000_000, np.random.default_rng(12345))
-    rec = p["m"] == 1
-    eff = p["y_1"] - p["y_0"]
+    # the draws of _draw, without its 4-million-row data frame (about 750 MB at its peak)
+    rng = np.random.default_rng(12345)
+    n = TRUTH_DRAWS
+    treated = rng.random(n) < cfg.minority_share
+    u = rng.random(n)
+    m0 = u > 1 - cfg.stop_rate
+    m1 = u > 1 - cfg.stop_rate - cfg.racial_stop_rate
+    del u
+    v = rng.random(n)
+    eff = np.where(m0, v < cfg.force_as_minority, np.where(m1, v < cfg.force_racial, False)).astype(float) \
+        - np.where(m0, v < cfg.force_as_white, False).astype(float)
+    del v
+    rec = np.where(treated, m1, m0)
     return dict(rho=cfg.racial_stop_rate / (cfg.stop_rate + cfg.racial_stop_rate),
-                att=float(eff[rec & (p["d"] == 1)].mean()), atc=float(eff[rec & (p["d"] == 0)].mean()),
+                att=float(eff[rec & treated].mean()), atc=float(eff[rec & ~treated].mean()),
                 ate=float(eff[rec].mean()))
 
 

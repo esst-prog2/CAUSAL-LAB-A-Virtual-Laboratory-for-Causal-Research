@@ -399,3 +399,53 @@ def test_attrition_ks_with_y0_sorted_once_is_the_direct_statistic():
         fast = A._SortedKS(y0, r)
         assert fast.stat_r(d) == A._stat_r(y0, d, r)
         assert fast.stat_p(d, r) == A._stat_p(y0, d, r)
+
+
+def test_fisher_draws_and_index_permutations_in_blocks_are_the_single_pass():
+    # Drawn in blocks, the Fisher random assignments and the inverse-regression permutations
+    # are the same draws as one pass (rows / columns are generated in order).
+    from estimators import rct as R
+    from estimators import summary_index as S
+    rng = np.random.default_rng(9)
+    values, n1 = rng.normal(size=700), 300
+    keys = np.random.default_rng(R.FISHER_SEED).random((R.FISHER_DRAWS, 700))
+    single = values[np.argpartition(keys, n1 - 1, axis=1)[:, :n1]].sum(axis=1)
+    assert np.array_equal(R._assignment_sums(values, n1, False, np.random.default_rng(R.FISHER_SEED)), single)
+    n, k, draws = 3000, 3, 50
+    d = (rng.random(n) < 0.5).astype(float)
+    z = rng.normal(size=(n, k)) + 0.05 * d[:, None]
+    x = np.column_stack([np.ones(n), z])
+    xtx_inv = np.linalg.inv(x.T @ x)
+    h = ((x @ xtx_inv) * x).sum(axis=1)
+    wald = S._wald(x, xtx_inv, h, d[:, None])[0]
+    perm_rng = np.random.default_rng(4)
+    perm = np.column_stack([perm_rng.permutation(d) for _ in range(draws)])
+    p = (1 + np.sum(S._wald(x, xtx_inv, h, perm) >= wald - 1e-12)) / (draws + 1)
+    assert S.inverse_regression(z, d, draws=draws, seed=4)["p_value"] == p
+
+
+def test_admin_truth_without_the_data_frame_is_the_draw_of_the_population(monkeypatch):
+    # The same draws as _draw (the population generator), summarized without its data frame.
+    from estimators import admin_records as A
+    monkeypatch.setattr(A, "TRUTH_DRAWS", 50_000)
+    for cfg in (A.AdminConfig(), A.AdminConfig(minority_share=0.6, racial_stop_rate=0.15, force_racial=0.7)):
+        p = A._draw(cfg, 50_000, np.random.default_rng(12345))
+        rec, eff = p["m"] == 1, p["y_1"] - p["y_0"]
+        truth = A.admin_truth(cfg)
+        assert truth["att"] == float(eff[rec & (p["d"] == 1)].mean())
+        assert truth["atc"] == float(eff[rec & (p["d"] == 0)].mean())
+        assert truth["ate"] == float(eff[rec].mean())
+
+
+def test_matching_blocks_sized_by_the_candidates_give_the_same_matches(monkeypatch):
+    from estimators import match_options as M
+    rng = np.random.default_rng(10)
+    n = 600
+    x = rng.normal(size=(n, 3))
+    d = (rng.random(n) < 1 / (1 + np.exp(-x[:, 0]))).astype(int)
+    y = x.sum(axis=1) + d + rng.normal(size=n)
+    base = [M.nn_att(y, d, x, **kw) for kw in (dict(), dict(m=2, caliper=0.5))]
+    monkeypatch.setattr(M, "CHUNK_CELLS", 7)          # one row per block
+    for ref, kw in zip(base, (dict(), dict(m=2, caliper=0.5))):
+        r = M.nn_att(y, d, x, **kw)
+        assert (r.att, r.se, r.n_dropped) == (ref.att, ref.se, ref.n_dropped) and np.array_equal(r.weights, ref.weights)
