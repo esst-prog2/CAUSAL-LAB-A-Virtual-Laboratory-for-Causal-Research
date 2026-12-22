@@ -162,7 +162,7 @@ def test_the_etwfe_normal_equations_match_lstsq():
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(lpe, "well_conditioned", lambda g: taken.append(real(g)) or taken[-1])
         _, tau, vt, _, _ = lpe._etwfe_fit(df, "Y", "D", "unit", "period")
-    assert taken == [True], "the well-conditioned path was not taken"
+    assert taken and all(taken), "the well-conditioned path was not taken"
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(lpe, "well_conditioned", lambda g: False)
         mp.setattr(lpe, "_column_rank", lambda x, g: int(np.linalg.matrix_rank(x)))
@@ -186,3 +186,39 @@ def test_cluster_scores_match_add_at():
         g, n, k = len(codes), 400, np.linalg.matrix_rank(x)
         expected = g / (g - 1) * (n - 1) / (n - k) * bread @ (scores.T @ scores) @ bread
         assert np.allclose(lpe._cluster_cov(x, e, groups, weights), expected, rtol=1e-12)
+
+
+@pytest.mark.parametrize("seed", range(3))
+def test_sun_abraham_matches_the_dense_regression(seed):
+    # The saturated regression from cell counts and sparse products gives the
+    # dense two-way demeaned regression's coefficients and clustered SEs.
+    from estimators.staggered_did import _wide
+    from estimators.sun_abraham import REFERENCE, estimate_sun_abraham
+    out = generate(VirtualWorldConfig(n_units=60, n_periods=9, treatment_period=4, staggered_adoption=True, seed=seed))
+    df = out[0] if isinstance(out, tuple) else out
+    r = estimate_sun_abraham(df)
+    y, periods, first, _ = _wide(df, "Y", "unit", "period", "D")
+    keep = ~(np.isfinite(first) & (first <= periods[0]))
+    y, first = y[keep], first[keep]
+    n_units, n_periods = y.shape
+    columns = list(zip(r.cells["cohort"], r.cells["rel_period"]))
+    x = np.zeros((n_units, n_periods, len(columns)))
+    for u in np.flatnonzero(np.isfinite(first)):
+        for t in range(n_periods):
+            e = t - periods.index(first[u]) if isinstance(periods, list) else t - list(periods).index(first[u])
+            if e != REFERENCE and (first[u], e) in columns:
+                x[u, t, columns.index((first[u], e))] = 1.0
+
+    def within(m):
+        cube = m.reshape(n_units, n_periods, -1)
+        return (cube - cube.mean(axis=1, keepdims=True) - cube.mean(axis=0, keepdims=True)
+                + cube.mean(axis=(0, 1), keepdims=True)).reshape(n_units * n_periods, -1)
+    xw, yw = within(x.reshape(n_units * n_periods, -1)), within(y.reshape(-1, 1)).ravel()
+    inv = np.linalg.pinv(xw.T @ xw)
+    b = inv @ (xw.T @ yw)
+    resid = yw - xw @ b
+    scores = (xw * resid[:, None]).reshape(n_units, n_periods, -1).sum(axis=1)
+    n_obs, k = n_units * n_periods, len(columns) + n_periods
+    v = n_units / (n_units - 1) * (n_obs - 1) / (n_obs - k) * inv @ (scores.T @ scores) @ inv
+    assert np.allclose(r.cells["estimate"], b, atol=1e-10)
+    assert np.allclose(r.cells["se"], np.sqrt(np.diag(v)), rtol=1e-8)

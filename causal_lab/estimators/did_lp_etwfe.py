@@ -45,20 +45,23 @@ POOL = 4                       # pooled LP-DiD: horizons 0..POOL
 
 def _cluster_cov(x: np.ndarray, e: np.ndarray, groups: np.ndarray, w: np.ndarray | None = None,
                  gram: np.ndarray | None = None) -> np.ndarray:
-    """CR1 cluster-robust covariance of (weighted) OLS coefficients. gram, if
-    given, is x'x (unweighted). The rank of x skips its SVD when x'x is well
-    conditioned (estimators.did._column_rank), and the cluster scores are
-    summed by one sparse product."""
+    """CR1 cluster-robust covariance of (weighted) OLS coefficients; x dense or
+    scipy sparse. gram, if given, is x'x (unweighted, dense). The rank of x
+    skips its SVD when x'x is well conditioned (estimators.did._column_rank),
+    and the cluster scores are summed by one sparse product."""
+    is_sparse = sparse.issparse(x)
+    dense = (lambda m: m.toarray()) if is_sparse else (lambda m: m)
     unweighted = w is None
     w = np.ones(len(e)) if w is None else w
-    xw = x * w[:, None]
+    xw = x.multiply(w[:, None]).tocsr() if is_sparse else x * w[:, None]
     if gram is None:
-        gram = x.T @ x
-    bread = np.linalg.pinv(gram if unweighted else x.T @ xw)
+        gram = dense(x.T @ x)
+    bread = np.linalg.pinv(gram if unweighted else dense(x.T @ xw))
     codes, inv = np.unique(groups, return_inverse=True)
     members = sparse.csr_matrix((np.ones(len(e)), (inv, np.arange(len(e)))), shape=(len(codes), len(e)))
-    scores = members @ (xw * e[:, None])
-    g, n, k = len(codes), len(e), _column_rank(x, gram)
+    scores = dense(members @ (xw.multiply(e[:, None]).tocsr() if is_sparse else xw * e[:, None]))
+    k = x.shape[1] if well_conditioned(gram) else _column_rank(dense(x), gram)
+    g, n = len(codes), len(e)
     adj = g / (g - 1) * (n - 1) / (n - k)
     return adj * bread @ (scores.T @ scores) @ bread
 
@@ -106,20 +109,31 @@ def _etwfe_fit(df, outcome_col, treatment_col, unit_col, time_col):
     unit, per, g, yy, treated = unit[keep], per[keep], g[keep], yy[keep], treated[keep]
     cohorts = sorted(set(first[np.isfinite(first)]))
     cells = sorted({(gg, tt) for gg, tt in zip(g[treated], per[treated])})
-    cols = [np.ones(len(yy))]
-    cols += [(g == c).astype(float) for c in cohorts]
-    cols += [(per == p).astype(float) for p in periods[1:]]
-    cells_idx = len(cols)
-    cols += [((g == c) & (per == p)).astype(float) for c, p in cells]
-    x = np.column_stack(cols)
+    # The design as a sparse matrix of its dummies, in the column order
+    # intercept, cohorts, periods but the first, (cohort, period) cells: on the
+    # largest world the dense one was 120,000 x 490 and its copies took about
+    # 1.9 GB. Every row has the intercept and at most one dummy of each kind.
+    n_rows = len(yy)
+    cohort_col = {c: 1 + i for i, c in enumerate(cohorts)}
+    period_col = {p: 1 + len(cohorts) + i for i, p in enumerate(periods[1:])}
+    cells_idx = 1 + len(cohorts) + len(periods) - 1
+    cell_col = {cell: cells_idx + i for i, cell in enumerate(cells)}
+    entries = [(np.arange(n_rows), np.zeros(n_rows, dtype=int))]
+    for col_of, keys in ((cohort_col, g), (period_col, per)):
+        hit = np.array([key in col_of for key in keys], dtype=bool)
+        entries.append((np.flatnonzero(hit), np.array([col_of[key] for key in keys[hit]], dtype=int)))
+    on = np.flatnonzero(treated)
+    entries.append((on, np.array([cell_col[(gg, tt)] for gg, tt in zip(g[on], per[on])], dtype=int)))
+    r_idx, c_idx = (np.concatenate(parts) for parts in zip(*entries))
+    x = sparse.csr_matrix((np.ones(len(r_idx)), (r_idx, c_idx)), shape=(n_rows, cells_idx + len(cells)))
     # Least squares by the normal equations when x'x is well conditioned (the
     # same coefficients as lstsq to rounding, without the SVD of this large
-    # dummy design); lstsq's minimum-norm solution otherwise.
-    gram = x.T @ x
+    # dummy design); lstsq's minimum-norm solution on the dense design otherwise.
+    gram = (x.T @ x).toarray()
     if well_conditioned(gram):
         beta = np.linalg.solve(gram, x.T @ yy)
     else:
-        beta, *_ = np.linalg.lstsq(x, yy, rcond=None)
+        beta, *_ = np.linalg.lstsq(x.toarray(), yy, rcond=None)
     e = yy - x @ beta
     v = _cluster_cov(x, e, unit, gram=gram)
     sizes = pd.Series(first).value_counts()
