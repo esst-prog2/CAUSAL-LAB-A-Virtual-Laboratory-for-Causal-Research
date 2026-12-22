@@ -222,3 +222,32 @@ def test_sun_abraham_matches_the_dense_regression(seed):
     v = n_units / (n_units - 1) * (n_obs - 1) / (n_obs - k) * inv @ (scores.T @ scores) @ inv
     assert np.allclose(r.cells["estimate"], b, atol=1e-10)
     assert np.allclose(r.cells["se"], np.sqrt(np.diag(v)), rtol=1e-8)
+
+
+def test_cr2_rank_k_formula_matches_the_dense_inverse_square_root():
+    # (I - H_gg)^{-1/2} v from the k x k eigenproblem equals the n_g x n_g one,
+    # including clusters where the treatment is constant (X_g of rank 1).
+    from estimators import cluster_small_sample as C
+    rng = np.random.default_rng(2)
+    for trial in range(20):
+        n, g, k = int(rng.integers(20, 300)), int(rng.integers(4, 15)), int(rng.integers(2, 5))
+        codes = rng.integers(0, g, n)
+        x = np.column_stack([np.ones(n), (rng.random(g) < 0.5)[codes].astype(float), rng.normal(size=(n, k - 2))])
+        xtx_inv = np.linalg.inv(x.T @ x)
+        for c in range(g):
+            i = np.flatnonzero(codes == c)
+            if len(i) == 0:
+                continue
+            xg, v = x[i], rng.normal(size=len(i))
+            dense = C._inv_sqrt_psd(np.eye(len(i)) - xg @ xtx_inv @ xg.T) @ v
+            assert np.allclose(C._cr2_apply(xg, xtx_inv, v), dense, atol=1e-9)
+
+
+def test_the_spatial_field_in_blocks_is_the_single_pass():
+    from estimators import spatial_interference as S
+    world = S.SpatialWorld(S.SpatialWorldConfig(points=300, seed=1))
+    z = world.assign(np.random.default_rng(0))
+    w = world.x[:40, None, :] + np.random.default_rng(1).normal(size=(40, 16, 2))
+    dist = np.sqrt(((w[..., None, :] - world.x) ** 2).sum(axis=-1))
+    direct = world.baseline(w) + world.cfg.effect * np.exp(-dist / world.cfg.decay) @ z
+    assert np.allclose(world.field(w, z), direct, atol=1e-12)

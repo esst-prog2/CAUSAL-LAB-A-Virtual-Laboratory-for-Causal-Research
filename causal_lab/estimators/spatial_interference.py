@@ -79,8 +79,18 @@ class SpatialWorld:
         return self._amp * np.cos(w @ self._omega.T + self._phase).sum(axis=-1)
 
     def field(self, w: np.ndarray, z: np.ndarray, noise: np.ndarray | None = None) -> np.ndarray:
-        dist = np.sqrt(((w[..., None, :] - self.x) ** 2).sum(axis=-1))
-        y = self.baseline(w) + self.cfg.effect * np.exp(-dist / self.cfg.decay) @ z
+        # The distances from every location to every point, in blocks of
+        # locations: each location is computed on its own, so the result is the
+        # one of a single pass, without its (locations x points x 2) array (about
+        # 1 GB with 1,000 points).
+        flat = w.reshape(-1, w.shape[-1])
+        spill = np.empty(len(flat))
+        block = max(1, int(1e6 // max(1, len(self.x))))
+        for start in range(0, len(flat), block):
+            part = flat[start:start + block]
+            dist = np.sqrt(((part[:, None, :] - self.x) ** 2).sum(axis=-1))
+            spill[start:start + block] = np.exp(-dist / self.cfg.decay) @ z
+        y = self.baseline(w) + self.cfg.effect * spill.reshape(w.shape[:-1])
         return y if noise is None else y + noise
 
     def assign(self, rng) -> np.ndarray:

@@ -59,6 +59,20 @@ def _inv_sqrt_psd(m: np.ndarray) -> np.ndarray:
     return (vecs * inv) @ vecs.T
 
 
+def _cr2_apply(xg: np.ndarray, xtx_inv: np.ndarray, v: np.ndarray) -> np.ndarray:
+    """(I - H_gg)^{-1/2} v with H_gg = X_g (X'X)^{-1} X_g', as _inv_sqrt_psd of
+    I - H_gg would give (eigenvalues at or below 1e-10 mapped to 0), without the
+    n_g x n_g eigen-decomposition: H_gg has rank at most k, so with X_g = QR
+    and R (X'X)^{-1} R' = V diag(lam) V', I - H_gg has eigenvalue 1 off the
+    span of QV and 1 - lam on it."""
+    q, r = np.linalg.qr(xg)
+    lam, vecs = np.linalg.eigh(r @ xtx_inv @ r.T)
+    keep = 1 - lam
+    f = np.where(keep > 1e-10, 1 / np.sqrt(np.clip(keep, 1e-10, None)), 0.0) - 1.0
+    u = q @ vecs
+    return v + u @ (f * (u.T @ v))
+
+
 @dataclass(frozen=True)
 class ClusterFit:
     estimate: float
@@ -95,8 +109,7 @@ def cluster_fit(y: np.ndarray, x: np.ndarray, groups, coef: int = 1, null: float
     s2 = np.empty(g)
     for c, i in enumerate(members):
         xg = x[i]
-        a = _inv_sqrt_psd(np.eye(len(i)) - xg @ xtx_inv @ xg.T)
-        w = a @ (xg @ ell)                                    # A_g X_g (X'X)^{-1} l  (A_g symmetric)
+        w = _cr2_apply(xg, xtx_inv, xg @ ell)                 # A_g X_g (X'X)^{-1} l  (A_g symmetric)
         s2[c] = w @ e[i]
         col = -x @ (xtx_inv @ (xg.T @ w))                     # (I - H)_{., g} w
         col[i] += w
@@ -128,14 +141,22 @@ def _wcr_p(y, x, codes, g, coef, null, xtx_inv, t_obs, v) -> float:
     br = np.linalg.lstsq(xr, yr, rcond=None)[0]
     fitted = xr @ br + null * x[:, coef]
     u = yr - xr @ br
-    ystar = fitted[:, None] + u[:, None] * v[codes]           # N x B
-    bstar = xtx_inv @ (x.T @ ystar)                           # K x B
-    estar = ystar - x @ bstar
-    q = (x @ xtx_inv[:, coef])[:, None] * estar               # N x B, score contributions
-    sg = np.zeros((g, v.shape[1]))
-    np.add.at(sg, codes, q)
-    se = np.sqrt((sg ** 2).sum(axis=0) * g / (g - 1) * (n - 1) / (n - k))
-    tstar = (bstar[coef] - null) / se
+    lev = x @ xtx_inv[:, coef]
+    # Draws in blocks of at most about 4 million cells: each column is computed
+    # on its own, so the result is the same as with every draw at once, without
+    # three N x B matrices (2.4 GB at 100,000 observations and 999 draws).
+    block = max(1, int(4e6 // n))
+    tstar = np.empty(v.shape[1])
+    for start in range(0, v.shape[1], block):
+        vb = v[:, start:start + block]
+        ystar = fitted[:, None] + u[:, None] * vb[codes]      # N x b
+        bstar = xtx_inv @ (x.T @ ystar)                       # K x b
+        estar = ystar - x @ bstar
+        q = lev[:, None] * estar                              # N x b, score contributions
+        sg = np.zeros((g, vb.shape[1]))
+        np.add.at(sg, codes, q)
+        se = np.sqrt((sg ** 2).sum(axis=0) * g / (g - 1) * (n - 1) / (n - k))
+        tstar[start:start + vb.shape[1]] = (bstar[coef] - null) / se
     return float(np.mean(np.abs(tstar) >= abs(t_obs)))
 
 
