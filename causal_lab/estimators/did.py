@@ -35,7 +35,6 @@ from dataclasses import dataclass, field
 
 import numpy as np
 import pandas as pd
-import statsmodels.formula.api as smf
 from scipy import sparse, stats
 
 from utils.i18n import LocalizedError, Msg
@@ -98,13 +97,12 @@ def estimate_did(df: pd.DataFrame, outcome_col: str = "Y", treatment_col: str = 
     data[time_col] = data[time_col].astype("category")
 
     formula = f"{outcome_col} ~ {treatment_col} + C({unit_col}) + C({time_col})"
-    model = smf.ols(formula, data=data)
-
     cluster_var = cluster_col or unit_col
-    fitted = model.fit(cov_type="cluster", cov_kwds={"groups": data[cluster_var]})
-
-    beta = fitted.params[treatment_col]
-    se = fitted.bse[treatment_col] * nested_fe_factor(data, fitted, unit_col, cluster_var)
+    beta, cr1_se, n_obs, n_params = twfe_cluster(
+        data[outcome_col].to_numpy(float), data[treatment_col].to_numpy(float),
+        pd.factorize(data[unit_col])[0], pd.factorize(data[time_col], sort=True)[0],
+        pd.factorize(data[cluster_var])[0])
+    se = cr1_se * _nested_factor(data, n_obs, n_params, unit_col, cluster_var)
     n_clusters = int(data[cluster_var].nunique())
     dof = max(n_clusters - 1, 1)
     t_stat = beta / se
@@ -133,7 +131,7 @@ def estimate_did(df: pd.DataFrame, outcome_col: str = "Y", treatment_col: str = 
         p_value=float(p_value),
         ci_low=float(ci[0]),
         ci_high=float(ci[1]),
-        n_obs=int(fitted.nobs),
+        n_obs=int(n_obs),
         n_units=data[unit_col].nunique(),
         n_periods=data[time_col].nunique(),
         formula=formula,
@@ -245,13 +243,117 @@ def drop_singletons(data: pd.DataFrame, unit_col: str, time_col: str) -> pd.Data
         data = data[keep]
 
 
+def twfe_cluster(y: np.ndarray, d: np.ndarray, unit: np.ndarray, time: np.ndarray,
+                 cluster: np.ndarray) -> tuple[float, float, int, int]:
+    """The one-regressor case of twfe_cluster_block: (beta, CR1 SE, N, K)."""
+    coef, vcov, n, k, _ = twfe_cluster_block(y, d[:, None], unit, time, cluster)
+    return float(coef[0]), float(np.sqrt(vcov[0, 0])), n, k
+
+
+def twfe_cluster_block(y: np.ndarray, d: np.ndarray, unit: np.ndarray, time: np.ndarray,
+                       cluster: np.ndarray) -> tuple[np.ndarray, np.ndarray, int, int, bool]:
+    """Coefficients on the columns of d in OLS of y on d, unit and period
+    dummies, and their CR1 cluster-robust covariance as statsmodels computes
+    it (cov_type="cluster"),
+    without the dense design: by Frisch-Waugh-Lovell, demeaning y, d and the
+    period dummies within units leaves the coefficients on d and on the
+    periods, the residuals and the d row of (X'X)^-1 X' of the full
+    regression unchanged, so the sandwich is the same. Only the
+    small-sample factor G / (G - 1) (N - 1) / (N - K) needs K, the rank of
+    the full design: the U unit columns (intercept included) plus the rank
+    of the demeaned (d, periods) block. Codes are 0-based integers; period 0
+    is the reference. Returns the coefficients, their covariance, N, K and
+    whether the demeaned (d, periods) block has full column rank
+    (when it has not, the pseudo-inverse solution may differ from the full
+    regression's, so callers that must match it fall back to that)."""
+    n = len(y)
+    n_units = int(unit.max()) + 1
+    within = _unit_demeaner(unit)
+    p = d.shape[1]
+    x = _within_design(d, time, within)
+    yt = within(y)
+    xtx = x.T @ x
+    xtx_inv = np.linalg.pinv(xtx)
+    coef = xtx_inv @ (x.T @ yt)
+    resid = yt - x @ coef
+    rank = _column_rank(x, xtx)
+    k = n_units + rank
+    g = int(cluster.max()) + 1
+    scores = np.zeros((g, x.shape[1]))
+    np.add.at(scores, cluster, x * resid[:, None])
+    v = xtx_inv @ (scores.T @ scores) @ xtx_inv
+    correction = g / (g - 1) * (n - 1) / (n - k) if g > 1 and n > k else np.nan
+    return coef[:p], v[:p, :p] * correction, n, k, rank == x.shape[1]
+
+
+def _column_rank(x: np.ndarray, gram: np.ndarray) -> int:
+    """np.linalg.matrix_rank(x), without its SVD of the tall n x k matrix when
+    the answer is certain: if the smallest eigenvalue of gram = x'x exceeds
+    1e-6 times the largest (computed to within about k eps times it), every
+    singular value of x exceeds 1e-3 s_max, far above matrix_rank's threshold
+    s_max max(n, k) eps, so x has full column rank. Otherwise matrix_rank."""
+    if x.shape[1] == 0:
+        return 0
+    if well_conditioned(gram):
+        return x.shape[1]
+    return int(np.linalg.matrix_rank(x))
+
+
+def well_conditioned(gram: np.ndarray) -> bool:
+    """Whether the smallest eigenvalue of the Gram matrix x'x exceeds 1e-6
+    times the largest, i.e. every singular value of x exceeds 1e-3 s_max:
+    x has full column rank and least squares by the normal equations agrees
+    with np.linalg.lstsq to rounding (relative error about cond(x)^2 eps)."""
+    if gram.shape[0] == 0:
+        return False
+    eig = np.linalg.eigvalsh(gram)
+    return bool(eig[-1] > 0 and eig[0] > 1e-6 * eig[-1])
+
+
+def _unit_demeaner(unit: np.ndarray):
+    """v minus its unit means, for a vector or each column of a matrix."""
+    n_units = int(unit.max()) + 1
+    counts = np.bincount(unit, minlength=n_units)
+
+    def within(v: np.ndarray) -> np.ndarray:
+        if v.ndim == 1:
+            return v - (np.bincount(unit, weights=v, minlength=n_units) / counts)[unit]
+        sums = np.zeros((n_units, v.shape[1]))
+        np.add.at(sums, unit, v)
+        return v - (sums / counts[:, None])[unit]
+    return within
+
+
+def _within_design(d: np.ndarray, time: np.ndarray, within) -> np.ndarray:
+    """The columns of d and the period dummies (period 0 the reference), demeaned within units."""
+    n, n_periods = len(time), int(time.max()) + 1
+    periods = np.zeros((n, max(n_periods - 1, 0)))
+    later = time > 0
+    periods[np.flatnonzero(later), time[later] - 1] = 1.0
+    return np.column_stack([within(d), within(periods)])
+
+
+def twfe_residuals(y: np.ndarray, d: np.ndarray, unit: np.ndarray, time: np.ndarray) -> np.ndarray:
+    """Residuals of OLS of y on the columns of d, unit and period dummies, by
+    Frisch-Waugh-Lovell (see twfe_cluster_block). Residuals are the projection
+    of y off the column space, so they are the full regression's even when
+    the design is collinear."""
+    within = _unit_demeaner(unit)
+    x = _within_design(d, time, within)
+    yt = within(y)
+    return yt - x @ np.linalg.lstsq(x, yt, rcond=None)[0]
+
+
 def nested_fe_factor(data: pd.DataFrame, fitted, unit_col: str, cluster_var: str) -> float:
     """Rescale statsmodels' CR1 SE so the unit dummies are not counted in K
     when every unit lies in a single cluster: sqrt((N - K) / (N - K + U - 1)).
     Also used by the stress-test regressions, so every unit-clustered fit in
     the app follows the same convention."""
+    return _nested_factor(data, fitted.nobs, len(fitted.params), unit_col, cluster_var)
+
+
+def _nested_factor(data: pd.DataFrame, n: float, k: int, unit_col: str, cluster_var: str) -> float:
     if data.groupby(unit_col, observed=True)[cluster_var].nunique().max() != 1:
         return 1.0
-    n, k = fitted.nobs, len(fitted.params)
     n_unit_dummies = data[unit_col].nunique() - 1
     return float(np.sqrt((n - k) / (n - k + n_unit_dummies)))

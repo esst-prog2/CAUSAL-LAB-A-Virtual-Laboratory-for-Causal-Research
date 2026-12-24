@@ -58,9 +58,16 @@ def _assignment_sums(values: np.ndarray, n_treated: int, exact: bool, rng: np.ra
     if exact:
         idx = np.fromiter((i for c in combinations(range(n), n_treated) for i in c), dtype=np.int64)
         return values[idx.reshape(-1, n_treated)].sum(axis=1)
-    keys = rng.random((FISHER_DRAWS, n))
-    chosen = np.argpartition(keys, n_treated - 1, axis=1)[:, :n_treated]     # a uniform random subset per row
-    return values[chosen].sum(axis=1)
+    # A uniform random subset per row of keys. The rows are drawn in blocks (the generator
+    # fills them in order, so they are the same numbers): the FISHER_DRAWS x n keys and
+    # their argpartition took about 3.2 GB at 20,000 units.
+    out = np.empty(FISHER_DRAWS)
+    block = max(1, int(2e6 // max(1, n)))
+    for start in range(0, FISHER_DRAWS, block):
+        keys = rng.random((min(block, FISHER_DRAWS - start), n))
+        chosen = np.argpartition(keys, n_treated - 1, axis=1)[:, :n_treated]
+        out[start:start + len(keys)] = values[chosen].sum(axis=1)
+    return out
 
 
 def fisher_exact_test(y, d) -> dict:
@@ -108,6 +115,9 @@ def estimate_rct(df: pd.DataFrame, outcome_col: str = "Y", treatment_col: str = 
     y = data[outcome_col].astype(float)
     d = data[treatment_col].astype(int).rename("D")
     treated, control = data[d == 1], data[d == 0]
+    if len(treated) < 1 or len(control) < 1:          # e.g. a covariate missing everywhere
+        raise LocalizedError("err.rct_complete_arms", treated=len(treated), control=len(control),
+                             rows=len(df), complete=len(data))
 
     diff_means, diff_se = _ols_effect(y, d.to_frame())
 

@@ -56,7 +56,9 @@ def virtual_options(method: str, truth: dict) -> dict:
 def run_method(method: str, df: pd.DataFrame, m: dict, options: dict, light: bool = False) -> MethodResult:
     """Run `method` on `df` with the column mapping `m` and its options.
     `light` skips side results the Monte Carlo does not use (the IPW bootstrap,
-    the factor-model rows of the synthetic control table)."""
+    the factor-model rows of the synthetic control table). Infinite values
+    count as missing, as on upload (utils.column_mapping.prepare_mapped_frame)."""
+    df = df.replace([float("inf"), float("-inf")], float("nan"))
     if method == "rct":
         return estimate_rct(df, m["outcome"], m["treatment"], m.get("covariates"),
                             other_outcome_cols=None if light else m.get("other_outcomes"))

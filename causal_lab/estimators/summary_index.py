@@ -188,12 +188,17 @@ def inverse_regression(z: np.ndarray, d: np.ndarray, draws: int = PERMUTATIONS, 
     n, k = z.shape
     x = np.column_stack([np.ones(n), z])
     xtx_inv = np.linalg.inv(x.T @ x)
-    h = np.einsum("ij,jk,ik->i", x, xtx_inv, x)
+    h = ((x @ xtx_inv) * x).sum(axis=1)
     gamma = (xtx_inv @ x.T @ d)[1:]
     wald = float(_wald(x, xtx_inv, h, d[:, None])[0])
     rng = np.random.default_rng(seed)
-    perm = np.column_stack([rng.permutation(d) for _ in range(draws)])
-    p_perm = float((1 + np.sum(_wald(x, xtx_inv, h, perm) >= wald - 1e-12)) / (draws + 1))
+    # the permuted treatments in blocks of columns, drawn in the same order (an n x draws
+    # matrix and two copies took about 480 MB at 20,000 units)
+    exceed, block = 0, max(1, int(2e6 // max(1, n)))
+    for start in range(0, draws, block):
+        perm = np.column_stack([rng.permutation(d) for _ in range(min(block, draws - start))])
+        exceed += int(np.sum(_wald(x, xtx_inv, h, perm) >= wald - 1e-12))
+    p_perm = float((1 + exceed) / (draws + 1))
     tau = z[d == 1].mean(axis=0) - z[d == 0].mean(axis=0)
     return dict(gamma=gamma, wald=wald, df=k, p_asymptotic=float(stats.chi2.sf(wald, k)), p_value=p_perm,
                 draws=draws, composite=float(gamma @ tau), weights=gamma / np.abs(gamma).sum())

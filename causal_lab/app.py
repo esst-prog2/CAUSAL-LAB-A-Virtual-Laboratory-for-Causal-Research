@@ -35,8 +35,16 @@ from estimators.did import estimate_did
 from estimators.event_study import estimate_event_study
 from estimators.honest_did import breakdown_m, sensitivity
 from estimators.bacon import bacon_decomposition
+from estimators import bacon_att as batt
 from estimators.conditional_did import conditional_did, time_invariant_covariates
 from estimators.triple_diff import triple_difference
+from estimators import did_bracketing as brk
+from estimators import did_continuous as cdd
+from estimators import did_power as dpow
+from estimators import did_lp_etwfe as lpe
+from estimators import pooled_sc as psc
+from estimators import matched_did as mdid
+from estimators.conditional_did import time_invariant_covariates as _tic
 from estimators.factor_models import factor_row, factor_staggered
 from estimators.imputation_did import did_m, imputation_did
 from simulation_engine.method_worlds import DDDWorldConfig, ddd_world
@@ -53,7 +61,7 @@ from ui.data_sources_page import render as render_data_sources_page
 from ui.draw_trends import draw_trends
 from ui.demo_page import pretest_headline, render as render_demo_page
 from ui.methods_page import estimates_frame, render as render_methods_page
-from estimators.common import estimate_row
+from estimators.common import Z_95, estimate_row
 from ui import question_panel, style
 from ui.page_text import F, R, error_text, references_caption
 from ui.theory_page import render as render_theory_page
@@ -191,6 +199,12 @@ def cached_did_m(df: pd.DataFrame):
     return did_m(df)
 
 
+# The factor models' 200-draw unit bootstrap refits matrix completion by
+# iteration in every draw: about 17 s at 30,000 unit-periods, 31 s at 60,000
+# and a minute or more at 120,000 (2026-12-20). Above this size they wait for a toggle.
+FACTOR_AUTO_CELLS = 30_000
+
+
 @st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
 def cached_factor_staggered(df: pd.DataFrame):
     return factor_staggered(df)
@@ -253,6 +267,404 @@ def ddd_section() -> None:
         references_caption("triple_diff")
 
 
+@st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
+def cached_bracket_example(cfg: brk.BracketWorldConfig):
+    df, truth = brk.bracket_world(cfg)
+    return df, truth, brk.bracketing(df, cfg.treatment_period)
+
+
+def bracket_section() -> None:
+    """Bracketing with two control groups (course lecture 12; Ye et al. 2024)."""
+    with st.expander(L("brk.title")):
+        st.caption(L("brk.intro"))
+        c = st.columns(5)
+        cfg = brk.BracketWorldConfig(
+            effect=c[0].number_input(L("brk.effect"), -5.0, 5.0, 1.0, 0.1, key="brk_effect"),
+            exposure_treated=c[1].number_input(L("brk.exp_treated"), -3.0, 3.0, 0.3, 0.1, key="brk_et"),
+            exposure_a=c[2].number_input(L("brk.exp_a"), -3.0, 3.0, 1.0, 0.1, key="brk_ea"),
+            exposure_b=c[3].number_input(L("brk.exp_b"), -3.0, 3.0, -0.5, 0.1, key="brk_eb"),
+            shock_sd=c[4].number_input(L("brk.shock"), 0.0, 3.0, 1.0, 0.1, key="brk_shock"),
+            units=int(c[0].number_input(L("brk.units"), 5, 2000, 100, 5, key="brk_units")),
+            seed=int(c[1].number_input(L("brk.seed"), 0, 10 ** 6, 42, 1, key="brk_seed")))
+        try:
+            df, truth, r = cached_bracket_example(cfg)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        means = df.groupby(["group", "period"])["Y"].mean().reset_index()
+        fig = go.Figure()
+        for g in brk.GROUPS:
+            sub = means[means["group"] == g]
+            fig.add_trace(go.Scatter(x=sub["period"], y=sub["Y"] - sub["Y"].iloc[0], mode="lines+markers",
+                                     name=L(f"brk.group.{g}")))
+        fig.add_vline(x=cfg.treatment_period - 0.5, line_dash="dash", line_color=style.MARKER)
+        fig.update_layout(title=L("brk.plot_title"), xaxis_title=L("brk.period"), height=320, margin=dict(t=50, b=30))
+        st.plotly_chart(fig, width="stretch")
+        est = r.estimates.assign(control=[L(f"brk.group.{g}") for g in r.estimates["control"]])
+        c1, c2 = st.columns(2)
+        c1.dataframe(est.rename(columns={k: L(f"brk.col.{k}") for k in est.columns}).round(4), width="stretch",
+                     hide_index=True)
+        if len(r.pre_checks):
+            pc = r.pre_checks.rename(columns={k: L(f"brk.col.{k}") for k in r.pre_checks.columns})
+            c2.dataframe(pc.round(4), width="stretch", hide_index=True)
+        st.caption(F("brk.bounds", lo=r.bounds[0], hi=r.bounds[1], ci_lo=r.ci[0], ci_hi=r.ci[1]))
+        st.caption(F("brk.truth", att=truth["att"], tau_a=truth["tau_a"], tau_b=truth["tau_b"])
+                   + " " + (L("brk.truth_brackets") if truth["brackets"] else L("brk.truth_fails")))
+        st.caption(L("brk.validation"))
+        references_caption("did_bracketing")
+
+
+@st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
+def cached_cdose_example(cfg: cdd.ContinuousWorldConfig):
+    df, truth = cdd.continuous_world(cfg)
+    return truth, cdd.continuous_did(df["dose"], df["dY"])
+
+
+def cdose_section() -> None:
+    """Difference-in-differences with a continuous dose (course lecture 12; Callaway et al. 2026)."""
+    with st.expander(L("cdose.title")):
+        st.caption(L("cdose.intro"))
+        c = st.columns(4)
+        cfg = cdd.ContinuousWorldConfig(
+            shape=c[0].selectbox(L("cdose.shape"), cdd.SHAPES, index=1, format_func=lambda v: L(f"cdose.shape.{v}"),
+                                 key="cdose_shape"),
+            scale=c[1].number_input(L("cdose.scale"), -5.0, 5.0, 1.0, 0.1, key="cdose_scale"),
+            selection=c[2].number_input(L("cdose.selection"), -1.0, 1.0, 0.0, 0.1, key="cdose_sel",
+                                        help=L("cdose.selection_help")),
+            untreated_share=c[3].number_input(L("cdose.untreated"), 0.05, 0.95, 0.3, 0.05, key="cdose_u"),
+            n=int(c[0].number_input(L("cdose.n"), 200, 50000, 2000, 100, key="cdose_n")),
+            seed=int(c[1].number_input(L("cdose.seed"), 0, 10 ** 6, 42, 1, key="cdose_seed")))
+        try:
+            with st.spinner(L("cdose.running")):
+                truth, r = cached_cdose_example(cfg)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        fig = go.Figure()
+        cv = r.curve
+        fig.add_trace(go.Scatter(x=list(cv["dose"]) + list(cv["dose"][::-1]),
+                                 y=list(cv["ci_high"]) + list(cv["ci_low"][::-1]), fill="toself", line=dict(width=0),
+                                 opacity=0.25, name=L("cdose.band")))
+        fig.add_trace(go.Scatter(x=cv["dose"], y=cv["att"], mode="lines", name=L("cdose.spline")))
+        fig.add_trace(go.Scatter(x=r.bins["dose_mean"], y=r.bins["att"], mode="markers",
+                                 error_y=dict(type="data", array=Z_95 * r.bins["se"]), name=L("cdose.bins")))
+        fig.add_trace(go.Scatter(x=truth["grid"], y=truth["att_dd"], mode="lines", line=dict(dash="dash"),
+                                 name=L("cdose.true_att")))
+        fig.add_trace(go.Scatter(x=truth["grid"], y=truth["ate_d"], mode="lines", line=dict(dash="dot"),
+                                 name=L("cdose.true_ate")))
+        fig.update_layout(title=L("cdose.plot_title"), xaxis_title=L("cdose.dose"), height=360,
+                          margin=dict(t=50, b=30))
+        st.plotly_chart(fig, width="stretch")
+        s = r.summary.assign(quantity=[L(f"cdose.quantity.{q}") for q in r.summary["quantity"]])
+        st.dataframe(s.rename(columns={k: L(f"cdose.col.{k}") for k in s.columns}).round(4), width="stretch",
+                     hide_index=True)
+        st.caption(F("cdose.caption", treated=r.n_treated, untreated=r.n_untreated))
+        st.caption(F("cdose.truth", att_o=truth["att_o"], slope=truth["acrt_o_slope"], causal=truth["acrt_o_causal"]))
+        st.caption(L("cdose.validation"))
+        references_caption("did_continuous")
+
+
+@st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
+def cached_did_power(cfg: dpow.DidPowerConfig):
+    return dpow.simulate(cfg), dpow.design_table(cfg)
+
+
+def did_power_section() -> None:
+    """Power of a DiD design with serially correlated errors (course lecture 12)."""
+    with st.expander(L("dpow.title")):
+        st.caption(L("dpow.intro"))
+        c = st.columns(4)
+        cfg = dpow.DidPowerConfig(
+            units=int(c[0].number_input(L("dpow.units"), 4, 5000, 50, 1, key="dpow_n")),
+            treated_share=c[1].number_input(L("dpow.treated_share"), 0.05, 0.95, 0.5, 0.05, key="dpow_p"),
+            pre_periods=int(c[2].number_input(L("dpow.pre"), 1, 50, 5, 1, key="dpow_m")),
+            post_periods=int(c[3].number_input(L("dpow.post"), 1, 50, 5, 1, key="dpow_r")),
+            sd=c[0].number_input(L("dpow.sd"), 0.01, 100.0, 1.0, 0.1, key="dpow_sd"),
+            rho=c[1].number_input(L("dpow.rho"), -0.95, 0.99, 0.5, 0.05, key="dpow_rho",
+                                  help=L("dpow.rho_help")),
+            effect=c[2].number_input(L("dpow.effect"), -100.0, 100.0, 0.3, 0.05, key="dpow_effect"),
+            power=c[3].number_input(L("dpow.target_power"), 0.5, 0.99, 0.8, 0.05, key="dpow_power"),
+            sims=int(c[0].number_input(L("dpow.sims"), 100, 5000, 500, 100, key="dpow_sims")),
+            seed=int(c[1].number_input(L("dpow.seed"), 0, 10 ** 6, 42, 1, key="dpow_seed")))
+        try:
+            with st.spinner(L("dpow.running")):
+                r, table = cached_did_power(cfg)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        a = dict(zip(r.analytic["quantity"], r.analytic["value"]))
+        m = st.columns(3)
+        m[0].metric(L("dpow.mde"), f"{a['mde']:.3f}", help=F("dpow.mde_independent", v=a["mde_independent"]))
+        m[1].metric(L("dpow.power"), f"{a['power']:.1%}", help=F("dpow.power_independent", v=a["power_independent"]))
+        m[2].metric(L("dpow.se"), f"{a['se']:.4f}", help=F("dpow.se_sim", v=r.sd_estimate))
+        top = max(3 * a["mde"], 1.5 * abs(cfg.effect))
+        grid = [top * k / 79 for k in range(80)]
+        fig = go.Figure()
+        fig.add_trace(go.Scatter(x=grid, y=dpow.power_at(grid, a["se"], cfg.alpha), mode="lines",
+                                 name=F("dpow.curve_rho", rho=cfg.rho)))
+        fig.add_trace(go.Scatter(x=grid, y=dpow.power_at(grid, a["se_independent"], cfg.alpha), mode="lines",
+                                 line=dict(dash="dash"), name=L("dpow.curve_independent")))
+        fig.add_hline(y=cfg.power, line_dash="dot")
+        fig.update_layout(title=L("dpow.plot_title"), xaxis_title=L("dpow.effect"), yaxis_title=L("dpow.power"),
+                          yaxis_range=[0, 1], height=340, margin=dict(t=50, b=30))
+        st.plotly_chart(fig, width="stretch")
+        s = r.simulation.assign(method=[L(f"dpow.method.{v}") for v in r.simulation["method"]])
+        st.dataframe(s.rename(columns={k: L(f"dpow.col.{k}") for k in s.columns}).round(4), width="stretch",
+                     hide_index=True)
+        st.caption(F("dpow.sim_caption", sims=cfg.sims, n1=r.n_treated, n0=r.n_control, effect=cfg.effect))
+        st.markdown(f"**{L('dpow.table_title')}**")
+        st.dataframe(table.rename(columns={k: L(f"dpow.col.{k}") for k in table.columns}).round(3),
+                     width="stretch", hide_index=True)
+        st.caption(L("dpow.table_caption"))
+        st.caption(L("dpow.validation"))
+        references_caption("did_power")
+
+
+@st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
+def cached_etwfe(df: pd.DataFrame):
+    return lpe.etwfe(df)
+
+
+@st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
+def cached_lp_vw(df: pd.DataFrame):
+    return lpe.lp_did(df)
+
+
+@st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
+def cached_lp_rw(df: pd.DataFrame):
+    return lpe.lp_did(df, reweight=True)
+
+
+@st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
+def cached_homogeneity(df: pd.DataFrame):
+    return lpe.cohort_homogeneity_test(df)
+
+
+def hte_test_section(df: pd.DataFrame) -> None:
+    """Lal's F-test of cohort homogeneity and the TWFE / imputation comparison (course lecture 13)."""
+    with st.expander(L("hte.title")):
+        st.caption(L("hte.intro"))
+        try:
+            r = cached_homogeneity(df)
+        except LocalizedError as exc:
+            st.caption(error_text(exc))
+            r = None
+        if r is not None:
+            _hte_output(df, r)
+        st.caption(L("hte.chiu"))
+        st.caption(L("hte.validation"))
+        references_caption("did_hte_test")
+
+
+def _hte_output(df: pd.DataFrame, r) -> None:
+    st.markdown(F("hte.result", f=r.f, q=r.df[0], d=r.df[1], p=r.p_value))
+    st.caption(L("hte.reject") if r.p_value < 0.05 else L("hte.no_reject"))
+    fig = go.Figure()
+    for c, grp in r.cells.groupby("cohort"):
+        fig.add_trace(go.Scatter(x=grp["rel_period"], y=grp["estimate"], mode="markers+lines",
+                                 error_y=dict(type="data", array=Z_95 * grp["se"]),
+                                 name=F("hte.series.cohort", g=c)))
+    common = r.cells.drop_duplicates("rel_period").sort_values("rel_period")
+    fig.add_trace(go.Scatter(x=common["rel_period"], y=common["common"], mode="lines",
+                             line=dict(color="black", dash="dash"), name=L("hte.series.common")))
+    fig.update_layout(xaxis_title=L("event_study.x_axis"), yaxis_title=L("event_study.y_axis"), height=360)
+    st.plotly_chart(fig, width="stretch")
+    cells_table = r.cells.rename(columns={k: L(f"hte.col.{k}") for k in r.cells.columns})
+    st.dataframe(cells_table.round(4), width="stretch", hide_index=True)
+    try:
+        tw, im = cached_did(df), cached_imputation(df)
+        st.caption(F("hte.compare", tw=tw.att, tw_se=tw.se, im=im.att, im_se=im.se,
+                     ratio=im.att / tw.att if tw.att else float("nan"),
+                     se_ratio=im.se / tw.se if tw.se else float("nan")))
+    except LocalizedError as exc:
+        st.caption(error_text(exc))
+
+
+@st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
+def cached_pooled_sc(df: pd.DataFrame, lags: int, horizons: int, intercept: bool):
+    return psc.pooled_sc(df, lags=lags, horizons=horizons, intercept=intercept)
+
+
+@st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
+def cached_pooled_world(cfg: psc.PooledWorldConfig, lags: int, intercept: bool):
+    df, truth = psc.pooled_world(cfg)
+    return psc.pooled_sc(df, lags=lags, horizons=4, intercept=intercept), truth
+
+
+def _pooled_sc_output(r, truth=None) -> None:
+    tab = r.table.assign(estimator=[L(f"psc.est.{e}") for e in r.table["estimator"]])
+    st.dataframe(tab.rename(columns={k: L(f"psc.col.{k}") for k in tab.columns}).round(4), width="stretch",
+                 hide_index=True)
+    st.caption(F("psc.summary", j=r.n_treated, lags=r.lags, nu=r.nu_default))
+    if truth is not None:
+        st.caption(F("psc.truth", truth=truth))
+    c1, c2 = st.columns(2)
+    fig = go.Figure()
+    for name, grp in r.event.groupby("estimator", sort=False):
+        fig.add_trace(go.Scatter(x=grp["k"], y=grp["estimate"], mode="markers+lines", name=L(f"psc.est.{name}"),
+                                 error_y=dict(type="data", array=Z_95 * grp["se"].fillna(0))))
+    fig.update_layout(xaxis_title=L("event_study.x_axis"), yaxis_title=L("event_study.y_axis"), height=340,
+                      legend=dict(orientation="h", y=-0.3), margin=dict(t=20))
+    c1.plotly_chart(fig, width="stretch")
+    fr = go.Figure(go.Scatter(x=r.frontier["q_sep"], y=r.frontier["q_pool"], mode="markers+lines+text",
+                              text=[f"{v:.1f}" for v in r.frontier["nu"]], textposition="top right"))
+    fr.update_layout(xaxis_title=L("psc.frontier_x"), yaxis_title=L("psc.frontier_y"), height=340,
+                     margin=dict(t=20))
+    c2.plotly_chart(fr, width="stretch")
+
+
+def pooled_sc_section(df: pd.DataFrame) -> None:
+    """Partially pooled synthetic control for staggered adoption (course lecture 15)."""
+    with st.expander(L("psc.title")):
+        st.caption(L("psc.intro"))
+        c = st.columns(3)
+        lags = int(c[0].number_input(L("psc.lags"), 2, 30, 6, 1, key="psc_lags", help=L("psc.lags_help")))
+        horizons = int(c[1].number_input(L("psc.horizons"), 0, 10, 3, 1, key="psc_h"))
+        intercept = c[2].checkbox(L("psc.intercept"), True, key="psc_int", help=L("psc.intercept_help"))
+        if not st.toggle(L("psc.run"), False, key="psc_run", help=L("psc.run_help")):
+            st.caption(L("psc.validation"))
+            references_caption("pooled_sc")
+            return
+        st.markdown(f"**{L('psc.data_title')}**")
+        try:
+            with st.spinner(L("psc.running")):
+                _pooled_sc_output(cached_pooled_sc(df, lags, horizons, intercept))
+        except LocalizedError as exc:
+            st.caption(error_text(exc))
+        st.markdown(f"**{L('psc.world_title')}**")
+        c = st.columns(4)
+        cfg = psc.PooledWorldConfig(
+            donors=int(c[0].number_input(L("psc.donors"), 5, 200, 40, 5, key="psc_w_n")),
+            treated=int(c[1].number_input(L("psc.treated"), 2, 50, 10, 1, key="psc_w_j")),
+            selection=c[2].number_input(L("psc.selection"), -3.0, 3.0, 1.0, 0.1, key="psc_w_sel",
+                                        help=L("psc.selection_help")),
+            noise=c[3].number_input(L("psc.noise"), 0.1, 5.0, 1.0, 0.1, key="psc_w_noise"),
+            effect=c[0].number_input(L("psc.effect"), -5.0, 5.0, 1.0, 0.1, key="psc_w_eff"),
+            dynamic=c[1].number_input(L("psc.dynamic"), -1.0, 1.0, 0.1, 0.05, key="psc_w_dyn"),
+            seed=int(c[2].number_input(L("psc.seed"), 0, 10 ** 6, 42, 1, key="psc_w_seed")))
+        try:
+            with st.spinner(L("psc.running")):
+                r, truth = cached_pooled_world(cfg, lags, intercept)
+            _pooled_sc_output(r, truth)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+        st.caption(L("psc.validation"))
+        references_caption("pooled_sc")
+
+
+def lp_etwfe_section(df: pd.DataFrame) -> None:
+    """Event studies of the extended TWFE regression and of LP-DiD (course lecture 13)."""
+    with st.expander(L("lpe.title")):
+        st.caption(L("lpe.intro"))
+        fig = go.Figure()
+        tables = []
+        for offset, (name, fn) in enumerate((("etwfe", cached_etwfe), ("lp_vw", cached_lp_vw), ("lp_rw", cached_lp_rw))):
+            try:
+                es = fn(df).event_study
+            except LocalizedError as exc:
+                st.caption(error_text(exc))
+                continue
+            fig.add_trace(go.Scatter(x=es["rel_period"] + 0.12 * offset, y=es["estimate"], mode="markers+lines",
+                                     error_y=dict(type="data", array=es["ci_high"] - es["estimate"],
+                                                  arrayminus=es["estimate"] - es["ci_low"]),
+                                     name=L(f"lpe.series.{name}")))
+            tables.append(es.assign(estimator=L(f"lpe.series.{name}")))
+        if not tables:
+            return
+        fig.add_hline(y=0, line_dash="dot", line_color="gray")
+        fig.add_vline(x=-0.5, line_dash="dash", line_color=style.MARKER)
+        fig.update_layout(title=L("lpe.plot_title"), xaxis_title=L("event_study.x_axis"),
+                          yaxis_title=L("event_study.y_axis"), height=380)
+        st.plotly_chart(fig, width="stretch")
+        table = pd.concat(tables, ignore_index=True)[["estimator", "rel_period", "estimate", "se", "ci_low", "ci_high"]]
+        st.dataframe(table.rename(columns={k: L(f"lpe.col.{k}") for k in table.columns}).round(4), width="stretch",
+                     hide_index=True)
+        st.caption(L("lpe.validation"))
+        references_caption("did_lp_etwfe")
+
+
+def _panel_matrix(df: pd.DataFrame, treatment_period: int):
+    wide = df.pivot_table(index="unit", columns="period", values="Y").dropna()
+    periods = list(wide.columns)
+    treated = df.groupby("unit")["D"].max().reindex(wide.index).to_numpy() == 1
+    return wide.to_numpy(float), treated, periods.index(treatment_period) if treatment_period in periods else -1, \
+        wide.index
+
+
+@st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
+def cached_matched_page(df: pd.DataFrame, treatment_period: int, covariates: tuple[str, ...], match_on: str):
+    y, treated, event, units = _panel_matrix(df, treatment_period)
+    x = df.groupby("unit")[list(covariates)].first().reindex(units).to_numpy(float) if covariates else None
+    return mdid.matched_did(y, treated, event, x, match_on)
+
+
+@st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
+def cached_matched_world(cfg: mdid.MatchedWorldConfig):
+    y, treated, x, truth = mdid.matched_world(cfg)
+    return truth, {k: mdid.matched_did(y, treated, cfg.event, x, k) for k in mdid.MATCH_ON}
+
+
+def _matched_report(results: dict, truth: dict | None) -> None:
+    fig = go.Figure()
+    rows = []
+    for offset, (k, r) in enumerate(results.items()):
+        es = r.event_study
+        fig.add_trace(go.Scatter(x=es["rel_period"] + 0.1 * offset, y=es["estimate"], mode="markers+lines",
+                                 error_y=dict(type="data", array=es["ci_high"] - es["estimate"],
+                                              arrayminus=es["estimate"] - es["ci_low"]),
+                                 name=L(f"mdid.match.{k}")))
+        rows.append({L("mdid.col.match"): L(f"mdid.match.{k}"), L("mdid.col.att"): r.att, L("mdid.col.se"): r.att_se,
+                     L("mdid.col.pre_gap"): r.pre_gap, L("mdid.col.pairs"): r.n_pairs})
+    if truth is not None:
+        fig.add_hline(y=truth["effect"], line_dash="dash", line_color=style.MARKER)
+    fig.add_hline(y=0, line_dash="dot", line_color="gray")
+    fig.update_layout(title=L("mdid.plot_title"), xaxis_title=L("event_study.x_axis"),
+                      yaxis_title=L("event_study.y_axis"), height=360)
+    st.plotly_chart(fig, width="stretch")
+    st.dataframe(pd.DataFrame(rows).round(4), width="stretch", hide_index=True)
+
+
+def matched_did_section(df: pd.DataFrame, treatment_period: int, staggered: bool) -> None:
+    """Matched DiD and regression to the mean (course lecture 13; Daw & Hatfield 2018)."""
+    with st.expander(L("mdid.title")):
+        st.caption(L("mdid.intro"))
+        st.markdown(f"**{L('mdid.data_title')}**")
+        covariates = [] if staggered else _tic(df)
+        if staggered:
+            st.caption(L("mdid.staggered_na"))
+        else:
+            results = {}
+            for k in mdid.MATCH_ON:
+                if k in ("covariate", "both") and not covariates:
+                    continue
+                try:
+                    results[k] = cached_matched_page(df, treatment_period, tuple(covariates), k)
+                except LocalizedError as exc:
+                    st.caption(error_text(exc))
+            if results:
+                _matched_report(results, None)
+                st.caption(F("mdid.data_caption", covariates=", ".join(covariates) or L("mdid.no_covariates")))
+        st.markdown(f"**{L('mdid.world_title')}**")
+        c = st.columns(4)
+        cfg = mdid.MatchedWorldConfig(
+            effect=c[0].number_input(L("mdid.effect"), -5.0, 5.0, 1.0, 0.1, key="mdid_effect"),
+            level_gap=c[1].number_input(L("mdid.level_gap"), -3.0, 3.0, 1.0, 0.1, key="mdid_gap"),
+            trend_on_x=c[2].number_input(L("mdid.trend_on_x"), -1.0, 1.0, 0.3, 0.05, key="mdid_trend"),
+            rho=c[3].number_input(L("mdid.rho"), 0.0, 0.95, 0.5, 0.05, key="mdid_rho"),
+            treated=int(c[0].number_input(L("mdid.treated"), 5, 1000, 100, 5, key="mdid_t")),
+            controls=int(c[1].number_input(L("mdid.controls"), 5, 5000, 400, 10, key="mdid_c")),
+            seed=int(c[2].number_input(L("mdid.seed"), 0, 10 ** 6, 42, 1, key="mdid_seed")))
+        try:
+            truth, results = cached_matched_world(cfg)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        _matched_report(results, truth)
+        st.caption(F("mdid.truth", effect=truth["effect"]))
+        st.caption(L("mdid.validation"))
+        references_caption("matched_did")
+
+
 def bacon_section(df: pd.DataFrame) -> None:
     """Goodman-Bacon decomposition of the TWFE coefficient (course lecture 13)."""
     st.markdown(f"**{L('bacon.title')}**")
@@ -278,6 +690,42 @@ def bacon_section(df: pd.DataFrame) -> None:
     st.plotly_chart(fig, width="stretch")
     forbidden = float(bd.by_kind.loc[bd.by_kind["kind"] == "later_vs_earlier", "weight"].sum())
     st.caption(F("bacon.caption", twfe=bd.twfe, n=len(bd.comparisons), forbidden=forbidden, gap=bd.identity_gap))
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def cached_bacon_att(cfg: batt.StaggerWorldConfig):
+    return batt.decompose(batt.stagger_world(cfg)), batt.scenario_table(cfg)
+
+
+def bacon_att_section() -> None:
+    """TWFE = VWATT + VWCT - DeltaATT on a simulated staggered panel (Goodman-Bacon 2021, eq. 15)."""
+    with st.expander(L("batt.title")):
+        st.caption(L("batt.intro"))
+        c = st.columns(4)
+        cfg = batt.StaggerWorldConfig(
+            n_units=int(c[0].number_input(L("batt.n_units"), 6, 3000, 90, 3, key="batt_n")),
+            effect=c[1].number_input(L("batt.effect"), -10.0, 10.0, 1.0, 0.1, key="batt_eff"),
+            late_ratio=c[2].number_input(L("batt.late_ratio"), -5.0, 10.0, 1.0, 0.5, key="batt_ratio"),
+            growth=c[3].number_input(L("batt.growth"), -2.0, 2.0, 0.5, 0.1, key="batt_growth"),
+            trend_gap=c[0].number_input(L("batt.trend_gap"), -1.0, 1.0, 0.0, 0.05, key="batt_trend"),
+            noise=c[1].number_input(L("batt.noise"), 0.0, 5.0, 0.5, 0.1, key="batt_noise"),
+            seed=int(c[2].number_input(L("batt.seed"), 0, 10 ** 6, 0, 1, key="batt_seed")))
+        try:
+            r, table = cached_bacon_att(cfg)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        cols = {k: L(f"batt.col.{k}") for k in ("kind", "weight", "vwatt", "vwct", "delta_att", "scenario",
+                                                 "twfe", "att", "gap")}
+        parts = r.by_kind.assign(kind=[L(f"bacon.kind.{k}") for k in r.by_kind["kind"]])
+        st.dataframe(parts.rename(columns=cols).round(4), width="stretch", hide_index=True)
+        st.caption(F("batt.caption", twfe=r.twfe, vwatt=r.vwatt, vwct=r.vwct, delta=r.delta_att, att=r.att,
+                     gap=r.identity_gap))
+        scen = table.assign(scenario=[L(f"batt.scenario.{s}") for s in table["scenario"]])
+        st.dataframe(scen.rename(columns=cols).round(4), width="stretch", hide_index=True)
+        st.caption(L("batt.scenario_caption"))
+        st.caption(L("batt.validation"))
+        references_caption("bacon_att")
 
 
 @st.cache_data(show_spinner=False, max_entries=CACHE_ENTRIES)
@@ -919,6 +1367,10 @@ elif page == "estimation":
                 references_caption("did")
                 conditional_did_section(df, treatment_period, staggered, truth)
                 ddd_section()
+                bracket_section()
+                cdose_section()
+                did_power_section()
+                matched_did_section(df, treatment_period, staggered)
 
         with tab2:
             # Staggered adoption: each unit's own adoption period is
@@ -982,16 +1434,27 @@ elif page == "estimation":
                                       n=r.n_units)),
                                   (cached_did_m, lambda r: estimate_row(
                                       "att_switch", Msg("est.did_m"), r.estimate, r.se, r.ci_low, r.ci_high,
-                                      r.p_value, n=r.n_switchers))):
+                                      r.p_value, n=r.n_switchers)),
+                                  (cached_etwfe, lambda r: estimate_row(
+                                      "att", Msg("est.did_etwfe"), r.att, r.se, r.ci_low, r.ci_high, r.p_value,
+                                      n=r.n_units)),
+                                  (cached_lp_vw, lambda r: estimate_row(
+                                      "att_pooled", Msg("est.did_lp", pool=lpe.POOL), r.att, r.se, r.ci_low,
+                                      r.ci_high, r.p_value, n=r.n_units)),
+                                  (cached_lp_rw, lambda r: estimate_row(
+                                      "att_pooled", Msg("est.did_lp_rw", pool=lpe.POOL), r.att, r.se, r.ci_low,
+                                      r.ci_high, r.p_value, n=r.n_units))):
                     try:
                         rows.append(build(fn(df)))
                     except LocalizedError as exc:
                         st.caption(error_text(exc))
-                try:
-                    factor_rows = cached_factor_staggered(df)
-                except LocalizedError as exc:
-                    factor_rows = {}
-                    st.caption(error_text(exc))
+                factor_rows = {}
+                if len(df) <= FACTOR_AUTO_CELLS or st.toggle(F("staggered.factor_run_large", n=len(df)),
+                                                             key="factor_large"):
+                    try:
+                        factor_rows = cached_factor_staggered(df)
+                    except LocalizedError as exc:
+                        st.caption(error_text(exc))
                 rows.extend(factor_row(name, r) for name, r in factor_rows.items())
                 st.markdown(f"**{L('tbl.title')}**")
                 st.dataframe(estimates_frame(rows, L), width="stretch", hide_index=True)
@@ -1025,7 +1488,11 @@ elif page == "estimation":
                 st.plotly_chart(fig, width="stretch")
                 if sa is not None:
                     st.caption(F("staggered.sa_caption", clusters=sa.n_clusters))
+                lp_etwfe_section(df)
+                hte_test_section(df)
+                pooled_sc_section(df)
             bacon_section(df)
+            bacon_att_section()
 
 # --------------------------------------------------------------------------
 # GUIDED DEMO (simulation study and Card & Krueger replication)

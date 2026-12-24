@@ -31,7 +31,7 @@ from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
-from scipy import stats
+from scipy import sparse, stats
 
 from estimators.staggered_did import _wide
 from utils.i18n import LocalizedError
@@ -77,34 +77,47 @@ def estimate_sun_abraham(df: pd.DataFrame, outcome_col: str = "Y", treatment_col
     n_units, n_periods = y.shape
     position = {p: i for i, p in enumerate(periods)}
 
-    # One dummy per (cohort, relative period) observed, except the reference e = -1.
-    columns, cell_index = [], {}
-    rel = np.full((n_units, n_periods), np.nan)
-    for u in range(n_units):
-        if np.isfinite(first[u]):
-            rel[u] = np.arange(n_periods) - position[first[u]]
-    for g in sorted(set(first[np.isfinite(first)].tolist())):
-        for e in sorted(set(rel[first == g].ravel().astype(int).tolist())):
-            if e != REFERENCE:
-                cell_index[(g, e)] = len(columns)
-                columns.append((g, e))
-    x = np.zeros((n_units, n_periods, len(columns)))
-    for u in range(n_units):
-        if np.isfinite(first[u]):
-            for t in range(n_periods):
-                j = cell_index.get((first[u], int(rel[u, t])))
-                if j is not None:
-                    x[u, t, j] = 1.0
-    x = _within(x.reshape(n_units * n_periods, -1), n_units, n_periods)
+    # One dummy per (cohort, relative period) observed, except the reference e = -1,
+    # ordered by cohort then relative period. Each row (unit, period) has at most one.
+    treated_units = np.flatnonzero(np.isfinite(first))
+    uu = np.repeat(treated_units, n_periods)
+    tt = np.tile(np.arange(n_periods), len(treated_units))
+    ee = tt - np.repeat([position[f] for f in first[treated_units]], n_periods)
+    pairs, inverse = np.unique(np.column_stack([first[uu], ee]), axis=0, return_inverse=True)
+    kept = pairs[:, 1] != REFERENCE
+    columns = [(float(g), int(e)) for g, e in pairs[kept]]
+    col = np.where(kept, np.cumsum(kept) - 1, -1)[inverse.ravel()]
+    on = col >= 0
+    unit_of, period_of, col = uu[on], tt[on], col[on]
+    n_cells, n_obs = len(columns), n_units * n_periods
+    rows = unit_of * n_periods + period_of
+    dummies = sparse.csr_matrix((np.ones(len(rows)), (rows, col)), shape=(n_obs, n_cells))
+
+    # The regression on the two-way demeaned dummies M X, without forming that
+    # dense (units x periods) x cells matrix: with A = X'U and B = X'P the cell
+    # counts by unit and by period and s = X'1 (balanced panel),
+    #   (MX)'(MX) = X'MX = diag(s) - A A'/T - B B'/N + s s'/(NT),  (MX)'My = X'My,
+    # the fitted values are M(X b), and the unit-clustered scores
+    #   sum_t (MX)_ut r_ut = sum_t X_ut r_ut - A_u rho_u / T - sum_t B_t r_ut / N + s rho_u / (NT)
+    # with rho_u = sum_t r_ut. The same numbers as the dense computation up to rounding.
+    by_unit = np.zeros((n_cells, n_units)); np.add.at(by_unit, (col, unit_of), 1.0)
+    by_period = np.zeros((n_cells, n_periods)); np.add.at(by_period, (col, period_of), 1.0)
+    count = np.bincount(col, minlength=n_cells).astype(float)
+    gram = (np.diag(count) - by_unit @ by_unit.T / n_periods - by_period @ by_period.T / n_units
+            + np.outer(count, count) / n_obs)
     yw = _within(y.reshape(-1, 1), n_units, n_periods).ravel()
-    xtx_inv = np.linalg.pinv(x.T @ x)
-    b = xtx_inv @ x.T @ yw
-    resid = yw - x @ b
+    xtx_inv = np.linalg.pinv(gram)
+    b = xtx_inv @ (dummies.T @ yw)
+    resid = yw - _within((dummies @ b)[:, None], n_units, n_periods).ravel()
+    r_cube = resid.reshape(n_units, n_periods)
+    rho = r_cube.sum(axis=1)
+    direct = sparse.csr_matrix((resid[rows], (unit_of, col)), shape=(n_units, n_cells)).toarray()
+    scores = (direct - by_unit.T / n_periods * rho[:, None] - r_cube @ by_period.T / n_units
+              + np.outer(rho, count) / n_obs)
 
     # Clustered by unit, fixest small-sample factor; K = coefficients + period effects
     # (the intercept included): unit effects are nested in the clusters.
-    n_obs, k = len(yw), len(columns) + n_periods
-    scores = (x * resid[:, None]).reshape(n_units, n_periods, -1).sum(axis=1)
+    k = n_cells + n_periods
     factor = n_units / (n_units - 1) * (n_obs - 1) / (n_obs - k)
     v = factor * xtx_inv @ (scores.T @ scores) @ xtx_inv
     dof = n_units - 1

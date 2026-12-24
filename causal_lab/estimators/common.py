@@ -85,6 +85,27 @@ def require_binary(series, name: str) -> None:
         raise LocalizedError("err.treatment_not_binary", column=name, values=sorted(values)[:10])
 
 
+def redundant_columns(x: np.ndarray, names: list[str]) -> list[str]:
+    """Columns that are constant or a linear combination of the earlier ones
+    (with an intercept): a logit or a Mahalanobis metric on them is singular."""
+    kept = np.ones((len(x), 1))
+    redundant = []
+    for j, name in enumerate(names):
+        trial = np.column_stack([kept, x[:, j]])
+        scale = np.abs(trial).max(axis=0)
+        if np.linalg.matrix_rank(trial / np.where(scale > 0, scale, 1.0)) < trial.shape[1]:
+            redundant.append(name)
+        else:
+            kept = trial
+    return redundant
+
+
+def require_non_redundant(x: np.ndarray, names: list[str]) -> None:
+    redundant = redundant_columns(x, names)
+    if redundant:
+        raise LocalizedError("err.redundant_covariates", columns=", ".join(redundant))
+
+
 def standardized_difference(x_treated, x_control, sd: float | None = None) -> float:
     """Standardized mean difference: by `sd` if given, else by the pooled
     standard deviation of the two groups."""

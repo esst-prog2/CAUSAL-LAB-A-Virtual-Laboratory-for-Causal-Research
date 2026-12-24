@@ -56,7 +56,7 @@ from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
-from scipy import optimize, stats
+from scipy import optimize, special
 from scipy.linalg import null_space
 
 from utils.i18n import LocalizedError
@@ -67,7 +67,9 @@ ALPHA = 0.05
 def critical_value(t: float, alpha: float = ALPHA) -> float:
     """1 - alpha quantile of |N(t, 1)|: the c solving Phi(c - t) - Phi(-c - t) = 1 - alpha."""
     t = abs(t)
-    f = lambda c: stats.norm.cdf(c - t) - stats.norm.cdf(-c - t) - (1 - alpha)      # noqa: E731
+    # special.ndtr is the standard normal CDF that stats.norm.cdf wraps, without its per-call
+    # overhead: this function is called inside the optimizer, hundreds of thousands of times.
+    f = lambda c: special.ndtr(c - t) - special.ndtr(-c - t) - (1 - alpha)      # noqa: E731
     return float(optimize.brentq(f, 0.0, t + 10.0))
 
 

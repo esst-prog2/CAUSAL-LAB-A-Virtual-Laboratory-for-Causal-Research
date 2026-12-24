@@ -62,26 +62,25 @@ def _within(m: np.ndarray) -> np.ndarray:
     return m - m.mean(axis=1, keepdims=True) - m.mean(axis=0, keepdims=True) + m.mean()
 
 
-def bacon_decomposition(df: pd.DataFrame, outcome_col: str = "Y", treatment_col: str = "D",
-                        unit_col: str = "unit", time_col: str = "period") -> BaconResult:
-    data = df[[unit_col, time_col, outcome_col, treatment_col]].dropna()
-    y, periods, first, n_dropped = _wide(data, outcome_col, unit_col, time_col, treatment_col)
-    n_units = y.shape[0]
+def comparison_specs(periods: np.ndarray, first: np.ndarray) -> tuple[list[tuple], float]:
+    """Every 2x2 of Goodman-Bacon (2021) with its rows, windows and weight.
+
+    Returns (specs, v_d): each spec is (kind, treated group, control group,
+    treated rows, control rows, pre-period mask, post-period mask, weight).
+    `bacon_decomposition` and `bacon_att.decompose` share these windows."""
+    n_units = len(first)
     timings = sorted(g for g in set(first.tolist()) if np.isfinite(g))
     if not timings:
-        raise LocalizedError("err.no_variation", column=treatment_col)
+        raise LocalizedError("err.no_variation", column="D")
     d = (periods[None, :] >= first[:, None]).astype(float)        # absorbing: treated from `first` on
-    dt = _within(d)
-    v_d = float(np.mean(dt ** 2))
+    v_d = float(np.mean(_within(d) ** 2))
     if v_d <= 0:
-        raise LocalizedError("err.no_variation", column=treatment_col)
-    twfe = float(np.sum(dt * _within(y)) / np.sum(dt ** 2))
-
+        raise LocalizedError("err.no_variation", column="D")
     groups = {g: np.flatnonzero(first == g) for g in timings}
     never = np.flatnonzero(~np.isfinite(first))
     share = {g: len(rows) / n_units for g, rows in groups.items()}
     dbar = {g: float(np.mean(periods >= g)) for g in timings}       # share of periods treated
-    rows = []
+    specs = []
     if len(never):
         n_u = len(never) / n_units
         for g in timings:
@@ -89,7 +88,7 @@ def bacon_decomposition(df: pd.DataFrame, outcome_col: str = "Y", treatment_col:
                 continue                                           # treated throughout: no pre-period
             n_ku = share[g] / (share[g] + n_u)
             w = (share[g] + n_u) ** 2 * n_ku * (1 - n_ku) * dbar[g] * (1 - dbar[g]) / v_d
-            rows.append(("treated_vs_never", g, np.inf, _did(y, groups[g], never, periods < g, periods >= g), w))
+            specs.append(("treated_vs_never", g, np.inf, groups[g], never, periods < g, periods >= g, w))
     for i, k in enumerate(timings):
         for l in timings[i + 1:]:                                   # k treated before l
             n_kl = share[k] / (share[k] + share[l])
@@ -98,15 +97,31 @@ def bacon_decomposition(df: pd.DataFrame, outcome_col: str = "Y", treatment_col:
                 w = base * (1 - dbar[l]) ** 2 * ((dbar[k] - dbar[l]) / (1 - dbar[l])) \
                     * ((1 - dbar[k]) / (1 - dbar[l])) / v_d
                 window = periods < l
-                est = _did(y, groups[k], groups[l], (periods < k) & window, (periods >= k) & window)
-                rows.append(("earlier_vs_later", k, l, est, w))
+                specs.append(("earlier_vs_later", k, l, groups[k], groups[l],
+                              (periods < k) & window, (periods >= k) & window, w))
             w = base * dbar[k] ** 2 * (dbar[l] / dbar[k]) * ((dbar[k] - dbar[l]) / dbar[k]) / v_d
             window = periods >= k
-            est = _did(y, groups[l], groups[k], (periods < l) & window, (periods >= l) & window)
-            rows.append(("later_vs_earlier", l, k, est, w))
+            specs.append(("later_vs_earlier", l, k, groups[l], groups[k],
+                          (periods < l) & window, (periods >= l) & window, w))
+    return [s for s in specs if s[-1] > 0], v_d
+
+
+def bacon_decomposition(df: pd.DataFrame, outcome_col: str = "Y", treatment_col: str = "D",
+                        unit_col: str = "unit", time_col: str = "period") -> BaconResult:
+    data = df[[unit_col, time_col, outcome_col, treatment_col]].dropna()
+    y, periods, first, n_dropped = _wide(data, outcome_col, unit_col, time_col, treatment_col)
+    n_units = y.shape[0]
+    if not np.isfinite(first).any():
+        raise LocalizedError("err.no_variation", column=treatment_col)
+    d = (periods[None, :] >= first[:, None]).astype(float)
+    dt = _within(d)
+    if float(np.mean(dt ** 2)) <= 0:
+        raise LocalizedError("err.no_variation", column=treatment_col)
+    twfe = float(np.sum(dt * _within(y)) / np.sum(dt ** 2))
+    specs, _ = comparison_specs(periods, first)
+    rows = [(kind, t, c, _did(y, rt, rc, pre, post), w) for kind, t, c, rt, rc, pre, post, w in specs]
 
     comparisons = pd.DataFrame(rows, columns=["kind", "treated", "control", "estimate", "weight"])
-    comparisons = comparisons[comparisons["weight"] > 0].reset_index(drop=True)
     gap = abs(float((comparisons["weight"] * comparisons["estimate"]).sum()) - twfe)
     present = [k for k in KINDS if k in set(comparisons["kind"])]
     summed = (comparisons.assign(product=comparisons["weight"] * comparisons["estimate"])
