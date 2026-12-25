@@ -2764,6 +2764,7 @@ def render(L) -> None:
     with st.expander(F("methods.preview", rows=len(state["df"]))):
         st.dataframe(state["df"].head(20), width="stretch")
 
+    _slow_warning("methods.slow_estimate", _estimate_seconds(method, state["df"], state["mapping"]))
     if st.button(L("methods.estimate"), icon=":material/play_arrow:", type="primary", key=f"mw_{method}_run"):
         with st.spinner(L("methods.estimating")):
             try:
@@ -2809,6 +2810,11 @@ MC_SECONDS = {"rct": 0.01, "matching": 0.02, "iv": 0.07, "rdd": 0.01, "synthetic
               "its": 0.03}
 MC_DEFAULT_REPS = {"rct": 200, "matching": 200, "iv": 200, "rdd": 200, "synthetic_control": 100, "dml": 10,
                    "its": 500}
+# Run time of one estimate where it can reach minutes, measured 2026-12-25 on an 8-core computer: power laws fitted
+# on 8 full DML estimates and on 12 single synthetic control fits with covariates (an estimate makes one fit per
+# unit: the treated unit and every donor as a placebo); within about 30%, one point off by a factor of 2.
+SLOW_SECONDS = 60
+STRESS_RERUNS = {"dml": 1, "synthetic_control": 2}      # seed-stability re-run; leave-one-out and in-time placebo
 STRESS_STYLE = {"PASS": ("✓", st.success), "WARNING": ("⚠", st.warning), "N/A": ("–", st.info)}
 LANGUAGES = (("python", "Python", "py"), ("r", "R", "R"), ("stata", "Stata", "do"))
 
@@ -2819,7 +2825,36 @@ def _detail(exc: Exception) -> str:
     return f"{type(exc).__name__}: {text}"[:200] if text else type(exc).__name__
 
 
+def _estimate_seconds(method: str, df: pd.DataFrame | None, mapping: dict | None) -> float | None:
+    """Expected seconds of one estimate for DML and the synthetic control with covariates, else None."""
+    covariates = list((mapping or {}).get("covariates") or [])
+    if df is None or not covariates:
+        return None
+    try:
+        if method == "dml":
+            d = pd.to_numeric(df[mapping["treatment"]], errors="coerce").dropna()
+            binary = set(np.unique(d)) <= {0.0, 1.0}
+            return float(np.exp(-8.723) * len(df) ** 1.105 * len(covariates) ** 0.881 * (2.05 if binary else 1.0))
+        if method == "synthetic_control":
+            donors = max(int(df[mapping["unit"]].nunique()) - 1, 1)
+            return float((donors + 1) * np.exp(-7.023) * donors ** 0.861 * (len(covariates) + 1) ** 2.445)
+    except (KeyError, TypeError, ValueError):
+        return None
+    return None
+
+
+def _duration(seconds: float) -> str:
+    return f"{seconds / 60:.0f} min" if seconds >= 90 else f"{seconds:.0f} s"
+
+
+def _slow_warning(key: str, seconds: float | None) -> None:
+    if seconds is not None and seconds > SLOW_SECONDS:
+        st.warning(F(key, time=_duration(seconds)), icon=":material/schedule:")
+
+
 def _stress_section(method: str, state: dict, result: MethodResult, L) -> None:
+    seconds = _estimate_seconds(method, state["df"], state["mapping"])
+    _slow_warning("methods.slow_stress", None if seconds is None else seconds * STRESS_RERUNS.get(method, 1))
     if st.button(L("methods.stress_run"), icon=":material/bolt:", key=f"mw_{method}_stress"):
         with st.spinner(L("methods.estimating")):
             try:
@@ -2854,9 +2889,13 @@ def _monte_carlo_section(method: str, state: dict, L) -> None:
     st.caption(F("methods.mc_intro", seed=config.seed))
     reps = int(st.number_input(L("methods.mc_reps"), min_value=2, max_value=2000, value=MC_DEFAULT_REPS[method],
                                step=1, key=f"mw_{method}_mc_reps"))
-    # The V search of a covariate synthetic control costs about 25 times the outcome-only fit.
-    slow = 25 if method == "synthetic_control" and getattr(config, "n_covariates", 0) else 1
-    st.caption(F("methods.mc_time", seconds=reps * MC_SECONDS[method] * _size_factor(method, config) * slow))
+    per_rep = _estimate_seconds(method, state["df"], state["mapping"])
+    if per_rep is None:
+        per_rep = MC_SECONDS[method] * _size_factor(method, config)
+    if reps * per_rep > SLOW_SECONDS:
+        _slow_warning("methods.slow_mc", reps * per_rep)
+    else:
+        st.caption(F("methods.mc_time", seconds=reps * per_rep))
     if st.button(L("methods.mc_run"), icon=":material/casino:", key=f"mw_{method}_mc_run"):
         bar = st.progress(0.0)
         try:

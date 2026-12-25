@@ -100,3 +100,35 @@ if __name__ == "__main__":
         if name.startswith("test_"):
             test()
     print("test_methods_page_tools: OK")
+
+
+def _app_without_result(method: str, **change):
+    world = WORLDS[method]
+    config = world.config_cls(**change)
+    df, truth = world.generate(config)
+    at = AppTest.from_file(APP, default_timeout=600)
+    at.session_state["page"] = "methods"
+    at.session_state["methods_choice"] = method
+    at.session_state["method_data"] = {method: {
+        "df": df, "truth": truth, "mapping": dict(truth["roles"]), "options": virtual_options(method, truth),
+        "source": "virtual", "result": None, "error": None, "dropped": 0, "file_id": None,
+        "config": asdict(config), "stress": None, "mc": None}}
+    at.run()
+    assert not at.exception, [e.value for e in at.exception]
+    return at
+
+
+def test_long_estimates_are_announced_before_they_start():
+    from ui import methods_page as mp
+    slow = _app_without_result("dml", n=10000, n_covariates=50, binary_treatment=1)
+    assert any("min" in w.value for w in slow.warning)
+    assert not any("min" in w.value for w in _app_without_result("dml").warning)
+    # measured 2026-12-25: 322 s at the DML maxima, 248 s for 40 donors and 10 covariates
+    for method, change, seconds in (("dml", dict(n=10000, n_covariates=50, binary_treatment=1), 322),
+                                    ("synthetic_control", dict(n_donors=40, n_periods=100, treatment_period=70,
+                                                               n_covariates=10), 248)):
+        df, truth = WORLDS[method].generate(WORLDS[method].config_cls(**change))
+        assert 0.5 < mp._estimate_seconds(method, df, truth["roles"]) / seconds < 2
+    df, truth = WORLDS["synthetic_control"].generate(WORLDS["synthetic_control"].config_cls())
+    assert mp._estimate_seconds("synthetic_control", df, truth["roles"]) is None      # no covariates
+    assert mp._estimate_seconds("rct", df, truth["roles"]) is None
