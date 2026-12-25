@@ -30,8 +30,10 @@ horizons. Standard errors by the jackknife over treated units (refitting
 without each one), an approximation of the agent's choice: the paper's own
 inference is not reproduced.
 
-Optimization: accelerated projected gradient (FISTA) on the joint problem,
-each gamma_j projected onto the simplex over its eligible donors.
+Optimization: a few hundred steps of accelerated projected gradient (FISTA)
+on the joint problem give a warm start, then a primal active-set method
+solves the quadratic program exactly (KKT conditions met to rounding), so
+the weights do not depend on an iteration cap.
 """
 from __future__ import annotations
 
@@ -44,6 +46,7 @@ from estimators.staggered_did import _wide
 from utils.i18n import LocalizedError
 
 RIDGE = 1e-4
+TRIM = 0.05      # warm-start weights below this share of a unit's largest weight start at zero
 
 
 @dataclass
@@ -118,24 +121,109 @@ def _uniform(pr: _Problem) -> np.ndarray:
     return pr.mask / pr.mask.sum(axis=1, keepdims=True)
 
 
-def _solve(pr: _Problem, nu: float, c_sep: float, c_pool: float, iters: int = 3000, tol: float = 1e-7) -> np.ndarray:
+def _gradient(pr: _Problem, g: np.ndarray, ws: float, wp: float) -> np.ndarray:
     J, L = pr.a.shape
-    ws, wp = (1 - nu) / c_sep ** 2, nu / c_pool ** 2
+    e = _resid(pr, g)
+    r = 2 * ws / (J * L) * e + 2 * wp / (J * L) * e.mean(axis=0)[None, :]
+    return -np.einsum("jln,jl->jn", pr.b, r) + 2 * RIDGE * g
+
+
+def _fista(pr: _Problem, ws: float, wp: float, iters: int, tol: float) -> np.ndarray:
+    J, L = pr.a.shape
     lip = 2 * (ws + wp) / (J * L) * max(np.linalg.norm(b, 2) ** 2 for b in pr.b) + 2 * RIDGE
     step = 1.0 / lip
     g = _uniform(pr)
     z, t = g.copy(), 1.0
     for _ in range(iters):
-        e = _resid(pr, z)
-        r = 2 * ws / (J * L) * e + 2 * wp / (J * L) * e.mean(axis=0)[None, :]
-        grad = -np.einsum("jln,jl->jn", pr.b, r) + 2 * RIDGE * z
-        new = _project_rows(z - step * grad, pr.mask)
+        new = _project_rows(z - step * _gradient(pr, z, ws, wp), pr.mask)
         t_new = (1 + np.sqrt(1 + 4 * t * t)) / 2
         z = new + (t - 1) / t_new * (new - g)
         if np.abs(new - g).max() < tol:
             return new
         g, t = new, t_new
     return g
+
+
+def _active_set(pr: _Problem, ws: float, wp: float, x: np.ndarray, tol: float = 1e-10) -> np.ndarray:
+    """Exact minimizer by a primal active-set method, from a feasible x.
+
+    The Hessian on the free weights is block diagonal (one block per treated unit, s V_j V_j' + 2 ridge I, inverted
+    by Woodbury in L dimensions) plus the rank-L pooled term p V V'. Each block keeps P_j, its inverse restricted to
+    weights summing to zero, so a Newton step on the free set costs one L x L solve and only changed blocks are
+    refactored. Each pass frees the most violated bound of every block; without pooling (p = 0) the blocks are
+    independent and each takes its own step."""
+    J, L = pr.a.shape
+    s, p = 2 * ws / (J * L), 2 * wp / (J * J * L)
+    x = x.copy()
+    free = (x > 0) & pr.mask
+    idx, P, Q, C = [None] * J, [None] * J, [None] * J, [None] * J
+
+    def factor(j):
+        idx[j] = np.flatnonzero(free[j])
+        V = pr.b[j][:, idx[j]].T
+        if s > 0:
+            m_inv = (np.eye(len(V)) - V @ np.linalg.solve(2 * RIDGE / s * np.eye(L) + V.T @ V, V.T)) / (2 * RIDGE)
+        else:
+            m_inv = np.eye(len(V)) / (2 * RIDGE)
+        u = m_inv.sum(axis=1)
+        P[j] = m_inv - np.outer(u, u) / u.sum()
+        Q[j] = P[j] @ V
+        C[j] = V.T @ Q[j]
+
+    for j in range(J):
+        factor(j)
+    S = sum(C)
+    for _ in range(50 * int(pr.mask.sum()) + 1000):
+        grad = _gradient(pr, x, ws, wp)
+        gf = [grad[j, idx[j]] for j in range(J)]
+        w = np.linalg.solve(np.eye(L) + p * S, -sum(Q[j].T @ gf[j] for j in range(J))) if p > 0 else np.zeros(L)
+        steps, ratio, hit = [], np.ones(J), [None] * J
+        for j in range(J):
+            d = -P[j] @ gf[j] - p * (Q[j] @ w)
+            steps.append(d)
+            neg = d < -1e-15
+            if neg.any():
+                r = x[j, idx[j][neg]] / -d[neg]
+                k = int(np.argmin(r))
+                if r[k] < 1.0:
+                    ratio[j], hit[j] = r[k], idx[j][np.flatnonzero(neg)[k]]
+        if p > 0:                                   # coupled blocks: one common step, at most one bound added
+            k = int(np.argmin(ratio))
+            alpha = np.full(J, ratio[k])
+            hit = [hit[j] if j == k else None for j in range(J)]
+        else:
+            alpha = ratio
+        changed = []
+        for j in range(J):
+            x[j, idx[j]] = np.maximum(x[j, idx[j]] + alpha[j] * steps[j], 0.0)
+            if hit[j] is not None:
+                x[j, hit[j]] = 0.0
+                free[j, hit[j]] = False
+                changed.append(j)
+        if not changed:
+            grad = _gradient(pr, x, ws, wp)
+            mu = np.array([grad[j, idx[j]].sum() / len(idx[j]) for j in range(J)])
+            lam = np.where(pr.mask & ~free, grad - mu[:, None], np.inf)
+            worst = lam.argmin(axis=1)
+            viol = lam[np.arange(J), worst] < -tol
+            if not viol.any():
+                break
+            free[np.flatnonzero(viol), worst[viol]] = True
+            changed = list(np.flatnonzero(viol))
+        for j in changed:
+            S = S - C[j]
+            factor(j)
+            S = S + C[j]
+    return x / x.sum(axis=1, keepdims=True)
+
+
+def _solve(pr: _Problem, nu: float, c_sep: float, c_pool: float, iters: int = 300, tol: float = 1e-7) -> np.ndarray:
+    """Accelerated projected gradient for a warm start, weights under 5% of each unit's largest set to zero, then
+    the exact active-set solution."""
+    ws, wp = (1 - nu) / c_sep ** 2, nu / c_pool ** 2
+    g = _fista(pr, ws, wp, iters, tol)
+    g = np.where(g >= TRIM * g.max(axis=1, keepdims=True), g, 0.0)
+    return _active_set(pr, ws, wp, g / g.sum(axis=1, keepdims=True))
 
 
 def _effects(pr: _Problem, g: np.ndarray) -> pd.DataFrame:

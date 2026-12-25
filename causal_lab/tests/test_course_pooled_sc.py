@@ -23,6 +23,20 @@ def test_masked_projection_matches_the_simplex_projection():
         assert np.allclose(g[i][m[i]], project_simplex(v[i][m[i]])) and (g[i][~m[i]] == 0).all()
 
 
+def test_solver_meets_the_kkt_conditions_whatever_the_warm_start():
+    df, _ = P.pooled_world(P.PooledWorldConfig(seed=42))
+    y, periods, first, _ = _wide(df, "Y", "unit", "period", "D")
+    pr = P._problem(y, periods, first, 4, 3, True)
+    cs, cp = P._imbalance(pr, P._solve(pr, 0.0, 1.0, 1.0))
+    for nu in (0.0, cp / cs, 1.0):
+        ws, wp = (1 - nu) / cs ** 2, nu / cp ** 2
+        g = P._solve(pr, nu, cs, cp)
+        assert np.allclose(g.sum(axis=1), 1) and (g >= 0).all() and (g[~pr.mask] == 0).all()
+        # fixed point of the projected gradient step: no feasible descent direction left
+        assert np.abs(P._project_rows(g - P._gradient(pr, g, ws, wp), pr.mask) - g).max() < 1e-8
+        assert np.abs(P._solve(pr, nu, cs, cp, iters=30) - g).max() < 1e-9
+
+
 def test_uniform_weights_with_intercept_are_a_two_period_did():
     df, _ = P.pooled_world(P.PooledWorldConfig(donors=12, treated=4, seed=3))
     y, periods, first, _ = _wide(df, "Y", "unit", "period", "D")
