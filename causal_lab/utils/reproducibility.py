@@ -10,7 +10,7 @@ import platform
 from importlib import metadata
 
 APP_NAME = "Causal Lab: A virtual laboratory for causal research"
-APP_VERSION = "0.1"
+APP_VERSION = "1.0"
 APP_AUTHOR = "Barhame, T. Z."                 # APA form, for citations
 APP_AUTHOR_NAME = "Thierry Z. BARHAME"        # as the author writes it, for display
 APP_YEAR = 2026
