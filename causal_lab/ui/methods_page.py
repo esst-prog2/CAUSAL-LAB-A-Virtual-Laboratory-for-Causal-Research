@@ -29,6 +29,7 @@ from estimators import power
 from estimators.rct import fisher_message
 from estimators.blocked import design_study
 from estimators import dag as dagmod
+from estimators import do_calculus as dcmod
 from estimators import conformal as cf
 from estimators import sc_inference as scpi
 from estimators import sc_refinements as scr
@@ -1798,6 +1799,113 @@ def _dag_section(L) -> None:
         references_caption("dag")
 
 
+DC_DEFAULT = "U -> D; U -> Y; D -> M; M -> Y; W -> D; W -> Y"
+
+
+@st.cache_data(show_spinner=False, max_entries=16)
+def _dc_report(edges: str, latent: str, d: str, y: str, m: tuple, strength: float, n: int, seed: int):
+    g = dagmod.parse_dag(edges, latent)
+    return dcmod.analyse(g, d, y, m, strength=strength, n=n, seed=seed), dagmod.to_dot(g, d, y, m)
+
+
+def _dc_graph(check, L) -> str:
+    parts = []
+    if check.into:
+        parts.append(F("dc.graph_into", nodes=", ".join(check.into)))
+    if check.out_of:
+        parts.append(F("dc.graph_out", nodes=", ".join(check.out_of)))
+    return "G " + L("dc.graph_and").join(parts) if parts else "G"
+
+
+def _dc_condition(check) -> str:
+    given = f" | {', '.join(check.given)}" if check.given else ""
+    return f"({', '.join(check.y)} \u27c2 {', '.join(check.z)}{given})"
+
+
+def _dc_section(L) -> None:
+    """Pearl's do-calculus and the front-door criterion (course lecture 2)."""
+    with st.expander(L("dc.title")):
+        st.caption(L("dc.intro"))
+        keys = list(dcmod.CATALOGUE) + ["custom"]
+        model = st.selectbox(L("dc.model"), keys, format_func=lambda k: L(f"dc.model.{k}"), key="dc_model")
+        if model == "custom":
+            c = st.columns([3, 1])
+            edges = c[0].text_area(L("dag.edges"), DC_DEFAULT, key="dc_edges", help=L("dag.edges_help"))
+            latent = c[1].text_input(L("dag.latent"), "U", key="dc_latent")
+            try:
+                g = dagmod.parse_dag(edges, latent)
+            except LocalizedError as exc:
+                st.error(error_text(exc))
+                return
+            obs = list(g.observed)
+            c = st.columns(3)
+            d = c[0].selectbox(L("dag.treatment"), obs, index=obs.index("D") if "D" in obs else 0, key="dc_d")
+            rest = [v for v in obs if v != d]
+            y = c[1].selectbox(L("dag.outcome"), rest, index=rest.index("Y") if "Y" in rest else 0, key="dc_y")
+            options = [v for v in obs if v not in (d, y)]
+            m = tuple(c[2].multiselect(L("dc.mediators"), options, default=[v for v in ["M"] if v in options],
+                                       key=f"dc_m_{d}_{y}", help=L("dc.mediators_help")))
+        else:
+            entry = dcmod.CATALOGUE[model]
+            edges, latent = entry["edges"], entry["latent"]
+            g, d, y, m = dcmod.catalogue_dag(model)
+        c = st.columns(3)
+        strength = c[0].number_input(L("dag.strength"), -2.0, 2.0, 0.7, 0.1, key="dc_strength")
+        n = int(c[1].number_input(L("dag.n"), 100, 100000, 1000, 100, key="dc_n"))
+        seed = int(c[2].number_input(L("dag.seed"), 0, 10 ** 6, 42, 1, key="dc_seed"))
+        try:
+            rep, dot = _dc_report(edges, latent, d, y, tuple(m), strength, n, seed)
+        except LocalizedError as exc:
+            st.error(error_text(exc))
+            return
+        st.graphviz_chart(dot)
+        st.caption(L("dc.legend"))
+        if model != "custom":
+            st.info(L(f"dc.why.{model}"))
+        sets = "; ".join(_set_text(s) for s in (rep.adjustment if rep.derivation == "backdoor" else rep.frontdoor))
+        st.markdown(F(f"dc.strategy.{rep.derivation}", sets=sets, d=d, y=y))
+        if rep.steps:
+            rows = []
+            for i, step in enumerate(rep.steps, 1):
+                if step.check is None:
+                    rows.append({"step": i, "equality": f"{step.lhs} = {step.rhs}",
+                                 "why": L(f"dc.why_step.{step.kind}"), "holds": ""})
+                else:
+                    ch = step.check
+                    rows.append({"step": i, "equality": f"{ch.lhs} = {ch.rhs}",
+                                 "why": F("dc.why_rule", rule=ch.rule, condition=_dc_condition(ch),
+                                          graph=_dc_graph(ch, L)),
+                                 "holds": L("dag.yes") if ch.holds else L("dag.no")})
+            table = pd.DataFrame(rows)
+            st.dataframe(table.rename(columns={k: L(f"dc.col.{k}") for k in table.columns}), width="stretch",
+                         hide_index=True)
+        st.markdown(f"**{L('dc.checker_title')}**")
+        st.caption(L("dc.checker_intro"))
+        nodes = list(g.nodes)
+        c = st.columns(5)
+        k = int(c[0].selectbox(L("dc.rule"), [1, 2, 3], index=1, key="dc_rule"))
+        ry = c[1].multiselect("Y", nodes, default=[y], key=f"dc_ry_{model}")
+        rx = c[2].multiselect("X", nodes, default=[], key=f"dc_rx_{model}")
+        rz = c[3].multiselect("Z", nodes, default=[d], key=f"dc_rz_{model}")
+        rw = c[4].multiselect("W", nodes, default=[], key=f"dc_rw_{model}")
+        try:
+            ch = dcmod.rule(g, k, ry, rx, rz, rw)
+        except LocalizedError as exc:
+            st.warning(error_text(exc))
+        else:
+            text = F("dc.checker_result", lhs=ch.lhs, rhs=ch.rhs, condition=_dc_condition(ch),
+                     graph=_dc_graph(ch, L), verdict=L("dc.verdict.holds" if ch.holds else "dc.verdict.fails"))
+            (st.success if ch.holds else st.error)(text)
+            st.graphviz_chart(dagmod.to_dot(ch.graph, "", "", ()))
+        comp = rep.comparison.assign(method=[L(f"dc.method.{v}") for v in rep.comparison["method"]],
+                                     valid=[L("dag.yes") if v else L("dag.no") for v in rep.comparison["valid"]])
+        st.dataframe(comp.rename(columns={col: L(f"dc.ccol.{col}") for col in comp.columns}).round(4),
+                     width="stretch", hide_index=True)
+        st.caption(F("dc.caption", truth=rep.truth, strength=strength, n=n, draws=dcmod.BOOTSTRAP))
+        st.caption(L("dc.validation"))
+        references_caption("do_calculus")
+
+
 @st.cache_data(show_spinner=False, max_entries=8)
 def _conformal(df: pd.DataFrame, unit: str, period: str, outcome: str, treated, start, alpha: float, q: float):
     y1, y0, n_pre, periods = cf.panel_arrays(df, unit, period, outcome, treated, start)
@@ -2602,6 +2710,7 @@ def _plots(method: str, result: MethodResult, state: dict, L) -> None:
         _minf_section(L)
         _sbw_section(L)
         _dag_section(L)
+        _dc_section(L)
     elif method == "iv":
         z = m["instruments"][0]
         first = _binned(df[z], df[m["treatment"]])
