@@ -1,5 +1,5 @@
 """
-CAUSAL LAB — Streamlit entry point (v0.1 MVP).
+CAUSAL LAB — Streamlit entry point (version 1.0; see utils/reproducibility.py).
 
 Implements the first end-to-end user journey described in the spec
 (Section 54):

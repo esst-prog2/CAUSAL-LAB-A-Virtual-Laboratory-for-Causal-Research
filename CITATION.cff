@@ -5,7 +5,8 @@ cff-version: 1.2.0
 message: "If you use Causal Lab in your work, please cite it as below."
 type: software
 title: "Causal Lab: A virtual laboratory for causal research"
-version: "0.1"
+version: "1.0"
+date-released: "2026-12-26"
 authors:
   - family-names: "Barhame"
     given-names: "Thierry Z."
