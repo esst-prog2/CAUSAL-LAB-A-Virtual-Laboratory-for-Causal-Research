@@ -5,9 +5,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from estimators import mechanism_tests as T
-from utils.i18n import LocalizedError
-from utils.references import METHOD_REFERENCES, REFERENCES
+from causal_lab.estimators import mechanism_tests as T
+from causal_lab.utils.i18n import LocalizedError
+from causal_lab.utils.references import METHOD_REFERENCES, REFERENCES
 
 LOCALES = Path(__file__).resolve().parents[1] / "locales"
 

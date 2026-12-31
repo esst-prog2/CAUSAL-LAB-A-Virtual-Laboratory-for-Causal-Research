@@ -10,14 +10,14 @@
 import sys
 from dataclasses import replace
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import numpy as np
 import statsmodels.api as sm
 
-from estimators.iv import estimate_iv
-from estimators.rdd import APP_INFERENCE
-from estimators.registry import WORLDS, run_method, virtual_options
+from causal_lab.estimators.iv import estimate_iv
+from causal_lab.estimators.rdd import APP_INFERENCE
+from causal_lab.estimators.registry import WORLDS, run_method, virtual_options
 
 
 def _robust_p(df, b0, instruments, controls=("X",)):
@@ -100,9 +100,9 @@ def test_synthetic_control_warns_when_the_placebo_test_cannot_reject():
 
 def test_staggered_did_reports_its_smallest_cohort_and_the_report_warns():
     from datetime import datetime
-    from estimators.staggered_did import SMALL_COHORT, estimate_staggered_did
-    from report_engine.builder import Paragraph, build_report
-    from simulation_engine.dgp import VirtualWorldConfig, generate
+    from causal_lab.estimators.staggered_did import SMALL_COHORT, estimate_staggered_did
+    from causal_lab.report_engine.builder import Paragraph, build_report
+    from causal_lab.simulation_engine.dgp import VirtualWorldConfig, generate
     small, _ = generate(replace(VirtualWorldConfig(staggered_adoption=True), seed=1))
     large, _ = generate(replace(VirtualWorldConfig(staggered_adoption=True, n_units=400), seed=1))
     assert estimate_staggered_did(small).min_cohort_size < SMALL_COHORT <= estimate_staggered_did(large).min_cohort_size
@@ -118,7 +118,7 @@ def test_staggered_analytic_inference_is_welch_in_the_two_group_case():
     # difference of two means of outcome changes, and the analytic test must be Welch's.
     import pandas as pd
     from scipy import stats
-    from estimators.staggered_did import estimate_staggered_did
+    from causal_lab.estimators.staggered_did import estimate_staggered_did
     rng = np.random.default_rng(7)
     n_t, n_c = 6, 15
     rows = []
@@ -137,8 +137,8 @@ def test_staggered_analytic_inference_is_welch_in_the_two_group_case():
 
 
 def test_staggered_analytic_inference_handles_a_one_unit_cohort():
-    from estimators.staggered_did import estimate_staggered_did
-    from simulation_engine.dgp import VirtualWorldConfig, generate
+    from causal_lab.estimators.staggered_did import estimate_staggered_did
+    from causal_lab.simulation_engine.dgp import VirtualWorldConfig, generate
     for seed in range(40):              # find a world with a one-unit cohort
         df, _ = generate(replace(VirtualWorldConfig(staggered_adoption=True), seed=seed))
         result = estimate_staggered_did(df)

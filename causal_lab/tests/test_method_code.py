@@ -13,13 +13,13 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
-from code_generator.generator import CodeGenParams, generate_python_code
-from code_generator.methods import STATUS, code_options, generate_method_code
-from estimators.did import estimate_did
-from estimators.registry import WORLDS, run_method, virtual_options
-from utils.real_data import load_card_krueger
+from causal_lab.code_generator.generator import CodeGenParams, generate_python_code
+from causal_lab.code_generator.methods import STATUS, code_options, generate_method_code
+from causal_lab.estimators.did import estimate_did
+from causal_lab.estimators.registry import WORLDS, run_method, virtual_options
+from causal_lab.utils.real_data import load_card_krueger
 
 NEEDS = {"rct": None, "matching": None, "iv": None, "rdd": "rdrobust", "synthetic_control": "pysyncon",
          "dml": "doubleml", "its": None}

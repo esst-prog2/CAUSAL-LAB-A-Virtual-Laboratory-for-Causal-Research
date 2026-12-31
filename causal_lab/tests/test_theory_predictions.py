@@ -1,12 +1,12 @@
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import pandas as pd
 
-from theory_engine.calibration import ParameterSource
-from theory_engine.game import build_custom_game
-from theory_engine.predictions import (VERDICT_CONSISTENT, VERDICT_MAGNITUDE, VERDICT_SIGN, compare_with_estimate,
+from causal_lab.theory_engine.calibration import ParameterSource
+from causal_lab.theory_engine.game import build_custom_game
+from causal_lab.theory_engine.predictions import (VERDICT_CONSISTENT, VERDICT_MAGNITUDE, VERDICT_SIGN, compare_with_estimate,
                                        delta_from_data, predict_shift)
 
 SYMMETRIC_TULLOCK = build_custom_game("Tullock", {"V": 10}, [
@@ -37,7 +37,7 @@ def test_verdicts():
 def test_estimate_outside_its_interval_is_rejected():
     # Reversed interval, or an estimate outside its own CI: data-entry errors
     # that used to be swapped or ignored silently (hw6 review 2).
-    from utils.i18n import LocalizedError
+    from causal_lab.utils.i18n import LocalizedError
     for args in ((0.5, 1.0, 1.2, 0.7), (0.5, 2.0, 0.7, 1.2)):
         try:
             compare_with_estimate(*args)

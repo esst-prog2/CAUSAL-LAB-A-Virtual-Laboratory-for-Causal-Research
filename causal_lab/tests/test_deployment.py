@@ -5,13 +5,13 @@ demo it must say instead that uploads are processed on the hosting server.
 """
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 from streamlit.testing.v1 import AppTest
 
-import utils.deployment as deployment
-from utils.i18n import t
-from utils.deployment import is_online
+import causal_lab.utils.deployment as deployment
+from causal_lab.utils.i18n import t
+from causal_lab.utils.deployment import is_online
 
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
 

@@ -5,10 +5,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from estimators import match_options as MO
-from estimators import matching_inference as M
-from utils.i18n import LocalizedError
-from utils.references import METHOD_REFERENCES, REFERENCES
+from causal_lab.estimators import match_options as MO
+from causal_lab.estimators import matching_inference as M
+from causal_lab.utils.i18n import LocalizedError
+from causal_lab.utils.references import METHOD_REFERENCES, REFERENCES
 
 LOCALES = Path(__file__).resolve().parents[1] / "locales"
 

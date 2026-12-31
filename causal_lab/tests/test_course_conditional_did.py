@@ -9,17 +9,17 @@ built so that one of the two models is wrong.
 """
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import numpy as np
 import pandas as pd
 import pytest
 import statsmodels.formula.api as smf
 
-from estimators.conditional_did import (conditional_did, doubly_robust, ipw, outcome_regression,
+from causal_lab.estimators.conditional_did import (conditional_did, doubly_robust, ipw, outcome_regression,
                                         time_invariant_covariates)
-from estimators.did import estimate_did
-from simulation_engine.dgp import VirtualWorldConfig, generate
+from causal_lab.estimators.did import estimate_did
+from causal_lab.simulation_engine.dgp import VirtualWorldConfig, generate
 
 # seed, confounding: (reg ATT, se), (ipw ATT, se), (dr ATT, se) from R DRDID 1.3.0
 R_DRDID = {
@@ -86,7 +86,7 @@ def test_dr_with_wrong_propensity():
 
 def test_the_did_page_shows_it():
     from streamlit.testing.v1 import AppTest
-    from utils.i18n import t
+    from causal_lab.utils.i18n import t
     at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=300).run()
     at.sidebar.radio(key="page").set_value("virtual_lab").run()
     next(b for b in at.button if b.label == t("virtual.generate", "en")).click().run()

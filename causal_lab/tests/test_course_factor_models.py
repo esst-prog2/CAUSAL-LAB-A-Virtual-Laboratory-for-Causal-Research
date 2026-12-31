@@ -9,13 +9,13 @@ conditions of the nuclear-norm problem.
 import numpy as np
 import pytest
 
-from estimators import factor_models as fm
-from estimators.imputation_did import imputation_did
-from estimators.sdid import did_estimate
-from estimators.staggered_did import _wide
-from estimators.synthetic_control import estimate_synthetic_control
-from simulation_engine.dgp import VirtualWorldConfig, generate
-from simulation_engine.method_worlds import (
+from causal_lab.estimators import factor_models as fm
+from causal_lab.estimators.imputation_did import imputation_did
+from causal_lab.estimators.sdid import did_estimate
+from causal_lab.estimators.staggered_did import _wide
+from causal_lab.estimators.synthetic_control import estimate_synthetic_control
+from causal_lab.simulation_engine.dgp import VirtualWorldConfig, generate
+from causal_lab.simulation_engine.method_worlds import (
     SyntheticControlWorldConfig,
     synthetic_control_world,
 )
@@ -119,7 +119,7 @@ def test_synthetic_control_table_has_factor_model_rows():
 
 
 def test_monte_carlo_runs_skip_the_factor_models():
-    from estimators.registry import run_method, virtual_options
+    from causal_lab.estimators.registry import run_method, virtual_options
     df, truth = synthetic_control_world(SyntheticControlWorldConfig())
     light = run_method("synthetic_control", df, dict(truth["roles"]), virtual_options("synthetic_control", truth),
                        light=True)
@@ -150,7 +150,7 @@ def test_a_large_staggered_panel_waits_for_a_toggle():
     minutes; above FACTOR_AUTO_CELLS unit-periods it now runs only when asked."""
     from pathlib import Path
     from streamlit.testing.v1 import AppTest
-    from utils.i18n import t
+    from causal_lab.utils.i18n import t
     at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=600).run()
     at.sidebar.radio(key="page").set_value("virtual_lab").run()
     at.number_input(key="world_n_units").set_value(520)

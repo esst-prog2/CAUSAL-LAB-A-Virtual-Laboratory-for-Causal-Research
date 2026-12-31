@@ -8,15 +8,15 @@ hypothesis at most 5% of the time.
 """
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import numpy as np
 import pytest
 from statsmodels.stats.multitest import multipletests
 
-from estimators.multiple_testing import adjust, romano_wolf
-from estimators.registry import run_method, virtual_options
-from simulation_engine.method_worlds import RCTWorldConfig, rct_world
+from causal_lab.estimators.multiple_testing import adjust, romano_wolf
+from causal_lab.estimators.registry import run_method, virtual_options
+from causal_lab.simulation_engine.method_worlds import RCTWorldConfig, rct_world
 
 LECTURE_P = np.array([0.025, 0.40, 0.0001, 0.10, 0.005])
 

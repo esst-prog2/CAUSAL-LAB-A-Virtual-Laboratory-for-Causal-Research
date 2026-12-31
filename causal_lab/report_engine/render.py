@@ -12,7 +12,7 @@ from __future__ import annotations
 import io
 import re
 
-from report_engine.builder import Code, Heading, Paragraph, Report, Table
+from causal_lab.report_engine.builder import Code, Heading, Paragraph, Report, Table
 
 FORMATS = {               # format id: (file extension, MIME type)
     "pdf": (".pdf", "application/pdf"),

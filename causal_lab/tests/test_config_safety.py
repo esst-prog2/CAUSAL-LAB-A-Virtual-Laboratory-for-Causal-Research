@@ -2,11 +2,11 @@
 import subprocess
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
-from estimators.staggered_did import estimate_staggered_did
-from simulation_engine.dgp import VirtualWorldConfig, generate
-from utils.i18n import LocalizedError
+from causal_lab.estimators.staggered_did import estimate_staggered_did
+from causal_lab.simulation_engine.dgp import VirtualWorldConfig, generate
+from causal_lab.utils.i18n import LocalizedError
 
 APP_DIR = Path(__file__).resolve().parent.parent
 TIMEOUT_S = 30     # a guarded expression is refused in milliseconds; unguarded, 9**9**9 never returns
@@ -25,10 +25,10 @@ def test_huge_constants_in_the_model_editor_are_refused_quickly():
     # integer, which blocked the whole Streamlit server process. Run in a
     # subprocess so that a regression fails on the timeout instead of hanging.
     code = (
-        "import sys; sys.path.insert(0, '.')\n"
+        "import sys; sys.path.insert(0, '..')\n"
         "import sympy as sp\n"
-        "from theory_engine.game import parse_expression\n"
-        "from utils.i18n import LocalizedError\n"
+        "from causal_lab.theory_engine.game import parse_expression\n"
+        "from causal_lab.utils.i18n import LocalizedError\n"
         "x = sp.Symbol('x')\n"
         "for text in ('9**9**9', 'x**(9**9**9)', '(((10**100)**100)**100)**100', 'exp(9**9**9)'):\n"
         "    try:\n"

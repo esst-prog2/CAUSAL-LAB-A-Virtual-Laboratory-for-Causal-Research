@@ -9,11 +9,11 @@ the design.
 """
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
-from robustness_engine.stress_test import NOT_APPLICABLE, run_stress_test
-from simulation_engine.dgp import VirtualWorldConfig, generate
-from utils.real_data import load_card_krueger, read_card_krueger_raw
+from causal_lab.robustness_engine.stress_test import NOT_APPLICABLE, run_stress_test
+from causal_lab.simulation_engine.dgp import VirtualWorldConfig, generate
+from causal_lab.utils.real_data import load_card_krueger, read_card_krueger_raw
 
 
 def test_two_period_real_data_reports_na_instead_of_warnings():

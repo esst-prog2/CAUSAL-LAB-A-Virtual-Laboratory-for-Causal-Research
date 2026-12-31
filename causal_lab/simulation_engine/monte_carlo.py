@@ -13,8 +13,8 @@ from dataclasses import dataclass, replace
 import numpy as np
 from scipy import stats
 
-from estimators.did import DiDResult, estimate_did
-from simulation_engine.dgp import VirtualWorldConfig, generate
+from causal_lab.estimators.did import DiDResult, estimate_did
+from causal_lab.simulation_engine.dgp import VirtualWorldConfig, generate
 
 
 @dataclass

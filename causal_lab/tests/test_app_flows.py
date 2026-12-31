@@ -11,13 +11,13 @@ that returns a small CSV built here.
 import io
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import streamlit as st
 from streamlit.testing.v1 import AppTest
 
-from simulation_engine.dgp import VirtualWorldConfig, generate
-from utils.i18n import t
+from causal_lab.simulation_engine.dgp import VirtualWorldConfig, generate
+from causal_lab.utils.i18n import t
 
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
 TIMEOUT = 300
@@ -70,8 +70,8 @@ def test_pages_with_shared_language_helpers_follow_the_session_language():
     # hw6 review 4: the Methods and Theory pages now read the language from
     # the session, through ui/page_text.py, instead of a module global.
     # The model selector's labels go through R() inside a format_func closure.
-    from theory_engine.catalogue import CATALOGUE
-    from utils.i18n import render
+    from causal_lab.theory_engine.catalogue import CATALOGUE
+    from causal_lab.utils.i18n import render
     first = next(iter(CATALOGUE.values()))
     expected = {lang: f"{render(first.category, lang)} — {render(first.label, lang)}" for lang in ("en", "fr")}
     assert expected["en"] != expected["fr"]
@@ -145,7 +145,7 @@ def _html(at: AppTest) -> list[str]:
 def test_sidebar_sections_follow_the_workflow_and_the_language():
     # app-navigation spec: six sections, in workflow order, none longer than four
     # pages, headed in the interface language; switching language keeps the page.
-    from ui.style import NAV_SECTIONS
+    from causal_lab.ui.style import NAV_SECTIONS
     assert [first for _, first in NAV_SECTIONS] == ["dashboard", "research_question", "virtual_lab", "estimation",
                                                     "break_my_design", "code"]
     at = _run_app()
@@ -213,7 +213,7 @@ def test_dashboard_states_the_demo_finding_and_opens_the_demo():
 def test_recommendation_says_when_no_credible_design_is_supported():
     # Method-selection discipline: a self-selected treatment observed once, with no
     # instrument and unmeasured confounders, supports no causal design; the page says so.
-    from causal_engine.diagnosis import ResearchDesignInput
+    from causal_lab.causal_engine.diagnosis import ResearchDesignInput
     at = _run_app()
     at.session_state.design = ResearchDesignInput(
         assignment_mechanism="self_selected", data_structure="cross_section", has_pre_treatment_periods=False,

@@ -5,18 +5,18 @@ import sys
 import zipfile
 from dataclasses import replace
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import pandas as pd
 
-import utils.project_file as project_file
-from causal_engine.diagnosis import ResearchDesignInput
-from simulation_engine.dgp import VirtualWorldConfig, generate
-from simulation_engine.method_worlds import (MatchingWorldConfig, SyntheticControlWorldConfig, matching_world,
+import causal_lab.utils.project_file as project_file
+from causal_lab.causal_engine.diagnosis import ResearchDesignInput
+from causal_lab.simulation_engine.dgp import VirtualWorldConfig, generate
+from causal_lab.simulation_engine.method_worlds import (MatchingWorldConfig, SyntheticControlWorldConfig, matching_world,
                                              synthetic_control_world)
-from utils.i18n import LocalizedError, Msg
-from utils.project_file import apply_project, load_project, project_file_name, save_project
-from utils.real_data import load_card_krueger
+from causal_lab.utils.i18n import LocalizedError, Msg
+from causal_lab.utils.project_file import apply_project, load_project, project_file_name, save_project
+from causal_lab.utils.real_data import load_card_krueger
 
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
 
@@ -138,7 +138,7 @@ def test_file_name_comes_from_the_research_question():
 
 
 def test_opening_replaces_the_project_and_recomputes_the_diagnosis():
-    from causal_engine.diagnosis import diagnose
+    from causal_lab.causal_engine.diagnosis import diagnose
     design = ResearchDesignInput(research_question="q", treatment_timing="staggered")
     session = {"virtual_df": "stale", "diagnosis": "stale", "recommendations": "stale", "widget": 1}
     apply_project(session, load_project(save_project({"design": design, "diagnosis": diagnose(design)})))

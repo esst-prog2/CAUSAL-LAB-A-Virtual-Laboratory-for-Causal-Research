@@ -10,9 +10,9 @@ file, on 127.0.0.1 only, and was unreachable from the machine's LAN address.
 import sys
 import tomllib
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
-from utils.i18n import t
+from causal_lab.utils.i18n import t
 
 APP_DIR = Path(__file__).resolve().parent.parent
 CONFIG = APP_DIR / ".streamlit" / "config.toml"

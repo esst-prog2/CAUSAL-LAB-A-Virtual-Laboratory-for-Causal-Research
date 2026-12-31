@@ -17,12 +17,12 @@ import pandas as pd
 import statsmodels.api as sm
 from scipy import stats
 
-from estimators.common import MethodResult
-from estimators.rdd import estimate_rdd
-from estimators.registry import run_method
-from estimators.synthetic_control import estimate_synthetic_control
-from robustness_engine.stress_test import INSUFFICIENT, NOT_APPLICABLE, PASS, WARNING, summary_of_checks
-from utils.i18n import LocalizedError, Msg
+from causal_lab.estimators.common import MethodResult
+from causal_lab.estimators.rdd import estimate_rdd
+from causal_lab.estimators.registry import run_method
+from causal_lab.estimators.synthetic_control import estimate_synthetic_control
+from causal_lab.robustness_engine.stress_test import INSUFFICIENT, NOT_APPLICABLE, PASS, WARNING, summary_of_checks
+from causal_lab.utils.i18n import LocalizedError, Msg
 
 LEVEL = 0.10
 SMD_LIMIT = 0.1
@@ -255,7 +255,7 @@ def _synthetic_control(df, m, options, result: MethodResult) -> list[MethodCheck
 # DML
 # --------------------------------------------------------------------------
 def _dml(df, m, options, result: MethodResult) -> list[MethodCheck]:
-    from estimators.dml import estimate_dml
+    from causal_lab.estimators.dml import estimate_dml
 
     r2 = result.details["r2_treatment"]
     overlap = _check("dml_overlap", r2 > DML_R2_LIMIT, statistic=r2, r2=r2, limit=DML_R2_LIMIT)
@@ -276,7 +276,7 @@ def _its(df, m, options, result: MethodResult) -> list[MethodCheck]:
     curvature of 4 on 38% and of 8 on 81%. Tests built on the Newey-West
     variance warned on 23% to 43% of clean worlds and were rejected. The
     autocorrelation test warns on 11% of worlds with independent errors."""
-    from estimators.its import prais_winsten
+    from causal_lab.estimators.its import prais_winsten
 
     d = result.details
     paths = d["paths"]

@@ -36,8 +36,8 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from estimators.common import Z_95
-from utils.i18n import LocalizedError
+from causal_lab.estimators.common import Z_95
+from causal_lab.utils.i18n import LocalizedError
 
 STUDY = (0.2, 0.8)          # the part of the boundary studied (x1 range)
 CURVE_POINTS = 4001

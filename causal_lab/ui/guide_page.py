@@ -17,7 +17,7 @@ from typing import Callable
 
 import streamlit as st
 
-from utils.references import GENERAL_READINGS, METHOD_READINGS, REFERENCES, reference_list
+from causal_lab.utils.references import GENERAL_READINGS, METHOD_READINGS, REFERENCES, reference_list
 
 GUIDE_DIR = Path(__file__).resolve().parent.parent / "locales" / "guide"
 # The eight designs of the recommendation, in its order, then double machine learning.

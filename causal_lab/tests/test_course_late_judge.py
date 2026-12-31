@@ -9,10 +9,10 @@ import pytest
 import statsmodels.api as sm
 from linearmodels.iv import IV2SLS
 
-from estimators import judge_iv as J
-from estimators import late_tests as T
-from utils.i18n import LocalizedError
-from utils.references import METHOD_REFERENCES, REFERENCES
+from causal_lab.estimators import judge_iv as J
+from causal_lab.estimators import late_tests as T
+from causal_lab.utils.i18n import LocalizedError
+from causal_lab.utils.references import METHOD_REFERENCES, REFERENCES
 
 LOCALES = Path(__file__).resolve().parents[1] / "locales"
 warnings.filterwarnings("ignore")

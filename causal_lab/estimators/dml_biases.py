@@ -30,8 +30,8 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from estimators.dml import PROPENSITY_CLIP, _forest, _predict, aipw, cross_fitted_aipw
-from utils.i18n import LocalizedError
+from causal_lab.estimators.dml import PROPENSITY_CLIP, _forest, _predict, aipw, cross_fitted_aipw
+from causal_lab.utils.i18n import LocalizedError
 
 ESTIMATORS = ("or_plugin", "ipw_plugin", "aipw_in_sample", "aipw_cross_fit")
 

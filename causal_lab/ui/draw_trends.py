@@ -27,8 +27,8 @@ from __future__ import annotations
 
 import streamlit as st
 
-from simulation_engine.drawn_world import CURVES, Drawing
-from ui import style
+from causal_lab.simulation_engine.drawn_world import CURVES, Drawing
+from causal_lab.ui import style
 
 Y_RANGE = (-1.0, 5.0)
 

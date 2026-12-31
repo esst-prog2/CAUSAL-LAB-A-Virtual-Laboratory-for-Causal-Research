@@ -23,58 +23,58 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from estimators.common import Z_95, MethodResult
-from code_generator.methods import code_options, generate_method_code
-from estimators import power
-from estimators.rct import fisher_message
-from estimators.blocked import design_study
-from estimators import dag as dagmod
-from estimators import do_calculus as dcmod
-from estimators import conformal as cf
-from estimators import sc_inference as scpi
-from estimators import sc_refinements as scr
-from estimators import cluster_small_sample as css
-from estimators import intensive_margin as imarg
-from estimators import matching_inference as minf
-from estimators import mechanism_tests as mech
-from estimators import intermediate_outcome as iot
-from estimators import double_sampling as dsamp
-from estimators import dml_biases as dmlb
-from estimators import iv_exclusion as ivx
-from estimators import mediation_designs as mdes
-from estimators import selection_model as heck
-from estimators import sampling_design as samp
-from estimators import stable_balancing as sbw
-from estimators import omnibus as omni
-from estimators import iv_bounds as ivb
-from estimators import match_options as mopt
-from estimators import iv_compliers as ivc
-from estimators import judge_iv as jiv
-from estimators import sate_pate as sp
-from estimators import shift_share as ssiv
-from estimators import late_tests as lt
-from estimators import boundary_rd as brd
-from estimators import contagion as ctg
-from estimators import factorial as fct
-from estimators import missing_data as mdat
-from estimators import design_extensions as dx
-from estimators import attrition as attr
-from estimators import admin_records as adm
-from estimators import moderation as mod
-from estimators import spatial_interference as spat
-from estimators import rd_discrete as rdd_d
-from estimators.interference import network_experiment, two_stage
-from estimators.mediation import mediation
-from estimators.rd_kink import estimate_kink
-from estimators.rdd import APP_INFERENCE, INFERENCES
-from estimators.registry import run_method, virtual_options
-from robustness_engine.method_stress import run_method_stress_test
-from simulation_engine.method_monte_carlo import run_method_monte_carlo
-from simulation_engine import method_worlds as mw
-from utils.column_mapping import METHOD_ROLES, prepare_mapped_frame, validate_mapping
-from ui import style
-from ui.page_text import F, R, error_text, references_caption
-from utils.i18n import LocalizedError, Msg
+from causal_lab.estimators.common import Z_95, MethodResult
+from causal_lab.code_generator.methods import code_options, generate_method_code
+from causal_lab.estimators import power
+from causal_lab.estimators.rct import fisher_message
+from causal_lab.estimators.blocked import design_study
+from causal_lab.estimators import dag as dagmod
+from causal_lab.estimators import do_calculus as dcmod
+from causal_lab.estimators import conformal as cf
+from causal_lab.estimators import sc_inference as scpi
+from causal_lab.estimators import sc_refinements as scr
+from causal_lab.estimators import cluster_small_sample as css
+from causal_lab.estimators import intensive_margin as imarg
+from causal_lab.estimators import matching_inference as minf
+from causal_lab.estimators import mechanism_tests as mech
+from causal_lab.estimators import intermediate_outcome as iot
+from causal_lab.estimators import double_sampling as dsamp
+from causal_lab.estimators import dml_biases as dmlb
+from causal_lab.estimators import iv_exclusion as ivx
+from causal_lab.estimators import mediation_designs as mdes
+from causal_lab.estimators import selection_model as heck
+from causal_lab.estimators import sampling_design as samp
+from causal_lab.estimators import stable_balancing as sbw
+from causal_lab.estimators import omnibus as omni
+from causal_lab.estimators import iv_bounds as ivb
+from causal_lab.estimators import match_options as mopt
+from causal_lab.estimators import iv_compliers as ivc
+from causal_lab.estimators import judge_iv as jiv
+from causal_lab.estimators import sate_pate as sp
+from causal_lab.estimators import shift_share as ssiv
+from causal_lab.estimators import late_tests as lt
+from causal_lab.estimators import boundary_rd as brd
+from causal_lab.estimators import contagion as ctg
+from causal_lab.estimators import factorial as fct
+from causal_lab.estimators import missing_data as mdat
+from causal_lab.estimators import design_extensions as dx
+from causal_lab.estimators import attrition as attr
+from causal_lab.estimators import admin_records as adm
+from causal_lab.estimators import moderation as mod
+from causal_lab.estimators import spatial_interference as spat
+from causal_lab.estimators import rd_discrete as rdd_d
+from causal_lab.estimators.interference import network_experiment, two_stage
+from causal_lab.estimators.mediation import mediation
+from causal_lab.estimators.rd_kink import estimate_kink
+from causal_lab.estimators.rdd import APP_INFERENCE, INFERENCES
+from causal_lab.estimators.registry import run_method, virtual_options
+from causal_lab.robustness_engine.method_stress import run_method_stress_test
+from causal_lab.simulation_engine.method_monte_carlo import run_method_monte_carlo
+from causal_lab.simulation_engine import method_worlds as mw
+from causal_lab.utils.column_mapping import METHOD_ROLES, prepare_mapped_frame, validate_mapping
+from causal_lab.ui import style
+from causal_lab.ui.page_text import F, R, error_text, references_caption
+from causal_lab.utils.i18n import LocalizedError, Msg
 
 
 @dataclass(frozen=True)

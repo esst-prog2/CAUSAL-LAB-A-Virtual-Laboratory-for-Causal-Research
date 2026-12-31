@@ -16,17 +16,17 @@ implementation, not from the program's output:
 """
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from estimators.bacon import bacon_decomposition
-from estimators.did import estimate_did
-from estimators.sun_abraham import estimate_sun_abraham
-from simulation_engine.dgp import VirtualWorldConfig, generate
-from utils.i18n import LocalizedError
+from causal_lab.estimators.bacon import bacon_decomposition
+from causal_lab.estimators.did import estimate_did
+from causal_lab.estimators.sun_abraham import estimate_sun_abraham
+from causal_lab.simulation_engine.dgp import VirtualWorldConfig, generate
+from causal_lab.utils.i18n import LocalizedError
 
 
 def _panel(first: dict, n_periods: int, effect=lambda g, e: 0.0, seed: int | None = None) -> pd.DataFrame:
@@ -118,7 +118,7 @@ def test_sun_abraham_needs_never_treated_units():
 
 def test_the_estimation_page_shows_both_on_a_staggered_world():
     from streamlit.testing.v1 import AppTest
-    from utils.i18n import t
+    from causal_lab.utils.i18n import t
     at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=300).run()
     at.sidebar.radio(key="page").set_value("virtual_lab").run()
     at.checkbox(key="world_staggered").check().run()

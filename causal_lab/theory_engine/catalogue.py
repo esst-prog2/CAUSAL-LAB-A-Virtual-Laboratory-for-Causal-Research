@@ -20,8 +20,8 @@ from typing import Callable
 
 import sympy as sp
 
-from theory_engine.game import Agent, Game
-from utils.i18n import LocalizedError, Msg
+from causal_lab.theory_engine.game import Agent, Game
+from causal_lab.utils.i18n import LocalizedError, Msg
 
 
 def _syms(*names: str) -> list[sp.Symbol]:

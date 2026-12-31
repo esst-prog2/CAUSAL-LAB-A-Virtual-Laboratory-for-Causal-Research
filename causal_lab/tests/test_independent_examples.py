@@ -3,23 +3,23 @@ Estimators against values computed by hand; what the question analysis must not 
 what the recommendation must not offer; and the agreement between modules."""
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import numpy as np
 import pandas as pd
 from streamlit.testing.v1 import AppTest
 
-from causal_engine.diagnosis import Level, ResearchDesignInput as D, diagnose
-from causal_engine.question_analysis import analyze
-from causal_engine.question_reading import AMBIGUOUS, CAUSAL, read_question
-from causal_engine.recommendation import NOT_SUPPORTED, recommend, recommended
-from estimators.did import estimate_did
-from estimators.iv import estimate_iv
-from estimators.matching import estimate_matching
-from estimators.rct import estimate_rct
-from estimators.rdd import estimate_rdd
-from estimators.synthetic_control import estimate_synthetic_control
-from utils.i18n import t
+from causal_lab.causal_engine.diagnosis import Level, ResearchDesignInput as D, diagnose
+from causal_lab.causal_engine.question_analysis import analyze
+from causal_lab.causal_engine.question_reading import AMBIGUOUS, CAUSAL, read_question
+from causal_lab.causal_engine.recommendation import NOT_SUPPORTED, recommend, recommended
+from causal_lab.estimators.did import estimate_did
+from causal_lab.estimators.iv import estimate_iv
+from causal_lab.estimators.matching import estimate_matching
+from causal_lab.estimators.rct import estimate_rct
+from causal_lab.estimators.rdd import estimate_rdd
+from causal_lab.estimators.synthetic_control import estimate_synthetic_control
+from causal_lab.utils.i18n import t
 
 NO_PRE = dict(has_pre_treatment_periods=False, n_pre_periods=0)
 APP = Path(__file__).resolve().parent.parent / "app.py"

@@ -13,15 +13,15 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import numpy as np
 import pytest
 
-from code_generator.methods import code_options, generate_method_code
-from estimators.its import ar1_reml, estimate_its, newey_west_variance, segmented_fit
-from estimators.registry import run_method, virtual_options
-from simulation_engine.method_worlds import ITSWorldConfig, its_world
+from causal_lab.code_generator.methods import code_options, generate_method_code
+from causal_lab.estimators.its import ar1_reml, estimate_its, newey_west_variance, segmented_fit
+from causal_lab.estimators.registry import run_method, virtual_options
+from causal_lab.simulation_engine.method_worlds import ITSWorldConfig, its_world
 
 
 def test_vectorised_newey_west_equals_statsmodels():

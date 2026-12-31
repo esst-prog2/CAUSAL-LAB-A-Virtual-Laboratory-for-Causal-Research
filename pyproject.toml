@@ -1,0 +1,51 @@
+# Makes Causal Lab installable as a library:
+#   pip install "git+https://github.com/esst-prog2/CAUSAL-LAB-A-Virtual-Laboratory-for-Causal-Research"
+# The dependencies repeat causal_lab/requirements.txt, which Streamlit Community
+# Cloud installs; tests/test_package.py keeps the two lists the same.
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "causal-lab"
+version = "1.0"
+description = "A virtual laboratory for causal research: research design, estimators checked against reference packages, simulated worlds with a known effect, and stress tests."
+readme = "README.md"
+license = {text = "MIT"}
+authors = [{name = "Thierry Z. Barhame"}]
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=2.0",
+    "pandas>=2.2.2",
+    "scipy>=1.15",
+    "statsmodels>=0.14.2",
+    "rddensity>=3.0",
+    "linearmodels>=6.0",
+    "plotly>=5.20",
+    "scikit-learn>=1.4.2",
+    "sympy>=1.12",
+    "python-docx>=1.1",
+    "reportlab>=4.0.4",
+]
+keywords = ["causal inference", "difference-in-differences", "research design", "econometrics", "simulation"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering :: Mathematics",
+]
+
+[project.optional-dependencies]
+app = [
+    "streamlit>=1.64",
+]
+
+[project.urls]
+Repository = "https://github.com/esst-prog2/CAUSAL-LAB-A-Virtual-Laboratory-for-Causal-Research"
+
+[tool.setuptools.packages.find]
+include = ["causal_lab*"]
+namespaces = false   # tests/ and data/ have no __init__.py: keep tests out, data comes in as package data
+
+[tool.setuptools.package-data]
+causal_lab = ["locales/*.json", "locales/guide/*/*.md", "data/*/*", ".streamlit/config.toml"]

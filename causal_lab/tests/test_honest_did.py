@@ -6,19 +6,19 @@ plain DiD misses. spike/honest_did_validation.py runs the larger version."""
 import sys
 from dataclasses import replace
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import numpy as np
 import pytest
 from scipy import optimize
 
-from estimators.did import estimate_did
-from estimators.event_study import estimate_event_study
-from estimators.honest_did import (_max_bias, _Problem, _second_difference_basis, breakdown_m, critical_value,
+from causal_lab.estimators.did import estimate_did
+from causal_lab.estimators.event_study import estimate_event_study
+from causal_lab.estimators.honest_did import (_max_bias, _Problem, _second_difference_basis, breakdown_m, critical_value,
                                    flci, problem_from_panel, sensitivity)
-from simulation_engine.demo_study import SEED_BASE, design
-from simulation_engine.dgp import generate
-from utils.i18n import LocalizedError
+from causal_lab.simulation_engine.demo_study import SEED_BASE, design
+from causal_lab.simulation_engine.dgp import generate
+from causal_lab.utils.i18n import LocalizedError
 
 
 def _world(level: str, r: int = 0):

@@ -48,7 +48,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from estimators.dag import (
+from causal_lab.estimators.dag import (
     DAG,
     MAX_CANDIDATES,
     _check,
@@ -67,7 +67,7 @@ from estimators.dag import (
     simulate,
     total_effect,
 )
-from utils.i18n import LocalizedError
+from causal_lab.utils.i18n import LocalizedError
 
 BOOTSTRAP = 200      # resamples for the standard error of the front-door estimate
 

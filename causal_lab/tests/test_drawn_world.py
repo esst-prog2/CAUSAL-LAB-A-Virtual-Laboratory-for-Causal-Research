@@ -8,18 +8,18 @@ true effect is the gap drawn between the treated curve and its counterfactual.
 """
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import numpy as np
 import pytest
 
-from estimators.did import estimate_did
-from simulation_engine.dgp import VirtualWorldConfig, generate
-from simulation_engine.drawn_world import (PRESETS, Drawing, assumed_counterfactual, default_drawing, expected_did,
+from causal_lab.estimators.did import estimate_did
+from causal_lab.simulation_engine.dgp import VirtualWorldConfig, generate
+from causal_lab.simulation_engine.drawn_world import (PRESETS, Drawing, assumed_counterfactual, default_drawing, expected_did,
                                           generate_drawn, preset_drawing)
-from simulation_engine.monte_carlo import run_monte_carlo
-from utils.i18n import LocalizedError
-from utils.validation import REQUIRED_COLUMNS, invalid_required_columns
+from causal_lab.simulation_engine.monte_carlo import run_monte_carlo
+from causal_lab.utils.i18n import LocalizedError
+from causal_lab.utils.validation import REQUIRED_COLUMNS, invalid_required_columns
 
 CFG = VirtualWorldConfig(n_units=60, n_periods=8, treatment_period=4, share_treated=0.5, noise_sd=1.0, seed=3)
 
@@ -111,7 +111,7 @@ def test_bad_drawings_are_refused(drawing):
 
 def test_the_virtual_lab_generates_a_drawn_world():
     from streamlit.testing.v1 import AppTest
-    from utils.i18n import t
+    from causal_lab.utils.i18n import t
     at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=300).run()
     at.sidebar.radio(key="page").set_value("virtual_lab").run()
     at.session_state["world_mode"] = "draw"

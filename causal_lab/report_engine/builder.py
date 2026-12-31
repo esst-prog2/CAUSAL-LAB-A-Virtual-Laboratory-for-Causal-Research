@@ -13,21 +13,21 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from causal_engine.question_analysis import ELEMENTS
-from causal_engine.recommendation import NEEDS_INFO, recommended
-from code_generator.generator import CodeGenParams, generate_all
-from estimators.conditional_did import conditional_did, time_invariant_covariates
-from estimators.did import estimate_did
-from estimators.factor_models import factor_label, factor_staggered
-from estimators.imputation_did import did_m, imputation_did
-from estimators.event_study import estimate_event_study
-from estimators.staggered_did import SMALL_COHORT, estimate_staggered_did
-from estimators.sun_abraham import estimate_sun_abraham
-from robustness_engine.robustness import run_robustness_battery
-from robustness_engine.stress_test import run_stress_test
-from utils import reproducibility, session_data
-from utils.i18n import LocalizedError, render, t, tf
-from utils.references import METHOD_REFERENCES, cite, keys_of, reference_list
+from causal_lab.causal_engine.question_analysis import ELEMENTS
+from causal_lab.causal_engine.recommendation import NEEDS_INFO, recommended
+from causal_lab.code_generator.generator import CodeGenParams, generate_all
+from causal_lab.estimators.conditional_did import conditional_did, time_invariant_covariates
+from causal_lab.estimators.did import estimate_did
+from causal_lab.estimators.factor_models import factor_label, factor_staggered
+from causal_lab.estimators.imputation_did import did_m, imputation_did
+from causal_lab.estimators.event_study import estimate_event_study
+from causal_lab.estimators.staggered_did import SMALL_COHORT, estimate_staggered_did
+from causal_lab.estimators.sun_abraham import estimate_sun_abraham
+from causal_lab.robustness_engine.robustness import run_robustness_battery
+from causal_lab.robustness_engine.stress_test import run_stress_test
+from causal_lab.utils import reproducibility, session_data
+from causal_lab.utils.i18n import LocalizedError, render, t, tf
+from causal_lab.utils.references import METHOD_REFERENCES, cite, keys_of, reference_list
 
 DESIGN_FIELDS = (            # (wizard label key, ResearchDesignInput field, option values translated?)
     ("wizard.treatment_type", "treatment_type", True),

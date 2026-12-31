@@ -60,8 +60,8 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from estimators.common import estimate_row
-from utils.i18n import LocalizedError, Msg
+from causal_lab.estimators.common import estimate_row
+from causal_lab.utils.i18n import LocalizedError, Msg
 
 R_MAX = 5
 BOOT_DRAWS = 200
@@ -327,7 +327,7 @@ def factor_staggered(df: pd.DataFrame, outcome_col: str = "Y", unit_col: str = "
     gsynth needs at least two never-treated units and keeps the treated units
     with at least two untreated periods (its cross-validation leaves one out);
     matrix completion keeps every unit with an untreated period."""
-    from estimators.staggered_did import _wide
+    from causal_lab.estimators.staggered_did import _wide
     y, periods, first, _ = _wide(df, outcome_col, unit_col, time_col, treatment_col)
     y = y.T                                                 # periods x units
     observed = periods[:, None] < first[None, :]

@@ -11,13 +11,13 @@ product gamma * beta with beta = sum_s pi_s kappa_s:
 import sys
 from dataclasses import replace
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import numpy as np
 import pytest
 
-from estimators import intermediate_outcome as io
-from utils.i18n import LocalizedError
+from causal_lab.estimators import intermediate_outcome as io
+from causal_lab.utils.i18n import LocalizedError
 
 BASE = io.MediatorWorldConfig()
 
@@ -68,7 +68,7 @@ def test_bad_inputs():
 
 def test_the_rct_page_shows_the_section():
     from test_methods_page_tools import _app_with_result
-    from utils.i18n import t
+    from causal_lab.utils.i18n import t
     at = _app_with_result("rct")
     assert not at.exception, [e.message for e in at.exception]
     assert any(e.label == t("iot.title", "en") for e in at.expander)

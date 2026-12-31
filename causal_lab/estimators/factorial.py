@@ -44,9 +44,9 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from estimators.blocked import brs_se
-from estimators.common import Z_95
-from utils.i18n import LocalizedError
+from causal_lab.estimators.blocked import brs_se
+from causal_lab.estimators.common import Z_95
+from causal_lab.utils.i18n import LocalizedError
 
 CELLS = ((0, 0), (1, 0), (0, 1), (1, 1))
 

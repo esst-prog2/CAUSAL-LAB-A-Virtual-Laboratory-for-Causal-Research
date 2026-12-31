@@ -24,7 +24,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from utils.i18n import LocalizedError
+from causal_lab.utils.i18n import LocalizedError
 
 INTENSITY_TO_VALUE = {"none": 0.0, "low": 0.3, "medium": 0.7, "high": 1.2, "severe": 2.0}
 THREAT_LEVEL_FIELDS = ("confounding", "spillovers", "serial_correlation", "treatment_heterogeneity",

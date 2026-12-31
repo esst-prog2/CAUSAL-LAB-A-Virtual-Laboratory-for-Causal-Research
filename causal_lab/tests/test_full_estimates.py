@@ -10,13 +10,13 @@ same virtual-world data on 2026-12-14 (R 4.6.1):
 """
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import pytest
 
-from estimators.registry import run_method, virtual_options
-from estimators.matching import estimate_matching
-from simulation_engine.method_worlds import MatchingWorldConfig, RCTWorldConfig, matching_world, rct_world
+from causal_lab.estimators.registry import run_method, virtual_options
+from causal_lab.estimators.matching import estimate_matching
+from causal_lab.simulation_engine.method_worlds import MatchingWorldConfig, RCTWorldConfig, matching_world, rct_world
 
 
 def _rows(result) -> dict:
@@ -24,8 +24,8 @@ def _rows(result) -> dict:
 
 
 def test_every_row_is_complete_and_translatable():
-    from ui.methods_page import estimates_frame
-    from utils.i18n import t
+    from causal_lab.ui.methods_page import estimates_frame
+    from causal_lab.utils.i18n import t
     df, truth = rct_world(RCTWorldConfig(n=300, seed=1))
     result = run_method("rct", df, dict(truth["roles"]), virtual_options("rct", truth))
     frame = estimates_frame(result.details["estimates"], lambda key: t(key, "fr"))
@@ -65,8 +65,8 @@ def test_matching_rows_equal_r():
 
 
 def test_iv_rows_equal_r_aer_and_the_iv_identities():
-    from estimators.iv import estimate_iv
-    from simulation_engine.method_worlds import IVWorldConfig, iv_world
+    from causal_lab.estimators.iv import estimate_iv
+    from causal_lab.simulation_engine.method_worlds import IVWorldConfig, iv_world
     df, truth = iv_world(IVWorldConfig(n=800, seed=3))
     rows = {r["estimator"].key: r for r in estimate_iv(df, "Y", "D", ["Z"], ["X"]).details["estimates"]}
     # AER::ivreg and lm with sandwich::vcovHC(type = "HC0")
@@ -85,8 +85,8 @@ def test_iv_rows_equal_r_aer_and_the_iv_identities():
 
 def test_overidentified_liml_equals_the_k_class_formula():
     import numpy as np
-    from estimators.iv import estimate_iv
-    from simulation_engine.method_worlds import IVWorldConfig, iv_world
+    from causal_lab.estimators.iv import estimate_iv
+    from causal_lab.simulation_engine.method_worlds import IVWorldConfig, iv_world
     df, _ = iv_world(IVWorldConfig(n=800, seed=3))
     rng = np.random.default_rng(0)
     df["Z2"] = rng.normal(size=len(df))
@@ -104,7 +104,7 @@ def test_overidentified_liml_equals_the_k_class_formula():
 
 
 def test_rdd_rows_include_both_inferences_and_the_fuzzy_ratio():
-    from simulation_engine.method_worlds import RDDWorldConfig, rdd_world
+    from causal_lab.simulation_engine.method_worlds import RDDWorldConfig, rdd_world
     df, truth = rdd_world(RDDWorldConfig(compliance=0.6, seed=2))
     result = run_method("rdd", df, dict(truth["roles"]), virtual_options("rdd", truth))
     rows = {r["estimator"].key: r for r in result.details["estimates"]}
@@ -118,7 +118,7 @@ def test_rdd_rows_include_both_inferences_and_the_fuzzy_ratio():
 
 def test_synthetic_control_rows_and_the_equal_weight_did():
     import numpy as np
-    from simulation_engine.method_worlds import SyntheticControlWorldConfig, synthetic_control_world
+    from causal_lab.simulation_engine.method_worlds import SyntheticControlWorldConfig, synthetic_control_world
     df, truth = synthetic_control_world(SyntheticControlWorldConfig(seed=3))
     result = run_method("synthetic_control", df, dict(truth["roles"]), virtual_options("synthetic_control", truth))
     rows = {r["estimator"].key: r for r in result.details["estimates"]}
@@ -131,7 +131,7 @@ def test_synthetic_control_rows_and_the_equal_weight_did():
 
 
 def test_dml_rows():
-    from simulation_engine.method_worlds import DMLWorldConfig, dml_world
+    from causal_lab.simulation_engine.method_worlds import DMLWorldConfig, dml_world
     df, truth = dml_world(DMLWorldConfig(n=400, binary_treatment=1, seed=3))
     result = run_method("dml", df, dict(truth["roles"]), virtual_options("dml", truth))
     keys = [(r["estimand"], r["estimator"].key) for r in result.details["estimates"]]
@@ -140,8 +140,8 @@ def test_dml_rows():
 
 def test_its_reml_row_equals_r_nlme():
     # nlme::gls(Y ~ k + post + I(k * post), correlation = corAR1(form = ~ period), method = "REML")
-    from estimators.its import estimate_its
-    from simulation_engine.method_worlds import ITSWorldConfig, its_world
+    from causal_lab.estimators.its import estimate_its
+    from causal_lab.simulation_engine.method_worlds import ITSWorldConfig, its_world
     df, _ = its_world(ITSWorldConfig(seed=5))
     rows = {r["estimator"].key: r for r in estimate_its(df, "Y", "period", 24).details["estimates"]}
     assert rows["est.its_reml"]["estimate"] == pytest.approx(-1.99739193, abs=1e-7)

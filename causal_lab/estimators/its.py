@@ -57,8 +57,8 @@ import pandas as pd
 import statsmodels.api as sm
 from scipy import optimize, stats
 
-from estimators.common import MethodResult, estimate_row, format_summary
-from utils.i18n import LocalizedError, Msg
+from causal_lab.estimators.common import MethodResult, estimate_row, format_summary
+from causal_lab.utils.i18n import LocalizedError, Msg
 
 MIN_PRE = 3        # an intercept and a slope, plus one degree of freedom
 MIN_POST = 2       # a level and a slope change

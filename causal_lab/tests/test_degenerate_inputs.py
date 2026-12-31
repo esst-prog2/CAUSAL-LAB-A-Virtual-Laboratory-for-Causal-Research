@@ -4,17 +4,17 @@ a constant or duplicated covariate in matching, a constant outcome in the RD,
 a covariate missing everywhere."""
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from estimators.registry import WORLDS, run_method, virtual_options
-from estimators.common import redundant_columns
-from utils.column_mapping import prepare_mapped_frame
-from utils.i18n import LocalizedError
-from utils.validation import drop_incomplete_rows
+from causal_lab.estimators.registry import WORLDS, run_method, virtual_options
+from causal_lab.estimators.common import redundant_columns
+from causal_lab.utils.column_mapping import prepare_mapped_frame
+from causal_lab.utils.i18n import LocalizedError
+from causal_lab.utils.validation import drop_incomplete_rows
 
 
 def _world(method):

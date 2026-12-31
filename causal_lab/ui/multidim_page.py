@@ -10,12 +10,12 @@ import plotly.graph_objects as go
 import sympy as sp
 import streamlit as st
 
-from theory_engine.multidim import VectorGame, build_vector_game, closed_form_values, solve_vector_equilibrium
-from theory_engine.vector_catalogue import VECTOR_CATALOGUE, build_vector
-from ui.page_text import F, R, error_text
-from ui.theory_page import _parse_outcomes, _parse_parameters    # theory_page imports this page lazily
-from utils.i18n import LocalizedError
-from utils.references import cite
+from causal_lab.theory_engine.multidim import VectorGame, build_vector_game, closed_form_values, solve_vector_equilibrium
+from causal_lab.theory_engine.vector_catalogue import VECTOR_CATALOGUE, build_vector
+from causal_lab.ui.page_text import F, R, error_text
+from causal_lab.ui.theory_page import _parse_outcomes, _parse_parameters    # theory_page imports this page lazily
+from causal_lab.utils.i18n import LocalizedError
+from causal_lab.utils.references import cite
 
 EDITOR_DEFAULTS = {
     1: dict(name="A", strategies="xA, yA", lower="0", upper="1",

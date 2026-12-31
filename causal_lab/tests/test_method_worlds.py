@@ -1,8 +1,8 @@
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
-from simulation_engine.method_worlds import (
+from causal_lab.simulation_engine.method_worlds import (
     DMLWorldConfig, IVWorldConfig, MatchingWorldConfig, RCTWorldConfig, RDDWorldConfig,
     SyntheticControlWorldConfig, dml_world, iv_world, matching_world, rct_world, rdd_world,
     synthetic_control_world,

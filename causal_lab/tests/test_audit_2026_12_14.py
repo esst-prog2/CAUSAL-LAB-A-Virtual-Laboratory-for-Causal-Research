@@ -5,18 +5,18 @@ algebra or from simulation, not from the program's own output.
 """
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import numpy as np
 import pandas as pd
 import pytest
 from scipy import stats
 
-from estimators.did import estimate_did
-from estimators.event_study import estimate_event_study, joint_wald_f
-from estimators.matching import estimate_matching
-from robustness_engine.robustness import run_robustness_battery
-from simulation_engine.dgp import VirtualWorldConfig, generate
+from causal_lab.estimators.did import estimate_did
+from causal_lab.estimators.event_study import estimate_event_study, joint_wald_f
+from causal_lab.estimators.matching import estimate_matching
+from causal_lab.robustness_engine.robustness import run_robustness_battery
+from causal_lab.simulation_engine.dgp import VirtualWorldConfig, generate
 
 
 def _panel(n_units=40, n_periods=6, tp=3, pre_slope=0.0, seed=0):

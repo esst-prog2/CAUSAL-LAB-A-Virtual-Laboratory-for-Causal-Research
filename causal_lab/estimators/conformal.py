@@ -40,7 +40,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from utils.i18n import LocalizedError
+from causal_lab.utils.i18n import LocalizedError
 
 PERMUTATIONS = 2000
 SEED = 0
@@ -52,7 +52,7 @@ SCHEMES = ("moving_block", "iid")
 
 
 def _simplex_ls(y: np.ndarray, x: np.ndarray) -> np.ndarray:
-    from estimators.synthetic_control import _simplex_weights
+    from causal_lab.estimators.synthetic_control import _simplex_weights
     return _simplex_weights(y, x, np.ones(len(y)))
 
 

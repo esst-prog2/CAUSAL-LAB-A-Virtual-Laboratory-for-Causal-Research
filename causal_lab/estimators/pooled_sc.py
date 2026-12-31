@@ -42,8 +42,8 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from estimators.staggered_did import _wide
-from utils.i18n import LocalizedError
+from causal_lab.estimators.staggered_did import _wide
+from causal_lab.utils.i18n import LocalizedError
 
 RIDGE = 1e-4
 TRIM = 0.05      # warm-start weights below this share of a unit's largest weight start at zero

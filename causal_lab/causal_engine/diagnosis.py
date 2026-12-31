@@ -26,9 +26,9 @@ import re
 from dataclasses import dataclass, field
 from enum import Enum
 
-from causal_engine.question_analysis import QuestionAnalysis, analyze
-from causal_engine.question_reading import THRESHOLD_ASSIGNMENT, THRESHOLD_UNCLEAR
-from utils.i18n import Msg
+from causal_lab.causal_engine.question_analysis import QuestionAnalysis, analyze
+from causal_lab.causal_engine.question_reading import THRESHOLD_ASSIGNMENT, THRESHOLD_UNCLEAR
+from causal_lab.utils.i18n import Msg
 
 
 class Level(str, Enum):

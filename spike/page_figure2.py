@@ -7,8 +7,8 @@ pre-trend warning rate per threat and level, points red where the rule fails)
 and the rows of Table 1 (bias share and coverage). No number is typed by hand.
 """
 import sys, json
-sys.path.insert(0, '.')
-from simulation_engine.demo_study import load_study, summarize, LEVELS
+sys.path.insert(0, '..')
+from causal_lab.simulation_engine.demo_study import load_study, summarize, LEVELS
 meta, study = load_study()
 names = {"differential_trend": "Diverging pre-trends", "confounding": "Confounding",
          "staggered_dynamic": "Staggered adoption, growing effects", "anticipation": "Anticipation"}

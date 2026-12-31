@@ -33,8 +33,8 @@ import numpy as np
 import pandas as pd
 from scipy import sparse, stats
 
-from estimators.staggered_did import _wide
-from utils.i18n import LocalizedError
+from causal_lab.estimators.staggered_did import _wide
+from causal_lab.utils.i18n import LocalizedError
 
 REFERENCE = -1
 

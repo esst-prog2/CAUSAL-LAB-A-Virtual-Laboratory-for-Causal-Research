@@ -3,7 +3,7 @@ GMM on first-order conditions (against linearmodels, and by simulation)."""
 import json
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent / "external_reference"))
 
 import numpy as np
@@ -11,11 +11,11 @@ import pandas as pd
 from scipy.special import xlogy
 
 from make_reference import load
-from theory_engine.catalogue import build
-from theory_engine.estimation import fit_logit_qre, gmm_first_order_conditions
-from theory_engine.finite_games import BimatrixGame, logit_qre, matrix_catalogue
-from theory_engine.game import build_custom_game
-from utils.i18n import LocalizedError
+from causal_lab.theory_engine.catalogue import build
+from causal_lab.theory_engine.estimation import fit_logit_qre, gmm_first_order_conditions
+from causal_lab.theory_engine.finite_games import BimatrixGame, logit_qre, matrix_catalogue
+from causal_lab.theory_engine.game import build_custom_game
+from causal_lab.utils.i18n import LocalizedError
 
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
 EXPECTED = json.loads((Path(__file__).resolve().parent / "external_reference" / "expected.json")

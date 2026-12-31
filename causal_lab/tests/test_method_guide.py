@@ -4,13 +4,13 @@ with a DOI."""
 import re
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 from streamlit.testing.v1 import AppTest
 
-from ui.guide_page import GUIDE_DIR, GUIDE_METHODS, guide_text
-from utils.i18n import t
-from utils.references import GENERAL_READINGS, METHOD_READINGS, REFERENCES
+from causal_lab.ui.guide_page import GUIDE_DIR, GUIDE_METHODS, guide_text
+from causal_lab.utils.i18n import t
+from causal_lab.utils.references import GENERAL_READINGS, METHOD_READINGS, REFERENCES
 
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
 

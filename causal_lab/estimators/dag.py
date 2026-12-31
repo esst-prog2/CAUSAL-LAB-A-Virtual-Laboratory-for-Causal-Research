@@ -47,7 +47,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from utils.i18n import LocalizedError
+from causal_lab.utils.i18n import LocalizedError
 
 MAX_PATHS = 2000          # paths listed between D and Y
 MAX_CANDIDATES = 14       # observed nodes searched for adjustment sets (2^14 subsets)

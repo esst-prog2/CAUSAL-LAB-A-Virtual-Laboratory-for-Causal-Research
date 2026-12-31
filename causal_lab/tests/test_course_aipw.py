@@ -9,15 +9,15 @@ functions, so nothing depends on the forests.
 """
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from estimators.dml import PROPENSITY_CLIP, aipw, estimate_dml
-from simulation_engine.method_worlds import DMLWorldConfig, dml_world
-from utils.i18n import LocalizedError
+from causal_lab.estimators.dml import PROPENSITY_CLIP, aipw, estimate_dml
+from causal_lab.simulation_engine.method_worlds import DMLWorldConfig, dml_world
+from causal_lab.utils.i18n import LocalizedError
 
 N = 400_000
 

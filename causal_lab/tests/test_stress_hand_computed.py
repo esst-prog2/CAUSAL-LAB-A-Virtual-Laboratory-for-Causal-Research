@@ -9,14 +9,14 @@ constant panels, independently of the code.
 """
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import pandas as pd
 
-from robustness_engine.stress_test import (NOT_APPLICABLE, PASS, WARNING, CheckResult,
+from causal_lab.robustness_engine.stress_test import (NOT_APPLICABLE, PASS, WARNING, CheckResult,
                                            _check_heterogeneous_effects, _check_serial_correlation,
                                            identification_strength)
-from utils.i18n import Msg
+from causal_lab.utils.i18n import Msg
 
 
 def _panel(rows):

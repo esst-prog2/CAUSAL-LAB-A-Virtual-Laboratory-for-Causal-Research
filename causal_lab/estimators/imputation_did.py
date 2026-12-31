@@ -41,8 +41,8 @@ import pandas as pd
 from scipy import sparse, stats
 from scipy.sparse.linalg import spsolve
 
-from estimators.staggered_did import _wide
-from utils.i18n import LocalizedError
+from causal_lab.estimators.staggered_did import _wide
+from causal_lab.utils.i18n import LocalizedError
 
 DCDH_DRAWS = 999
 DCDH_SEED = 0

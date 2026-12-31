@@ -14,9 +14,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
-from estimators.blocked import (
+from causal_lab.estimators.blocked import (
     block_fixed_effects,
     blocked,
     brs_se,
@@ -25,7 +25,7 @@ from estimators.blocked import (
     neyman,
     pairs,
 )
-from utils.i18n import LocalizedError
+from causal_lab.utils.i18n import LocalizedError
 
 DATA = Path(__file__).resolve().parent / "data" / "blocked_reference.csv"
 # difference_in_means(y ~ d, blocks): estimate, SE; lm_robust(y ~ d, fixed_effects = ~block, HC2): estimate, SE.

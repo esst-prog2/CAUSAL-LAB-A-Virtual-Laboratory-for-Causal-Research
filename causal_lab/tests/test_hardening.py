@@ -10,20 +10,20 @@ import io
 import sys
 import zipfile
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import numpy as np
 import pandas as pd
 import streamlit as st
 from streamlit.testing.v1 import AppTest
 
-from estimators.iv import estimate_iv
-from robustness_engine.method_stress import run_method_stress_test
-from simulation_engine.dgp import VirtualWorldConfig, generate
-from utils.column_mapping import validate_mapping
-from utils.i18n import LocalizedError
-from utils.project_file import load_project, save_project
-from utils.validation import drop_incomplete_rows
+from causal_lab.estimators.iv import estimate_iv
+from causal_lab.robustness_engine.method_stress import run_method_stress_test
+from causal_lab.simulation_engine.dgp import VirtualWorldConfig, generate
+from causal_lab.utils.column_mapping import validate_mapping
+from causal_lab.utils.i18n import LocalizedError
+from causal_lab.utils.project_file import load_project, save_project
+from causal_lab.utils.validation import drop_incomplete_rows
 
 APP_DIR = Path(__file__).resolve().parent.parent
 APP = str(APP_DIR / "app.py")

@@ -10,15 +10,15 @@ always-observed in at least 95% of simulated trials.
 """
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import numpy as np
 import pytest
 from scipy import stats
 
-from estimators.bounds import imbens_manski_ci, lee_bounds, manski_bounds
-from estimators.registry import run_method, virtual_options
-from simulation_engine.method_worlds import MatchingWorldConfig, RCTWorldConfig, matching_world, rct_world
+from causal_lab.estimators.bounds import imbens_manski_ci, lee_bounds, manski_bounds
+from causal_lab.estimators.registry import run_method, virtual_options
+from causal_lab.simulation_engine.method_worlds import MatchingWorldConfig, RCTWorldConfig, matching_world, rct_world
 
 
 def test_manski_bounds_by_hand():

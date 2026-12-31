@@ -10,14 +10,14 @@ pre and post mean periods (5 here).
 """
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import pytest
 import statsmodels.formula.api as smf
 
-from estimators.triple_diff import triple_difference
-from simulation_engine.method_worlds import DDDWorldConfig, ddd_world
-from utils.i18n import LocalizedError
+from causal_lab.estimators.triple_diff import triple_difference
+from causal_lab.simulation_engine.method_worlds import DDDWorldConfig, ddd_world
+from causal_lab.utils.i18n import LocalizedError
 
 # seed: (across est, se), (within est, se), (ddd est, se) from R fixest
 R_FIXEST = {
@@ -65,7 +65,7 @@ def test_needs_all_cells():
 
 def test_the_did_page_shows_the_example():
     from streamlit.testing.v1 import AppTest
-    from utils.i18n import t
+    from causal_lab.utils.i18n import t
     at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=300).run()
     at.sidebar.radio(key="page").set_value("virtual_lab").run()
     next(b for b in at.button if b.label == t("virtual.generate", "en")).click().run()

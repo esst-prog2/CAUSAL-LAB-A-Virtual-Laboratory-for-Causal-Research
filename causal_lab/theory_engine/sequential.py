@@ -23,8 +23,8 @@ import numpy as np
 import sympy as sp
 from scipy.optimize import minimize_scalar
 
-from theory_engine.game import Agent, Equilibrium, Game, solve_equilibrium
-from utils.i18n import LocalizedError
+from causal_lab.theory_engine.game import Agent, Equilibrium, Game, solve_equilibrium
+from causal_lab.utils.i18n import LocalizedError
 
 GRID_LEADER = 41
 GRID_VERIFY = 201

@@ -7,9 +7,9 @@ import pandas as pd
 import pytest
 from linearmodels.iv import IV2SLS
 
-from estimators import iv_exclusion as X
-from utils.i18n import LocalizedError
-from utils.references import METHOD_REFERENCES, REFERENCES
+from causal_lab.estimators import iv_exclusion as X
+from causal_lab.utils.i18n import LocalizedError
+from causal_lab.utils.references import METHOD_REFERENCES, REFERENCES
 
 LOCALES = Path(__file__).resolve().parents[1] / "locales"
 

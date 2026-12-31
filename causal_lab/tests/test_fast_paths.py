@@ -8,17 +8,17 @@ soft-thresholding from the Gram matrix against the SVD."""
 import sys
 import warnings
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import numpy as np
 import pandas as pd
 import pytest
 import statsmodels.formula.api as smf
 
-from estimators import factor_models as fm
-from estimators.did import _nested_factor, estimate_did
-from estimators.event_study import estimate_event_study
-from simulation_engine.dgp import VirtualWorldConfig, generate
+from causal_lab.estimators import factor_models as fm
+from causal_lab.estimators.did import _nested_factor, estimate_did
+from causal_lab.estimators.event_study import estimate_event_study
+from causal_lab.simulation_engine.dgp import VirtualWorldConfig, generate
 
 
 def _panel(seed, n_units=40, n_periods=8, drop=0.1):
@@ -113,8 +113,8 @@ def test_soft_thresholding_matches_the_svd(shape):
 
 @pytest.mark.parametrize("seed", range(3))
 def test_stress_test_regressions_match_the_dense_fits(seed):
-    from estimators.did import twfe_residuals
-    from robustness_engine.stress_test import _adjacent_effect
+    from causal_lab.estimators.did import twfe_residuals
+    from causal_lab.robustness_engine.stress_test import _adjacent_effect
     df = _panel(seed, n_units=30, n_periods=7).sort_values(["unit", "period"]).reset_index(drop=True)
     fitted, _ = _dense(df, "Y ~ D + C(unit) + C(period)", "unit")
     resid = twfe_residuals(df["Y"].to_numpy(float), df[["D"]].to_numpy(float),
@@ -128,7 +128,7 @@ def test_stress_test_regressions_match_the_dense_fits(seed):
 
 
 def test_the_rank_shortcut_agrees_with_matrix_rank():
-    from estimators.did import _column_rank
+    from causal_lab.estimators.did import _column_rank
     rng = np.random.default_rng(0)
     for trial in range(200):
         n, k = int(rng.integers(5, 500)), int(rng.integers(1, 20))
@@ -143,7 +143,7 @@ def test_the_rank_shortcut_agrees_with_matrix_rank():
 def test_serial_correlation_survives_a_missing_outcome():
     # One missing outcome used to crash the check (IndexError): the residuals
     # of the rows statsmodels kept no longer lined up with the unit ids.
-    from robustness_engine.stress_test import _check_serial_correlation
+    from causal_lab.robustness_engine.stress_test import _check_serial_correlation
     df = _panel(0, n_units=30, n_periods=6, drop=0)
     df.loc[df.index[5], "Y"] = np.nan
     result = _check_serial_correlation(df, "Y", "unit", "period", "D")
@@ -154,7 +154,7 @@ def test_the_etwfe_normal_equations_match_lstsq():
     # The saturated ETWFE design solved by the normal equations when x'x is
     # well conditioned gives lstsq's coefficients and the same CR1 covariance
     # as the direct path (lstsq, matrix_rank).
-    import estimators.did_lp_etwfe as lpe
+    import causal_lab.estimators.did_lp_etwfe as lpe
     out = generate(VirtualWorldConfig(n_units=120, n_periods=12, treatment_period=6, staggered_adoption=True, seed=4))
     df = out[0] if isinstance(out, tuple) else out
     taken = []
@@ -172,7 +172,7 @@ def test_the_etwfe_normal_equations_match_lstsq():
 
 
 def test_cluster_scores_match_add_at():
-    import estimators.did_lp_etwfe as lpe
+    import causal_lab.estimators.did_lp_etwfe as lpe
     rng = np.random.default_rng(1)
     x, e = rng.normal(size=(400, 6)), rng.normal(size=400)
     groups, w = rng.integers(0, 37, 400), rng.uniform(0.5, 2, 400)
@@ -192,8 +192,8 @@ def test_cluster_scores_match_add_at():
 def test_sun_abraham_matches_the_dense_regression(seed):
     # The saturated regression from cell counts and sparse products gives the
     # dense two-way demeaned regression's coefficients and clustered SEs.
-    from estimators.staggered_did import _wide
-    from estimators.sun_abraham import REFERENCE, estimate_sun_abraham
+    from causal_lab.estimators.staggered_did import _wide
+    from causal_lab.estimators.sun_abraham import REFERENCE, estimate_sun_abraham
     out = generate(VirtualWorldConfig(n_units=60, n_periods=9, treatment_period=4, staggered_adoption=True, seed=seed))
     df = out[0] if isinstance(out, tuple) else out
     r = estimate_sun_abraham(df)
@@ -227,7 +227,7 @@ def test_sun_abraham_matches_the_dense_regression(seed):
 def test_cr2_rank_k_formula_matches_the_dense_inverse_square_root():
     # (I - H_gg)^{-1/2} v from the k x k eigenproblem equals the n_g x n_g one,
     # including clusters where the treatment is constant (X_g of rank 1).
-    from estimators import cluster_small_sample as C
+    from causal_lab.estimators import cluster_small_sample as C
     rng = np.random.default_rng(2)
     for trial in range(20):
         n, g, k = int(rng.integers(20, 300)), int(rng.integers(4, 15)), int(rng.integers(2, 5))
@@ -244,7 +244,7 @@ def test_cr2_rank_k_formula_matches_the_dense_inverse_square_root():
 
 
 def test_the_spatial_field_in_blocks_is_the_single_pass():
-    from estimators import spatial_interference as S
+    from causal_lab.estimators import spatial_interference as S
     world = S.SpatialWorld(S.SpatialWorldConfig(points=300, seed=1))
     z = world.assign(np.random.default_rng(0))
     w = world.x[:40, None, :] + np.random.default_rng(1).normal(size=(40, 16, 2))
@@ -256,7 +256,7 @@ def test_the_spatial_field_in_blocks_is_the_single_pass():
 def test_conley_covariance_in_blocks_is_the_dense_kernel():
     # S' K S summed over blocks of kernel rows equals the full n x n Bartlett kernel,
     # for samples smaller and larger than one block.
-    from estimators import boundary_rd as B
+    from causal_lab.estimators import boundary_rd as B
     rng = np.random.default_rng(3)
     for n in (7, 250, 4500):
         design = np.column_stack([np.ones(n), rng.random(n) < 0.5, rng.normal(size=(n, 2))]).astype(float)
@@ -275,7 +275,7 @@ def test_judge_regressions_within_locations_match_the_dense_dummies():
     # the just-identified IV with HC0 SE, computed within locations equal statsmodels and
     # the dense IV, also with locations left empty by a subgroup.
     import statsmodels.api as sm
-    from estimators import judge_iv as J
+    from causal_lab.estimators import judge_iv as J
     rng = np.random.default_rng(4)
     for trial in range(30):
         n, g = int(rng.integers(30, 800)), int(rng.integers(1, 12))
@@ -299,7 +299,7 @@ def test_judge_regressions_within_locations_match_the_dense_dummies():
 def test_the_control_function_bootstrap_shortcut_gives_the_full_fit_effect():
     # A bootstrap draw solves the second stage by least squares and starts its probit
     # at the full sample's coefficients: the same effect as the full statsmodels fit.
-    from estimators import iv_compliers as ivc
+    from causal_lab.estimators import iv_compliers as ivc
     for seed in range(6):
         df, _ = ivc.complier_world(ivc.ComplierWorldConfig(n=600 + 200 * seed, skewed=seed % 2, seed=seed))
         y, d = df["Y"].to_numpy(float), df["D"].to_numpy(float)
@@ -315,8 +315,8 @@ def test_the_control_function_bootstrap_shortcut_gives_the_full_fit_effect():
 def test_matched_cluster_pairs_by_index_match_the_pair_loop():
     # The pair differences found by index equal the loop over pairs, in any pair order,
     # and a pair without exactly one treated and one control cluster is still refused.
-    from estimators import factorial as fct
-    from utils.i18n import LocalizedError
+    from causal_lab.estimators import factorial as fct
+    from causal_lab.utils.i18n import LocalizedError
     rng = np.random.default_rng(5)
     for trial in range(40):
         j = int(rng.integers(2, 30)) * 2
@@ -345,8 +345,8 @@ def test_blocked_designs_by_bincount_match_the_block_loop():
     # The blocked Neyman estimate and SE, the members of each group and the Fogarty SE
     # without the m x m hat matrix equal the direct computations; the first block with
     # fewer than two units in an arm is still the one refused.
-    from estimators import blocked as B
-    from utils.i18n import LocalizedError
+    from causal_lab.estimators import blocked as B
+    from causal_lab.utils.i18n import LocalizedError
     rng = np.random.default_rng(6)
     for trial in range(60):
         n = int(rng.integers(8, 120))
@@ -373,7 +373,7 @@ def test_blocked_designs_by_bincount_match_the_block_loop():
 
 
 def test_factorial_cells_and_the_reused_hc2_covariance_are_unchanged():
-    from estimators import factorial as fct
+    from causal_lab.estimators import factorial as fct
     cfg = fct.FactorialConfig(n=480, status_quo_b=0.3, seed=7)
     df = fct.factorial_data(cfg)
     cell = np.random.default_rng(cfg.seed).permutation(np.repeat(np.arange(4), cfg.n // 4))
@@ -389,7 +389,7 @@ def test_factorial_cells_and_the_reused_hc2_covariance_are_unchanged():
 
 def test_attrition_ks_with_y0_sorted_once_is_the_direct_statistic():
     # Exactly the statistics of _stat_r and _stat_p, with ties and with a cell left empty.
-    from estimators import attrition as A
+    from causal_lab.estimators import attrition as A
     rng = np.random.default_rng(8)
     for trial in range(80):
         n = int(rng.integers(10, 300))
@@ -404,8 +404,8 @@ def test_attrition_ks_with_y0_sorted_once_is_the_direct_statistic():
 def test_fisher_draws_and_index_permutations_in_blocks_are_the_single_pass():
     # Drawn in blocks, the Fisher random assignments and the inverse-regression permutations
     # are the same draws as one pass (rows / columns are generated in order).
-    from estimators import rct as R
-    from estimators import summary_index as S
+    from causal_lab.estimators import rct as R
+    from causal_lab.estimators import summary_index as S
     rng = np.random.default_rng(9)
     values, n1 = rng.normal(size=700), 300
     keys = np.random.default_rng(R.FISHER_SEED).random((R.FISHER_DRAWS, 700))
@@ -426,7 +426,7 @@ def test_fisher_draws_and_index_permutations_in_blocks_are_the_single_pass():
 
 def test_admin_truth_without_the_data_frame_is_the_draw_of_the_population(monkeypatch):
     # The same draws as _draw (the population generator), summarized without its data frame.
-    from estimators import admin_records as A
+    from causal_lab.estimators import admin_records as A
     monkeypatch.setattr(A, "TRUTH_DRAWS", 50_000)
     for cfg in (A.AdminConfig(), A.AdminConfig(minority_share=0.6, racial_stop_rate=0.15, force_racial=0.7)):
         p = A._draw(cfg, 50_000, np.random.default_rng(12345))
@@ -438,7 +438,7 @@ def test_admin_truth_without_the_data_frame_is_the_draw_of_the_population(monkey
 
 
 def test_matching_blocks_sized_by_the_candidates_give_the_same_matches(monkeypatch):
-    from estimators import match_options as M
+    from causal_lab.estimators import match_options as M
     rng = np.random.default_rng(10)
     n = 600
     x = rng.normal(size=(n, 3))

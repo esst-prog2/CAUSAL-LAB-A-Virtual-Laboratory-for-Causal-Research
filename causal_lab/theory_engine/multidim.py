@@ -29,9 +29,9 @@ import numpy as np
 import sympy as sp
 from scipy.optimize import minimize, root
 
-from theory_engine.game import (ALLOWED_FUNCTIONS, GAIN_TOLERANCE, PENALTY, Equilibrium, SolveResult, _safe,
+from causal_lab.theory_engine.game import (ALLOWED_FUNCTIONS, GAIN_TOLERANCE, PENALTY, Equilibrium, SolveResult, _safe,
                                 parse_expression)
-from utils.i18n import LocalizedError, Msg
+from causal_lab.utils.i18n import LocalizedError, Msg
 
 MAX_DIMENSIONS = 4
 MAX_AGENTS = 6

@@ -1,12 +1,12 @@
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import numpy as np
 
-from estimators.did import estimate_did
-from estimators.staggered_did import estimate_staggered_did
-from simulation_engine.dgp import VirtualWorldConfig, generate
+from causal_lab.estimators.did import estimate_did
+from causal_lab.estimators.staggered_did import estimate_staggered_did
+from causal_lab.simulation_engine.dgp import VirtualWorldConfig, generate
 
 STAGGERED_DYNAMIC = dict(staggered_adoption=True, dynamic_effects="severe", share_treated=0.6)
 

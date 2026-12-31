@@ -6,10 +6,10 @@ import numpy as np
 import pytest
 from scipy import stats
 
-from estimators import admin_records as K
-from estimators import attrition as A
-from utils.i18n import LocalizedError
-from utils.references import METHOD_REFERENCES, REFERENCES
+from causal_lab.estimators import admin_records as K
+from causal_lab.estimators import attrition as A
+from causal_lab.utils.i18n import LocalizedError
+from causal_lab.utils.references import METHOD_REFERENCES, REFERENCES
 
 LOCALES = Path(__file__).resolve().parents[1] / "locales"
 

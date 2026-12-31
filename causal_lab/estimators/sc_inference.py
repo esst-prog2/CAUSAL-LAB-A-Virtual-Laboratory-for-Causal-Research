@@ -48,8 +48,8 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from estimators.synthetic_control import _simplex_weights
-from utils.i18n import LocalizedError
+from causal_lab.estimators.synthetic_control import _simplex_weights
+from causal_lab.utils.i18n import LocalizedError
 
 DRAWS = 500
 SEED = 0

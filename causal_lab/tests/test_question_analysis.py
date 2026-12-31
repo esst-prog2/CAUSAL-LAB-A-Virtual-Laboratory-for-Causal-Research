@@ -3,11 +3,11 @@ from it, what remains unknown, and the follow-up questions. Each test states
 the rule it protects; questions come from published studies or the user."""
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
-from causal_engine.diagnosis import ResearchDesignInput, diagnose
-from causal_engine.question_analysis import INFERRED, STATED, UNKNOWN, analyze
-from causal_engine.recommendation import recommend, recommended
+from causal_lab.causal_engine.diagnosis import ResearchDesignInput, diagnose
+from causal_lab.causal_engine.question_analysis import INFERRED, STATED, UNKNOWN, analyze
+from causal_lab.causal_engine.recommendation import recommend, recommended
 
 SCHOLARSHIP = ("What is the causal effect of receiving a scholarship on university enrollment among students whose "
                "entrance exam scores are near the scholarship eligibility cutoff?")

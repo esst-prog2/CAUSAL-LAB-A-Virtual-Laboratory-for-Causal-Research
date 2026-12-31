@@ -19,14 +19,14 @@ import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "causal_lab"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import numpy as np                                                           # noqa: E402
 import pandas as pd                                                          # noqa: E402
 
-from theory_engine.estimation import fit_logit_qre, gmm_first_order_conditions  # noqa: E402
-from theory_engine.finite_games import logit_qre, matrix_catalogue          # noqa: E402
-from theory_engine.game import build_custom_game                            # noqa: E402
+from causal_lab.theory_engine.estimation import fit_logit_qre, gmm_first_order_conditions  # noqa: E402
+from causal_lab.theory_engine.finite_games import logit_qre, matrix_catalogue          # noqa: E402
+from causal_lab.theory_engine.game import build_custom_game                            # noqa: E402
 
 REPS = int(sys.argv[1]) if len(sys.argv) > 1 else 1000
 MARKETS = int(sys.argv[2]) if len(sys.argv) > 2 else 300

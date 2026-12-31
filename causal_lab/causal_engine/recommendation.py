@@ -43,10 +43,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from causal_engine.diagnosis import DiagnosisResult, Level, ResearchDesignInput
-from causal_engine.question_analysis import form_is_default
-from causal_engine.question_reading import AMBIGUOUS, DESCRIPTIVE, PREDICTIVE
-from utils.i18n import Msg
+from causal_lab.causal_engine.diagnosis import DiagnosisResult, Level, ResearchDesignInput
+from causal_lab.causal_engine.question_analysis import form_is_default
+from causal_lab.causal_engine.question_reading import AMBIGUOUS, DESCRIPTIVE, PREDICTIVE
+from causal_lab.utils.i18n import Msg
 
 SUPPORTED, NEEDS_INFO, NOT_SUPPORTED = "supported", "needs_info", "not_supported"
 STATUSES = (SUPPORTED, NEEDS_INFO, NOT_SUPPORTED)

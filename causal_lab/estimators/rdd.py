@@ -40,8 +40,8 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from estimators.common import Z_95, MethodResult, estimate_row, format_summary, normal_inference
-from utils.i18n import LocalizedError, Msg
+from causal_lab.estimators.common import Z_95, MethodResult, estimate_row, format_summary, normal_inference
+from causal_lab.utils.i18n import LocalizedError, Msg
 
 MIN_OBS_PER_SIDE = 10
 C_TRIANGULAR = 3.4375

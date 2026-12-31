@@ -20,12 +20,12 @@ from collections import Counter
 from dataclasses import replace
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "causal_lab"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from estimators.registry import METHOD_KEYS, WORLDS, virtual_options          # noqa: E402
-from robustness_engine.method_stress import run_method_stress_test           # noqa: E402
-from robustness_engine.stress_test import identification_strength
-from simulation_engine.method_monte_carlo import run_method_monte_carlo      # noqa: E402
+from causal_lab.estimators.registry import METHOD_KEYS, WORLDS, virtual_options          # noqa: E402
+from causal_lab.robustness_engine.method_stress import run_method_stress_test           # noqa: E402
+from causal_lab.robustness_engine.stress_test import identification_strength
+from causal_lab.simulation_engine.method_monte_carlo import run_method_monte_carlo      # noqa: E402
 
 MC_REPS = {"dml": 30}
 STRESS = [            # (method, change, label, replications)

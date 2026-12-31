@@ -1,13 +1,13 @@
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import pandas as pd
 
-from simulation_engine.dgp import VirtualWorldConfig, generate
-from theory_engine.calibration import (CalibrationError, ParameterSource, compute_parameter, detect_structure,
+from causal_lab.simulation_engine.dgp import VirtualWorldConfig, generate
+from causal_lab.theory_engine.calibration import (CalibrationError, ParameterSource, compute_parameter, detect_structure,
                                        solve_by_scope)
-from theory_engine.catalogue import build
+from causal_lab.theory_engine.catalogue import build
 
 DF = pd.DataFrame({"group": ["A", "A", "B", "B"], "income": [10.0, 20.0, 30.0, 50.0], "x": [1, 2, 3, 4]})
 

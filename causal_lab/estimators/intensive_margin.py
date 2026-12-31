@@ -31,8 +31,8 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from estimators.bounds import _lee, imbens_manski_ci
-from utils.i18n import LocalizedError
+from causal_lab.estimators.bounds import _lee, imbens_manski_ci
+from causal_lab.utils.i18n import LocalizedError
 
 DRAWS = 300
 

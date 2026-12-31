@@ -17,8 +17,8 @@ from __future__ import annotations
 
 import pandas as pd
 
-from data_connectors.common import get_json, parse_json, request
-from utils.i18n import LocalizedError
+from causal_lab.data_connectors.common import get_json, parse_json, request
+from causal_lab.utils.i18n import LocalizedError
 
 TOKEN_URL = "https://acleddata.com/oauth/token"
 READ_URL = "https://acleddata.com/api/acled/read"

@@ -16,8 +16,8 @@ from typing import Callable
 
 import pandas as pd
 
-from data_connectors.common import get_json, parse_json, request
-from utils.i18n import LocalizedError
+from causal_lab.data_connectors.common import get_json, parse_json, request
+from causal_lab.utils.i18n import LocalizedError
 
 GEOBOUNDARIES_URL = "https://www.geoboundaries.org/api/current/gbOpen/{iso3}/{level}/"
 STATS_URL = "https://api.worldpop.org/v1/services/stats"

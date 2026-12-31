@@ -8,16 +8,16 @@ import re
 import sys
 from datetime import datetime
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
-from report_engine.builder import Heading, Paragraph, build_report
-from simulation_engine.dgp import VirtualWorldConfig, generate
-from theory_engine.catalogue import CATALOGUE, build
-from theory_engine.finite_games import matrix_catalogue
-from theory_engine.vector_catalogue import VECTOR_CATALOGUE, build_vector
-from utils import reproducibility
-from utils.real_data import load_card_krueger
-from utils.references import (BIBTEX_HEADER, METHOD_REFERENCES, REFERENCES, cite, keys_of, reference_list,
+from causal_lab.report_engine.builder import Heading, Paragraph, build_report
+from causal_lab.simulation_engine.dgp import VirtualWorldConfig, generate
+from causal_lab.theory_engine.catalogue import CATALOGUE, build
+from causal_lab.theory_engine.finite_games import matrix_catalogue
+from causal_lab.theory_engine.vector_catalogue import VECTOR_CATALOGUE, build_vector
+from causal_lab.utils import reproducibility
+from causal_lab.utils.real_data import load_card_krueger
+from causal_lab.utils.references import (BIBTEX_HEADER, METHOD_REFERENCES, REFERENCES, cite, keys_of, reference_list,
                               to_bibtex)
 
 APP_DIR = Path(__file__).resolve().parent.parent

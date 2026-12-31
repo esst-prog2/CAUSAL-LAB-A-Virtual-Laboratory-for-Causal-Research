@@ -41,9 +41,9 @@ from dataclasses import dataclass, field
 import numpy as np
 from scipy.optimize import linprog, minimize
 
-from theory_engine.finite_games import BimatrixGame, _gain
-from theory_engine.game import PENALTY, Equilibrium, Game, SolveResult, _NumericGame
-from utils.i18n import Msg
+from causal_lab.theory_engine.finite_games import BimatrixGame, _gain
+from causal_lab.theory_engine.game import PENALTY, Equilibrium, Game, SolveResult, _NumericGame
+from causal_lab.utils.i18n import Msg
 
 GAP_METHOD = "Nikaido-Isoda gap minimisation"
 GAP_GRID = 24                    # grid points of each inner maximum while minimising

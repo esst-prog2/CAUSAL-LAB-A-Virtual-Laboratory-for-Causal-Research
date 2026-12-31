@@ -40,8 +40,8 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from estimators.late_tests import kitagawa_test
-from utils.i18n import LocalizedError
+from causal_lab.estimators.late_tests import kitagawa_test
+from causal_lab.utils.i18n import LocalizedError
 
 BINS = 10
 

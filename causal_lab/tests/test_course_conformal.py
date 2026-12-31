@@ -12,9 +12,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
-from estimators.conformal import (
+from causal_lab.estimators.conformal import (
     PERMUTATIONS,
     _simplex_ls,
     conformal,
@@ -25,8 +25,8 @@ from estimators.conformal import (
     statistic,
     null_test,
 )
-from simulation_engine import method_worlds as mw
-from utils.i18n import LocalizedError
+from causal_lab.simulation_engine import method_worlds as mw
+from causal_lab.utils.i18n import LocalizedError
 
 
 def _twfe(seed, t=30, t0=20, j=10, effect=0.0, noise=1.0):

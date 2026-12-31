@@ -2,13 +2,13 @@
 import sys
 from dataclasses import replace
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import numpy as np
 
-from estimators.registry import WORLDS, run_method, virtual_options
-from simulation_engine.method_monte_carlo import run_method_monte_carlo
-from utils.i18n import LocalizedError
+from causal_lab.estimators.registry import WORLDS, run_method, virtual_options
+from causal_lab.simulation_engine.method_monte_carlo import run_method_monte_carlo
+from causal_lab.utils.i18n import LocalizedError
 
 
 def _raises_key(key, fn, *args, **kwargs):

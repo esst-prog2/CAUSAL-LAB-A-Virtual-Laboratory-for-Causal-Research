@@ -11,15 +11,15 @@ from typing import Callable
 
 import pandas as pd
 
-from estimators.common import MethodResult
-from estimators.dml import estimate_dml
-from estimators.its import estimate_its
-from estimators.iv import estimate_iv
-from estimators.matching import estimate_matching
-from estimators.rct import estimate_rct
-from estimators.rdd import APP_INFERENCE, estimate_rdd
-from estimators.synthetic_control import estimate_synthetic_control
-from simulation_engine import method_worlds as mw
+from causal_lab.estimators.common import MethodResult
+from causal_lab.estimators.dml import estimate_dml
+from causal_lab.estimators.its import estimate_its
+from causal_lab.estimators.iv import estimate_iv
+from causal_lab.estimators.matching import estimate_matching
+from causal_lab.estimators.rct import estimate_rct
+from causal_lab.estimators.rdd import APP_INFERENCE, estimate_rdd
+from causal_lab.estimators.synthetic_control import estimate_synthetic_control
+from causal_lab.simulation_engine import method_worlds as mw
 
 METHOD_KEYS = ("rct", "matching", "iv", "rdd", "synthetic_control", "dml", "its")
 

@@ -1,9 +1,9 @@
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
-from estimators.matching import estimate_matching
-from simulation_engine.method_worlds import MatchingWorldConfig, matching_world
+from causal_lab.estimators.matching import estimate_matching
+from causal_lab.simulation_engine.method_worlds import MatchingWorldConfig, matching_world
 
 
 def test_matching_and_ipw_recover_att_naive_is_biased():
@@ -41,7 +41,7 @@ def test_matching_requires_covariates():
 
 def test_matching_standard_error_is_calibrated():
     import numpy as np
-    import estimators.matching as matching
+    import causal_lab.estimators.matching as matching
     saved, matching.N_BOOTSTRAP = matching.N_BOOTSTRAP, 2        # IPW bootstrap not under test here
     try:
         errors, ses = [], []

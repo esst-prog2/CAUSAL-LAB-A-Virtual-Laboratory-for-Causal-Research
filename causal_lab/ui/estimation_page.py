@@ -13,11 +13,11 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from theory_engine.estimation import LEVEL, fit_logit_qre, gmm_first_order_conditions
-from theory_engine.finite_games import BimatrixGame
-from theory_engine.game import Game
-from ui.page_text import F, R, error_text, references_caption
-from utils.i18n import LocalizedError
+from causal_lab.theory_engine.estimation import LEVEL, fit_logit_qre, gmm_first_order_conditions
+from causal_lab.theory_engine.finite_games import BimatrixGame
+from causal_lab.theory_engine.game import Game
+from causal_lab.ui.page_text import F, R, error_text, references_caption
+from causal_lab.utils.i18n import LocalizedError
 
 
 def _fmt(value: float | None, digits: int = 4) -> str:
@@ -30,7 +30,7 @@ def _fmt(value: float | None, digits: int = 4) -> str:
 # Logit QRE by maximum likelihood (matrix games)
 # --------------------------------------------------------------------------
 def _counts_from_data(game: BimatrixGame, L) -> tuple[np.ndarray, np.ndarray] | None:
-    from ui.theory_page import _data_sources
+    from causal_lab.ui.theory_page import _data_sources
     sources = _data_sources(L)
     if not sources:
         st.info(L("est.no_dataset"))
@@ -119,7 +119,7 @@ ROLES = ("fixed", "observed", "estimate")
 
 
 def render_gmm(state: dict, L) -> None:
-    from ui.theory_page import _pick_dataset
+    from causal_lab.ui.theory_page import _pick_dataset
     game: Game | None = state.get("game")
     if game is None:
         st.info(L("theory.need_model"))

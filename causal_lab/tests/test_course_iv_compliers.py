@@ -8,9 +8,9 @@ import pandas as pd
 import pytest
 import statsmodels.api as sm
 
-from estimators import iv_compliers as C
-from estimators.iv import estimate_iv
-from utils.i18n import LocalizedError
+from causal_lab.estimators import iv_compliers as C
+from causal_lab.estimators.iv import estimate_iv
+from causal_lab.utils.i18n import LocalizedError
 
 LOCALES = Path(__file__).resolve().parents[1] / "locales"
 warnings.filterwarnings("ignore")

@@ -2,15 +2,15 @@
 import sys
 from dataclasses import replace
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import numpy as np
 import pandas as pd
 import statsmodels.api as sm
 
-from estimators.registry import WORLDS, virtual_options
-from robustness_engine.method_stress import CHECKS, run_method_stress_test
-from utils.i18n import render
+from causal_lab.estimators.registry import WORLDS, virtual_options
+from causal_lab.robustness_engine.method_stress import CHECKS, run_method_stress_test
+from causal_lab.utils.i18n import render
 
 
 def _report(method, **change):

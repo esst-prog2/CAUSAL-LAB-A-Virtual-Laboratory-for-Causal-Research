@@ -1,8 +1,8 @@
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
-from simulation_engine.dgp import VirtualWorldConfig, generate
+from causal_lab.simulation_engine.dgp import VirtualWorldConfig, generate
 
 
 def test_generate_shape():

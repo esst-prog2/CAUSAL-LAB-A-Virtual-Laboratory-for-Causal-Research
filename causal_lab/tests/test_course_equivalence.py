@@ -8,14 +8,14 @@ at most 5% of the time.
 """
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import numpy as np
 import pytest
 from scipy import stats
 
-from estimators.event_study import equivalence_bound, estimate_event_study
-from simulation_engine.dgp import VirtualWorldConfig, generate
+from causal_lab.estimators.event_study import equivalence_bound, estimate_event_study
+from causal_lab.simulation_engine.dgp import VirtualWorldConfig, generate
 
 
 def test_the_bound_by_hand():
@@ -43,7 +43,7 @@ def test_the_event_study_reports_the_bound_of_its_own_coefficients():
 
 def test_the_did_page_shows_it():
     from streamlit.testing.v1 import AppTest
-    from utils.i18n import t
+    from causal_lab.utils.i18n import t
     at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=300).run()
     at.sidebar.radio(key="page").set_value("virtual_lab").run()
     next(b for b in at.button if b.label == t("virtual.generate", "en")).click().run()

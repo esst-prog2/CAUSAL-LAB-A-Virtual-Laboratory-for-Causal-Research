@@ -67,10 +67,10 @@ Only explicit wording makes a question non-causal: a failed pattern is not a fin
 ### From the command line
 
 ```bash
-cd causal_lab
+# from the repository root, or anywhere once the package is installed (section 6)
 python -c "
-from causal_engine.diagnosis import ResearchDesignInput, diagnose
-from causal_engine.recommendation import recommend, recommended
+from causal_lab.causal_engine.diagnosis import ResearchDesignInput, diagnose
+from causal_lab.causal_engine.recommendation import recommend, recommended
 d = ResearchDesignInput(research_question='Does Medicare eligibility at age 65 change health care use?',
                         assignment_mechanism='threshold', data_structure='cross_section',
                         has_pre_treatment_periods=False, n_pre_periods=0)
@@ -495,6 +495,24 @@ source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 streamlit run app.py             # opens http://localhost:8501
 ```
+
+**As a Python library.** The estimators, simulated worlds, checks and theory models can be used from your own scripts, without the interface. Install the package from GitHub (`pyproject.toml`; the dependencies are those of `requirements.txt` without Streamlit, which only the interface needs):
+
+```bash
+pip install "git+https://github.com/esst-prog2/CAUSAL-LAB-A-Virtual-Laboratory-for-Causal-Research"           # library
+pip install "causal-lab[app] @ git+https://github.com/esst-prog2/CAUSAL-LAB-A-Virtual-Laboratory-for-Causal-Research"  # with Streamlit
+```
+
+```python
+from causal_lab.simulation_engine.dgp import VirtualWorldConfig, generate
+from causal_lab.estimators.did import estimate_did
+
+df, truth = generate(VirtualWorldConfig(seed=1))     # a world whose effect is known
+res = estimate_did(df)                               # TWFE DiD, SEs clustered by unit
+print(res.att, res.se, res.ci_low, res.ci_high, truth["true_att"])
+```
+
+Your own data work the same way: `estimate_did(my_df, outcome_col=..., treatment_col=..., unit_col=..., time_col=..., cluster_col=...)`. Every module imports the others as `causal_lab.…`; `tests/test_package.py` checks this, that the library imports without Streamlit, and that the version and dependencies agree with `requirements.txt`.
 
 `causal_lab/.streamlit/config.toml` makes the server listen on this machine only and turns off Streamlit's usage statistics, as the app promises ("Your data remain local"; "no data is sent anywhere"). To share the app on a network on purpose: `streamlit run app.py --server.address 0.0.0.0`.
 

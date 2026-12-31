@@ -16,11 +16,11 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from estimators.dag import coefficients, covariance, make_dag, parse_dag, satisfies_backdoor, simulate, total_effect
-from estimators.do_calculus import (
+from causal_lab.estimators.dag import coefficients, covariance, make_dag, parse_dag, satisfies_backdoor, simulate, total_effect
+from causal_lab.estimators.do_calculus import (
     CATALOGUE,
     analyse,
     backdoor_derivation,
@@ -35,7 +35,7 @@ from estimators.do_calculus import (
     satisfies_frontdoor_by_paths,
 )
 from test_course_dag import _random_dags
-from utils.i18n import LocalizedError
+from causal_lab.utils.i18n import LocalizedError
 
 
 def _regression(g, b, cut, y, regressors):
@@ -230,7 +230,7 @@ def test_errors():
 
 def test_locale_keys_and_references():
     import json
-    from utils.references import METHOD_REFERENCES
+    from causal_lab.utils.references import METHOD_REFERENCES
     root = Path(__file__).resolve().parent.parent
     en = json.loads((root / "locales" / "en.json").read_text(encoding="utf-8"))
     fr = json.loads((root / "locales" / "fr.json").read_text(encoding="utf-8"))

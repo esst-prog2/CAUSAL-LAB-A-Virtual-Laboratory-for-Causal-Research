@@ -48,8 +48,8 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from estimators.common import Z_95
-from utils.i18n import LocalizedError
+from causal_lab.estimators.common import Z_95
+from causal_lab.utils.i18n import LocalizedError
 
 SHAPES = ("linear", "inverted_u", "confounded", "simonsohn")
 BANDWIDTH_GRID = (0.1, 0.15, 0.2, 0.3, 0.4, 0.6, 0.8, 1.0, 1.5, 2.0)   # multiples of sd(W)

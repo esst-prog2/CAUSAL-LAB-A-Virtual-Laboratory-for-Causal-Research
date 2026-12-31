@@ -16,9 +16,9 @@ import pandas as pd
 import pytest
 import statsmodels.api as sm
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
-from estimators.dag import (
+from causal_lab.estimators.dag import (
     CATALOGUE,
     adjustment_sets,
     analyse,
@@ -41,7 +41,7 @@ from estimators.dag import (
     to_dot,
     total_effect,
 )
-from utils.i18n import LocalizedError
+from causal_lab.utils.i18n import LocalizedError
 
 
 def _random_dags(count, seed=1, k=7, p=0.35):

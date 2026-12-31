@@ -18,10 +18,10 @@ relies on the spike script, because it needs 1000 more simulated worlds.
 import sys
 import warnings
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
-from robustness_engine.stress_test import NO_WARNING, run_stress_test
-from simulation_engine.dgp import VirtualWorldConfig, generate
+from causal_lab.robustness_engine.stress_test import NO_WARNING, run_stress_test
+from causal_lab.simulation_engine.dgp import VirtualWorldConfig, generate
 
 N_WORLDS = 200              # "Measured over 200 seeded replications" (spec)
 MAX_FALSE_ALARM = 0.20      # spec bound per check

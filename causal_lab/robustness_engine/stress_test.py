@@ -28,10 +28,10 @@ import pandas as pd
 import statsmodels.formula.api as smf
 from scipy import sparse, stats
 
-from estimators.did import (_nested_factor, nested_fe_factor, twfe_cluster_block, twfe_residuals,
+from causal_lab.estimators.did import (_nested_factor, nested_fe_factor, twfe_cluster_block, twfe_residuals,
                            two_way_within as _two_way_within)
-from robustness_engine.neighbourhood import adjacent_control_ids
-from utils.i18n import Msg
+from causal_lab.robustness_engine.neighbourhood import adjacent_control_ids
+from causal_lab.utils.i18n import Msg
 
 PASS, WARNING, NOT_APPLICABLE = "PASS", "WARNING", "N/A"
 # What the checks say about the identifying assumption, taken together.

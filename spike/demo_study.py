@@ -26,9 +26,9 @@ from datetime import datetime, timezone
 from importlib import metadata
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "causal_lab"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from simulation_engine.demo_study import (LEVELS, RESULTS_FILE, SEED_BASE, THREATS, Replication,  # noqa: E402
+from causal_lab.simulation_engine.demo_study import (LEVELS, RESULTS_FILE, SEED_BASE, THREATS, Replication,  # noqa: E402
                                           load_study, run_level, save_study, summarize)
 
 

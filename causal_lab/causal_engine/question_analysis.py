@@ -37,9 +37,9 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field, replace
 
-from causal_engine.question_reading import (AMBIGUOUS, CAUSAL, DESCRIPTIVE, PREDICTIVE, THRESHOLD_ASSIGNMENT,
+from causal_lab.causal_engine.question_reading import (AMBIGUOUS, CAUSAL, DESCRIPTIVE, PREDICTIVE, THRESHOLD_ASSIGNMENT,
                                              THRESHOLD_UNCLEAR, clean, is_clear_phrase, read_question, threshold_kind)
-from utils.i18n import Msg
+from causal_lab.utils.i18n import Msg
 
 STATED, INFERRED, UNCERTAIN, UNKNOWN = "stated", "inferred", "uncertain", "unknown"
 # The methods that estimate each estimand the analysis can infer: a method outside the
@@ -146,7 +146,7 @@ def _domain(text: str) -> str:
 
 def form_is_default(design) -> bool:
     """No answer of the form has been given or confirmed: it says nothing about the study."""
-    from causal_engine.diagnosis import ResearchDesignInput
+    from causal_lab.causal_engine.diagnosis import ResearchDesignInput
     if design.answers_confirmed:
         return False
     return replace(design, research_question="", causal_confirmed=False) == ResearchDesignInput()

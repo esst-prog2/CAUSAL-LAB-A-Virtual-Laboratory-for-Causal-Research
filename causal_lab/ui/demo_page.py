@@ -22,15 +22,15 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from estimators.did import estimate_did
-from robustness_engine.stress_test import _check_parallel_trends
-from simulation_engine.demo_study import (CARD_KRUEGER_TABLE3, LEVELS, MAX_BIAS_SHARE, MIN_COVERAGE,
+from causal_lab.estimators.did import estimate_did
+from causal_lab.robustness_engine.stress_test import _check_parallel_trends
+from causal_lab.simulation_engine.demo_study import (CARD_KRUEGER_TABLE3, LEVELS, MAX_BIAS_SHARE, MIN_COVERAGE,
                                           SUPPLEMENT_FILE, design, largest_acceptable, load_study,
                                           replicate_card_krueger, run_level, same, summarize)
-from simulation_engine.dgp import generate
-from ui import style
-from ui.page_text import F, lang, references_caption
-from utils.real_data import load_card_krueger
+from causal_lab.simulation_engine.dgp import generate
+from causal_lab.ui import style
+from causal_lab.ui.page_text import F, lang, references_caption
+from causal_lab.utils.real_data import load_card_krueger
 
 ONE_WORLD = 42                    # the seed of the single-world illustration (README section 1)
 LIVE_CHOICES = (20, 50, 100)     # worlds to re-run live; about 1 s each on the free hosting tier

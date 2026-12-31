@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from utils.i18n import DEFAULT_LANGUAGE, t
+from causal_lab.utils.i18n import DEFAULT_LANGUAGE, t
 
 
 @dataclass

@@ -20,9 +20,9 @@ from dataclasses import dataclass
 
 import pandas as pd
 
-from estimators.did import estimate_did
-from robustness_engine.neighbourhood import adjacent_control_ids
-from utils.i18n import LocalizedError, Msg
+from causal_lab.estimators.did import estimate_did
+from causal_lab.robustness_engine.neighbourhood import adjacent_control_ids
+from causal_lab.utils.i18n import LocalizedError, Msg
 
 
 @dataclass

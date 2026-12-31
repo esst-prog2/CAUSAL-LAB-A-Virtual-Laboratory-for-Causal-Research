@@ -35,8 +35,8 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from simulation_engine.dgp import VirtualWorldConfig
-from utils.i18n import LocalizedError
+from causal_lab.simulation_engine.dgp import VirtualWorldConfig
+from causal_lab.utils.i18n import LocalizedError
 
 CURVES = ("control", "treated", "counterfactual")
 

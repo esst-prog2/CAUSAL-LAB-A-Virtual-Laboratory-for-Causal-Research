@@ -37,7 +37,7 @@ import numpy as np
 import pandas as pd
 from scipy import sparse, stats
 
-from utils.i18n import LocalizedError, Msg
+from causal_lab.utils.i18n import LocalizedError, Msg
 
 # Below these, clustered inference is unreliable; the result says so, and
 # adds a wild cluster bootstrap p-value.

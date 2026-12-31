@@ -18,20 +18,20 @@ import json
 import sys
 import warnings
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent / "external_reference"))
 
 import numpy as np
 
 from make_reference import load
 
-from estimators.dml import estimate_dml
-from estimators.iv import estimate_iv
-from estimators.matching import estimate_matching
-from estimators.rct import estimate_rct
-from estimators.rdd import estimate_rdd, ik_bandwidth
-from estimators.staggered_did import estimate_staggered_did
-from estimators.synthetic_control import estimate_synthetic_control
+from causal_lab.estimators.dml import estimate_dml
+from causal_lab.estimators.iv import estimate_iv
+from causal_lab.estimators.matching import estimate_matching
+from causal_lab.estimators.rct import estimate_rct
+from causal_lab.estimators.rdd import estimate_rdd, ik_bandwidth
+from causal_lab.estimators.staggered_did import estimate_staggered_did
+from causal_lab.estimators.synthetic_control import estimate_synthetic_control
 
 EXPECTED = json.loads((Path(__file__).resolve().parent / "external_reference" / "expected.json")
                       .read_text(encoding="utf-8"))

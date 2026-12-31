@@ -35,7 +35,7 @@ from __future__ import annotations
 import numpy as np
 from scipy import optimize, stats
 
-from utils.i18n import LocalizedError
+from causal_lab.utils.i18n import LocalizedError
 
 BOUNDS_DRAWS = 999
 BOUNDS_SEED = 0

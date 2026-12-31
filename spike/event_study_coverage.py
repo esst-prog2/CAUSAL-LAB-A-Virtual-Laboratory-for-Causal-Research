@@ -14,11 +14,11 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "causal_lab"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from estimators.event_study import estimate_event_study  # noqa: E402
-from simulation_engine.demo_study import SEED_BASE, design  # noqa: E402
-from simulation_engine.dgp import generate  # noqa: E402
+from causal_lab.estimators.event_study import estimate_event_study  # noqa: E402
+from causal_lab.simulation_engine.demo_study import SEED_BASE, design  # noqa: E402
+from causal_lab.simulation_engine.dgp import generate  # noqa: E402
 
 N = 300
 hits: dict[int, list[bool]] = {}

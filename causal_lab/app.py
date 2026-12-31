@@ -20,57 +20,59 @@ import sys
 from dataclasses import replace
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+# `streamlit run causal_lab/app.py` puts only causal_lab/ on the path; the
+# modules are imported as the causal_lab package, so add the repository root.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from causal_engine.diagnosis import DiagnosisResult, ResearchDesignInput, diagnose
-from causal_engine.question_analysis import ESTIMAND_METHODS, STATED, analyze, form_is_default
-from causal_engine.recommendation import (NEEDS_INFO, NOT_SUPPORTED, MethodAssessment, recommend,
+from causal_lab.causal_engine.diagnosis import DiagnosisResult, ResearchDesignInput, diagnose
+from causal_lab.causal_engine.question_analysis import ESTIMAND_METHODS, STATED, analyze, form_is_default
+from causal_lab.causal_engine.recommendation import (NEEDS_INFO, NOT_SUPPORTED, MethodAssessment, recommend,
                                           recommended)
-from code_generator.generator import CodeGenParams, generate_all
-from estimators.did import estimate_did
-from estimators.event_study import estimate_event_study
-from estimators.honest_did import breakdown_m, sensitivity
-from estimators.bacon import bacon_decomposition
-from estimators import bacon_att as batt
-from estimators.conditional_did import conditional_did, time_invariant_covariates
-from estimators.triple_diff import triple_difference
-from estimators import did_bracketing as brk
-from estimators import did_continuous as cdd
-from estimators import did_power as dpow
-from estimators import did_lp_etwfe as lpe
-from estimators import pooled_sc as psc
-from estimators import matched_did as mdid
-from estimators.conditional_did import time_invariant_covariates as _tic
-from estimators.factor_models import factor_row, factor_staggered
-from estimators.imputation_did import did_m, imputation_did
-from simulation_engine.method_worlds import DDDWorldConfig, ddd_world
-from estimators.staggered_did import SMALL_COHORT, estimate_staggered_did
-from estimators.sun_abraham import estimate_sun_abraham
-from report_engine.builder import build_report
-from report_engine.render import FORMATS, render_report, to_markdown
-from robustness_engine.robustness import run_robustness_battery
-from robustness_engine.stress_test import run_stress_test
-from simulation_engine.dgp import THREAT_LEVEL_FIELDS, VirtualWorldConfig, generate
-from simulation_engine.drawn_world import PRESETS, Drawing, expected_did, generate_drawn, preset_drawing
-from simulation_engine.monte_carlo import run_monte_carlo
-from ui.data_sources_page import render as render_data_sources_page
-from ui.draw_trends import draw_trends
-from ui.demo_page import pretest_headline, render as render_demo_page
-from ui.methods_page import estimates_frame, render as render_methods_page
-from estimators.common import Z_95, estimate_row
-from ui import question_panel, style
-from ui.page_text import F, R, error_text, references_caption
-from ui.theory_page import render as render_theory_page
-from ui.guide_page import render as render_guide_page
-from utils.i18n import LocalizedError, Msg, t, tf
-from utils.project_file import EXTENSION, apply_project, load_project, project_file_name, save_project
-from utils import deployment, reproducibility, session_data
-from utils.real_data import load_card_krueger
-from utils.validation import (INDICATOR_COLUMNS, REQUIRED_COLUMNS, drop_incomplete_rows, invalid_required_columns,
+from causal_lab.code_generator.generator import CodeGenParams, generate_all
+from causal_lab.estimators.did import estimate_did
+from causal_lab.estimators.event_study import estimate_event_study
+from causal_lab.estimators.honest_did import breakdown_m, sensitivity
+from causal_lab.estimators.bacon import bacon_decomposition
+from causal_lab.estimators import bacon_att as batt
+from causal_lab.estimators.conditional_did import conditional_did, time_invariant_covariates
+from causal_lab.estimators.triple_diff import triple_difference
+from causal_lab.estimators import did_bracketing as brk
+from causal_lab.estimators import did_continuous as cdd
+from causal_lab.estimators import did_power as dpow
+from causal_lab.estimators import did_lp_etwfe as lpe
+from causal_lab.estimators import pooled_sc as psc
+from causal_lab.estimators import matched_did as mdid
+from causal_lab.estimators.conditional_did import time_invariant_covariates as _tic
+from causal_lab.estimators.factor_models import factor_row, factor_staggered
+from causal_lab.estimators.imputation_did import did_m, imputation_did
+from causal_lab.simulation_engine.method_worlds import DDDWorldConfig, ddd_world
+from causal_lab.estimators.staggered_did import SMALL_COHORT, estimate_staggered_did
+from causal_lab.estimators.sun_abraham import estimate_sun_abraham
+from causal_lab.report_engine.builder import build_report
+from causal_lab.report_engine.render import FORMATS, render_report, to_markdown
+from causal_lab.robustness_engine.robustness import run_robustness_battery
+from causal_lab.robustness_engine.stress_test import run_stress_test
+from causal_lab.simulation_engine.dgp import THREAT_LEVEL_FIELDS, VirtualWorldConfig, generate
+from causal_lab.simulation_engine.drawn_world import PRESETS, Drawing, expected_did, generate_drawn, preset_drawing
+from causal_lab.simulation_engine.monte_carlo import run_monte_carlo
+from causal_lab.ui.data_sources_page import render as render_data_sources_page
+from causal_lab.ui.draw_trends import draw_trends
+from causal_lab.ui.demo_page import pretest_headline, render as render_demo_page
+from causal_lab.ui.methods_page import estimates_frame, render as render_methods_page
+from causal_lab.estimators.common import Z_95, estimate_row
+from causal_lab.ui import question_panel, style
+from causal_lab.ui.page_text import F, R, error_text, references_caption
+from causal_lab.ui.theory_page import render as render_theory_page
+from causal_lab.ui.guide_page import render as render_guide_page
+from causal_lab.utils.i18n import LocalizedError, Msg, t, tf
+from causal_lab.utils.project_file import EXTENSION, apply_project, load_project, project_file_name, save_project
+from causal_lab.utils import deployment, reproducibility, session_data
+from causal_lab.utils.real_data import load_card_krueger
+from causal_lab.utils.validation import (INDICATOR_COLUMNS, REQUIRED_COLUMNS, drop_incomplete_rows, invalid_required_columns,
                               missing_required_columns)
 
 st.set_page_config(page_title="CAUSAL LAB", page_icon="🔬", layout="wide")

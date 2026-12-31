@@ -18,12 +18,12 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "causal_lab"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from estimators.did import estimate_did  # noqa: E402
-from estimators.honest_did import _max_bias, _second_difference_basis, flci, problem_from_panel  # noqa: E402
-from simulation_engine.demo_study import SEED_BASE, design  # noqa: E402
-from simulation_engine.dgp import generate  # noqa: E402
+from causal_lab.estimators.did import estimate_did  # noqa: E402
+from causal_lab.estimators.honest_did import _max_bias, _second_difference_basis, flci, problem_from_panel  # noqa: E402
+from causal_lab.simulation_engine.demo_study import SEED_BASE, design  # noqa: E402
+from causal_lab.simulation_engine.dgp import generate  # noqa: E402
 
 def worst_case_coverage(n_draws: int = 100_000) -> None:
     cfg = replace(design("differential_trend", "none"), seed=SEED_BASE)

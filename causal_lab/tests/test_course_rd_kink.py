@@ -12,11 +12,11 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
-from estimators.rd_kink import estimate_kink, mserd_bandwidth
-from estimators.rdd import rd_fit
-from simulation_engine.method_worlds import KinkWorldConfig, kink_world
+from causal_lab.estimators.rd_kink import estimate_kink, mserd_bandwidth
+from causal_lab.estimators.rdd import rd_fit
+from causal_lab.simulation_engine.method_worlds import KinkWorldConfig, kink_world
 
 DATA = Path(__file__).resolve().parent / "data" / "kink_reference.csv"
 

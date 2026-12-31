@@ -26,16 +26,16 @@ import plotly.graph_objects as go
 import sympy as sp
 import streamlit as st
 
-from theory_engine.calibration import (STATISTICS, CalibrationError, ParameterSource, calibrate,
+from causal_lab.theory_engine.calibration import (STATISTICS, CalibrationError, ParameterSource, calibrate,
                                        default_scope, detect_structure, solve_by_scope)
-from theory_engine.catalogue import CATALOGUE, build
-from theory_engine.game import (Equilibrium, Game, best_responses, build_custom_game, first_order_conditions,
+from causal_lab.theory_engine.catalogue import CATALOGUE, build
+from causal_lab.theory_engine.game import (Equilibrium, Game, best_responses, build_custom_game, first_order_conditions,
                                 solve_equilibrium)
-from theory_engine.optimization import GAP_METHOD, solve_by_gap_minimisation
-from theory_engine.predictions import compare_with_estimate, delta_from_data, predict_shift
-from ui.page_text import F, R, error_text
-from utils.i18n import LocalizedError
-from utils.references import cite
+from causal_lab.theory_engine.optimization import GAP_METHOD, solve_by_gap_minimisation
+from causal_lab.theory_engine.predictions import compare_with_estimate, delta_from_data, predict_shift
+from causal_lab.ui.page_text import F, R, error_text
+from causal_lab.utils.i18n import LocalizedError
+from causal_lab.utils.references import cite
 
 VERDICT_STYLE = {"consistent": st.success, "magnitude differs": st.warning, "sign contradicts": st.error}
 VERDICT_KEY = {"consistent": "consistent", "magnitude differs": "magnitude", "sign contradicts": "sign"}
@@ -555,15 +555,15 @@ def render(L) -> None:
                     format_func=lambda k: L(f"theory.kind.{k}"),
                     on_change=lambda: st.session_state.update(theory_kind=st.session_state["th_kind"]))
     if kind == "matrix":
-        from ui.matrix_game_page import render as render_matrix
+        from causal_lab.ui.matrix_game_page import render as render_matrix
         render_matrix(L)
         return
     if kind == "multidim":
-        from ui.multidim_page import render as render_multidim
+        from causal_lab.ui.multidim_page import render as render_multidim
         render_multidim(L)
         return
     if kind in ("stackelberg", "bargaining"):
-        from ui import sequential_page
+        from causal_lab.ui import sequential_page
         (sequential_page.render_stackelberg if kind == "stackelberg" else sequential_page.render_bargaining)(L)
         return
     state = _state()
@@ -576,5 +576,5 @@ def render(L) -> None:
     with tab3:
         _predictions_step(state, L)
     with tab4:
-        from ui.estimation_page import render_gmm
+        from causal_lab.ui.estimation_page import render_gmm
         render_gmm(state, L)

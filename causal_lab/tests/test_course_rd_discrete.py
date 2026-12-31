@@ -6,9 +6,9 @@ import numpy as np
 import pytest
 from scipy import stats
 
-from estimators import rd_discrete as R
-from estimators.rdd import rd_fit
-from utils.i18n import LocalizedError
+from causal_lab.estimators import rd_discrete as R
+from causal_lab.estimators.rdd import rd_fit
+from causal_lab.utils.i18n import LocalizedError
 
 LOCALES = Path(__file__).resolve().parents[1] / "locales"
 
