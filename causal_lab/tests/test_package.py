@@ -18,7 +18,7 @@ from causal_lab.utils import reproducibility
 PKG = Path(__file__).resolve().parent.parent
 REPO = PKG.parent
 SUBPACKAGES = sorted(p.name for p in PKG.iterdir() if (p / "__init__.py").is_file())
-TOP_LEVEL = re.compile(rf"^[ \t]*(?:from|import)[ \t]+({'|'.join(SUBPACKAGES)})\b", re.M)
+TOP_LEVEL = re.compile(rf"^[ \t]*(?:from|import)[ \t]+({'|'.join(SUBPACKAGES + ['tests'])})\b", re.M)
 PYPROJECT = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))
 
 

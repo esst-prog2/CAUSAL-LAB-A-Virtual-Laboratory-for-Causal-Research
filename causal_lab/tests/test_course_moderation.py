@@ -116,7 +116,7 @@ def test_a_large_dataset_waits_for_a_toggle():
     """Regression (UI stress test, 2026-12-20): the kernel estimator's
     cross-validation is quadratic in n and ran on every page load; above
     MOD_AUTO_N units it now runs only when asked."""
-    from tests.test_methods_page_tools import _app_with_result
+    from test_methods_page_tools import _app_with_result
     from causal_lab.ui.methods_page import MOD_AUTO_N
     at = _app_with_result("rct", n=MOD_AUTO_N + 500)
     toggle = at.toggle(key="mod_large")
