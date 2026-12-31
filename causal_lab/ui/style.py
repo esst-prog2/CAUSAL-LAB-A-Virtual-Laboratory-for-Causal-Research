@@ -30,7 +30,7 @@ NAV_SECTIONS = (
 # One icon per page, from the Material Symbols set bundled with Streamlit: in the
 # sidebar, and on the buttons that lead to the page.
 PAGE_ICONS = {
-    "dashboard": ":material/home:", "demo": ":material/school:",
+    "dashboard": ":material/home:", "demo": ":material/school:", "replications": ":material/fact_check:",
     "research_question": ":material/edit_note:", "diagnosis": ":material/troubleshoot:",
     "recommendation": ":material/recommend:", "method_guide": ":material/menu_book:", "virtual_lab": ":material/science:",
     "data_sources": ":material/public:", "estimation": ":material/query_stats:",

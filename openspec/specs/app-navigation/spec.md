@@ -26,7 +26,7 @@ The system SHALL identify pages by a language-independent id, so switching the l
 
 ### Requirement: Sidebar pages are grouped by workflow step
 The system SHALL show the sidebar pages in six sections, in workflow order:
-- Start: Dashboard, Guided Demo;
+- Start: Dashboard, Guided Demo, Replications;
 - Research design: Research Question, Causal Diagnosis, Method Recommendation;
 - Data: Virtual Lab, External Data;
 - Analysis: Estimation, Causal Methods, Theoretical Model;

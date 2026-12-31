@@ -62,6 +62,7 @@ from causal_lab.simulation_engine.monte_carlo import run_monte_carlo
 from causal_lab.ui.data_sources_page import render as render_data_sources_page
 from causal_lab.ui.draw_trends import draw_trends
 from causal_lab.ui.demo_page import pretest_headline, render as render_demo_page
+from causal_lab.ui.replications_page import render as render_replications_page
 from causal_lab.ui.methods_page import estimates_frame, render as render_methods_page
 from causal_lab.estimators.common import Z_95, estimate_row
 from causal_lab.ui import question_panel, style
@@ -110,7 +111,7 @@ if "connectors_enabled" not in st.session_state:
 lang = st.session_state.lang
 
 PAGES = [
-    "dashboard", "demo", "research_question", "diagnosis", "recommendation", "method_guide",
+    "dashboard", "demo", "replications", "research_question", "diagnosis", "recommendation", "method_guide",
     "virtual_lab", "data_sources", "estimation", "methods", "theory", "break_my_design",
     "robustness", "code", "report", "settings",
 ]
@@ -1501,6 +1502,12 @@ elif page == "estimation":
 # --------------------------------------------------------------------------
 elif page == "demo":
     render_demo_page(L)
+
+# --------------------------------------------------------------------------
+# REPLICATIONS (Card & Krueger 1994, Dehejia & Wahba 1999, Abadie et al. 2010)
+# --------------------------------------------------------------------------
+elif page == "replications":
+    render_replications_page(L)
 
 # --------------------------------------------------------------------------
 # CAUSAL METHODS (RCT, Matching, IV, RDD, Synthetic Control, DML)

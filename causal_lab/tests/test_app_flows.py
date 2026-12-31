@@ -184,7 +184,7 @@ def test_dashboard_progress_cards_follow_the_workflow():
 def test_every_page_is_titled_with_its_sidebar_name():
     # Impeccable critique 2026-10-31: "Virtual Lab" opened a page titled "Virtual World".
     at = _run_app()
-    for page in ("demo", "research_question", "diagnosis", "recommendation", "virtual_lab", "data_sources",
+    for page in ("demo", "replications", "research_question", "diagnosis", "recommendation", "virtual_lab", "data_sources",
                  "estimation", "methods", "theory", "break_my_design", "robustness", "code", "report", "settings"):
         _goto(at, page)
         assert at.title[0].value == t(f"nav.{page}", "en"), page

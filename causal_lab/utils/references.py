@@ -88,6 +88,12 @@ _ENTRIES = [
     _a("card_krueger_1994", ["Card, D.", "Krueger, A. B."], 1994,
        "Minimum wages and employment: A case study of the fast-food industry in New Jersey and Pennsylvania",
        "American Economic Review", 84, 4, "772–793", url="https://www.jstor.org/stable/2118030"),
+    _a("lalonde_1986", ["LaLonde, R. J."], 1986,
+       "Evaluating the econometric evaluations of training programs with experimental data",
+       "American Economic Review", 76, 4, "604–620", url="https://www.jstor.org/stable/1806062"),
+    _a("dehejia_wahba_1999", ["Dehejia, R. H.", "Wahba, S."], 1999,
+       "Causal effects in nonexperimental studies: Reevaluating the evaluation of training programs",
+       "Journal of the American Statistical Association", 94, 448, "1053–1062", "10.1080/01621459.1999.10473858"),
     # ------------------------------------------------- difference-in-differences
     _b("angrist_pischke_2009", ["Angrist, J. D.", "Pischke, J.-S."], 2009,
        "Mostly harmless econometrics: An empiricist's companion", "Princeton University Press",
@@ -843,6 +849,8 @@ METHOD_REFERENCES: dict[str, tuple[str, ...]] = {
     "demo_study": ("morris_white_crowther_2019", "roth_2022", "cameron_gelbach_miller_2008",
                    "bertrand_duflo_mullainathan_2004"),
     "demo_replication": ("card_krueger_1994",),
+    "replication_lalonde": ("lalonde_1986", "dehejia_wahba_1999", "lin_2013", "hainmueller_2012"),
+    "replication_prop99": ("abadie_diamond_hainmueller_2010",),
 }
 
 

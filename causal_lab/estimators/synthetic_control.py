@@ -42,22 +42,15 @@ from causal_lab.utils.i18n import LocalizedError, Msg
 
 
 def _fit_weights(y1_pre: np.ndarray, y0_pre: np.ndarray) -> tuple[np.ndarray, bool]:
-    n_donors = y0_pre.shape[1]
+    """Simplex weights that best fit the pre-treatment outcomes: the exact
+    solution of _simplex_weights with equal weights on the periods.
 
-    def loss(w):
-        r = y1_pre - y0_pre @ w
-        return r @ r
-
-    def grad(w):
-        return -2 * y0_pre.T @ (y1_pre - y0_pre @ w)
-
-    res = minimize(loss, np.full(n_donors, 1 / n_donors), jac=grad, method="SLSQP",
-                   bounds=[(0.0, 1.0)] * n_donors,
-                   constraints=[{"type": "eq", "fun": lambda w: w.sum() - 1,
-                                 "jac": lambda w: np.ones_like(w)}],
-                   options={"maxiter": 500, "ftol": 1e-12})
-    w = np.clip(res.x, 0, None)
-    return w / w.sum(), bool(res.success)
+    This used SLSQP until 2026-12-31. On the Proposition 99 data it stopped far
+    from the optimum while reporting success (a pre-treatment MSPE of 432 for
+    Alabama's placebo, against 3.3 at the optimum) and its answer changed with
+    the scipy version, so the placebo p-value did too (Replications page)."""
+    w = _simplex_weights(y1_pre, y0_pre, np.ones(len(y1_pre)))
+    return w, bool(np.all(np.isfinite(w)))
 
 
 # With fewer predictors than donors the predictor fit has many exact solutions,
