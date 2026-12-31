@@ -16,6 +16,11 @@ SOURCE.md there) and returns it in the app's panel format:
 
 Rows whose employment is missing in a wave are dropped, so the panel is
 unbalanced exactly where the survey is.
+
+`load_nsw()` and `load_nsw_psid()` read Dehejia & Wahba's (1999) National
+Supported Work files (data/lalonde_nsw), and `load_prop99()` Abadie,
+Diamond & Hainmueller's (2010) state panel (data/prop99); see SOURCE.md in
+each folder for the source and terms of use. The files are read as stored.
 """
 from __future__ import annotations
 
@@ -23,7 +28,10 @@ from pathlib import Path
 
 import pandas as pd
 
-CARD_KRUEGER_DIR = Path(__file__).resolve().parent.parent / "data" / "card_krueger_1994"
+DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+CARD_KRUEGER_DIR = DATA_DIR / "card_krueger_1994"
+NSW_DIR = DATA_DIR / "lalonde_nsw"
+PROP99_DIR = DATA_DIR / "prop99"
 
 # (name, first column, last column) from the codebook, 1-based inclusive.
 _COLUMNS = [
@@ -54,3 +62,22 @@ def load_card_krueger(path: Path | None = None) -> pd.DataFrame:
         }))
     panel = pd.concat(waves, ignore_index=True).dropna(subset=["Y"])
     return panel.sort_values(["unit", "period"]).reset_index(drop=True)
+
+
+def load_nsw() -> pd.DataFrame:
+    """The NSW experiment, male sample with 1974 earnings: 185 treated, 260 controls."""
+    df = pd.read_stata(NSW_DIR / "nsw_dw.dta")
+    return df.astype({"treat": int}).reset_index(drop=True)
+
+
+def load_nsw_psid() -> pd.DataFrame:
+    """The 185 NSW treated men with the 2,490 PSID-1 men as the comparison group."""
+    nsw = load_nsw()
+    psid = pd.read_stata(NSW_DIR / "psid_controls.dta").astype({"treat": int})
+    return pd.concat([nsw[nsw["treat"] == 1], psid], ignore_index=True)
+
+
+def load_prop99() -> pd.DataFrame:
+    """Per capita cigarette sales and predictors, 39 states, 1970-2000."""
+    df = pd.read_stata(PROP99_DIR / "smoking.dta")  # state names are value labels
+    return df.astype({"year": int, "state": str}).reset_index(drop=True)
