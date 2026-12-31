@@ -89,7 +89,7 @@ def test_prop99_rows(prop99):
     assert statuses["mspe_nh"] == rep.AGREE
     # The synthetic control is fitted by an optimizer: pinned to the hundredth.
     for key, value in {"sc_mean": -19.51, "sc_1997": -26.26, "sc_2000": -26.60, "mspe_ca": 2.74,
-                       "mspe_median": 21.89, "mspe_nh": 3436.66}.items():
+                       "mspe_median": 4.89, "mspe_nh": 3436.60}.items():
         assert rows[key].ours == pytest.approx(value, abs=0.01), key
     assert (res["n_donors"], res["pre_years"], res["post_years"]) == (38, 19, 12)
 

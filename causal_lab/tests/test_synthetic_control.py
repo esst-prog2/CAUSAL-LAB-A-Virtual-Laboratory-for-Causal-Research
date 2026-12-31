@@ -66,6 +66,29 @@ def test_covariate_synthetic_control_matches_the_predictors():
     assert plain.details["predictors"] is None
 
 
+def test_outcome_weights_are_the_exact_optimum_on_proposition_99():
+    """Regression (Replications page, 2026-12-31): SLSQP stopped far from the
+    optimum while reporting success (Alabama's placebo: pre-treatment MSPE 432
+    against 3.3) and its answer changed with the scipy version. The weights must
+    satisfy the optimality conditions of least squares on the simplex: the
+    gradient is equal, and smallest, on every donor with a positive weight."""
+    import numpy as np
+    from causal_lab.estimators.synthetic_control import _fit_weights
+    from causal_lab.utils.real_data import load_prop99
+    wide = load_prop99().pivot(index="year", columns="state", values="cigsale").sort_index()
+    pre = (wide.index < 1989)
+    for treated in wide.columns:
+        pool = [u for u in wide.columns if u != treated]
+        y1, y0 = wide[treated].to_numpy(float)[pre], wide[pool].to_numpy(float)[pre]
+        w, ok = _fit_weights(y1, y0)
+        assert ok and abs(w.sum() - 1) < 1e-9 and (w >= 0).all()
+        grad = -2 * y0.T @ (y1 - y0 @ w)
+        scale = np.abs(grad).max() + (y1 @ y1)
+        active = w > 1e-6
+        assert grad[active].max() - grad[active].min() < 1e-4 * scale, treated
+        assert grad.min() > grad[active].min() - 1e-4 * scale, treated
+
+
 if __name__ == "__main__":
     for name, test in list(globals().items()):
         if name.startswith("test_"):

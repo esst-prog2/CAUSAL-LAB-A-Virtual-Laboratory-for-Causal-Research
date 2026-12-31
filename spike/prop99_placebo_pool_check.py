@@ -7,9 +7,10 @@ treated unit out of the placebo pools. This script refits every one of the
 as donors, and prints the median pre-1989 MSPE, New Hampshire's, and the
 permutation p-value. About 3 minutes.
 
-Result on 2026-12-31: median 21.89, New Hampshire 3436.64, p = 3/39 = 0.077
-(Missouri and Virginia above California), the same as without California in
-the pools. So the pool is not the reason the app's figures differ from the
+Result on 2026-12-31, after the outcome-only weights moved from SLSQP to the
+exact simplex solver (SLSQP had stopped far from the optimum on many placebo
+states): median 4.89, New Hampshire 3436.60, p = 3/39 = 0.077 (Missouri and
+Virginia above California), the same as without California in the pools. So the pool is not the reason the app's figures differ from the
 paper's "about 6" and 1/39; the fit is (predictors and V in the paper, all
 pre-1989 outcomes in the app).
 
