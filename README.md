@@ -542,6 +542,8 @@ Without an output name, or if the file already exists, the script stops before s
 - the seed of every random draw (each one is seeded);
 - how to cite Causal Lab.
 
+**License.** The code is under the MIT License (see `LICENSE`): anyone may use, change and share it, keeping the copyright notice. The bundled data keep the terms of their sources: the Card & Krueger (1994) files come from David Card's public replication archive (see `causal_lab/data/card_krueger_1994/SOURCE.md`), and data fetched through the DHS, WorldPop and ACLED connectors fall under those providers' terms.
+
 **Citing Causal Lab.** `CITATION.cff` gives the citation in the Citation File Format; GitHub shows it as "Cite this repository":
 
 > Barhame, T. Z. (2026). *Causal Lab: A virtual laboratory for causal research* (Version 1.0) [Computer software]. https://github.com/esst-prog2/CAUSAL-LAB-A-Virtual-Laboratory-for-Causal-Research

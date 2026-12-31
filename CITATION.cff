@@ -7,6 +7,7 @@ type: software
 title: "Causal Lab: A virtual laboratory for causal research"
 version: "1.0"
 date-released: "2026-12-26"
+license: MIT
 authors:
   - family-names: "Barhame"
     given-names: "Thierry Z."
