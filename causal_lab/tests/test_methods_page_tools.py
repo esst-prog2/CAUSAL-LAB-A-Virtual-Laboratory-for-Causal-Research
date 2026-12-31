@@ -2,11 +2,11 @@
 import sys
 from dataclasses import asdict
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 from streamlit.testing.v1 import AppTest
 
-from estimators.registry import WORLDS, run_method, virtual_options
+from causal_lab.estimators.registry import WORLDS, run_method, virtual_options
 
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
 
@@ -119,7 +119,7 @@ def _app_without_result(method: str, **change):
 
 
 def test_long_estimates_are_announced_before_they_start():
-    from ui import methods_page as mp
+    from causal_lab.ui import methods_page as mp
     slow = _app_without_result("dml", n=10000, n_covariates=50, binary_treatment=1)
     assert any("min" in w.value for w in slow.warning)
     assert not any("min" in w.value for w in _app_without_result("dml").warning)

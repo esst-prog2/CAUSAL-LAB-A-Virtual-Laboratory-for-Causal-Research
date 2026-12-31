@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 import numpy as np
 from scipy import stats
 
-from utils.i18n import LocalizedError, Msg
+from causal_lab.utils.i18n import LocalizedError, Msg
 
 Z_95 = float(stats.norm.ppf(0.975))
 

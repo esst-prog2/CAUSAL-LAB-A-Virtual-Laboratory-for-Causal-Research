@@ -31,8 +31,8 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from estimators.summary_index import icw_weights, standardize
-from utils.i18n import LocalizedError
+from causal_lab.estimators.summary_index import icw_weights, standardize
+from causal_lab.utils.i18n import LocalizedError
 
 TESTS = ("hotelling", "sur_wald", "index", "bonferroni")
 

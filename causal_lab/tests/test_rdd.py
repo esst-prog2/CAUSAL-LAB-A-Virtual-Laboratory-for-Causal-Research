@@ -1,12 +1,12 @@
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import numpy as np
 import pandas as pd
 
-from estimators.rdd import estimate_rdd
-from simulation_engine.method_worlds import RDDWorldConfig, rdd_world
+from causal_lab.estimators.rdd import estimate_rdd
+from causal_lab.simulation_engine.method_worlds import RDDWorldConfig, rdd_world
 
 
 def test_rdd_recovers_jump():
@@ -94,7 +94,7 @@ def test_robust_inference_is_centred_on_the_bias_corrected_estimate():
 def test_robust_ci_covers_when_a_wide_bandwidth_biases_the_estimate():
     # Curvature 5 with h = 0.6 chosen by hand: the conventional CI covered the true
     # effect in 69% of 300 worlds, the robust bias-corrected CI in 95% (2026-10-25).
-    from simulation_engine.method_monte_carlo import run_method_monte_carlo
+    from causal_lab.simulation_engine.method_monte_carlo import run_method_monte_carlo
     config = RDDWorldConfig(curvature=5.0)
     conventional = run_method_monte_carlo("rdd", config, n_reps=150,
                                           extra_options={"inference": "conventional", "bandwidth": 0.6})
@@ -111,7 +111,7 @@ if __name__ == "__main__":
 
 
 def test_density_test_is_cattaneo_jansson_ma_with_a_binomial_fallback():
-    from estimators.rdd import density_test
+    from causal_lab.estimators.rdd import density_test
     df, _ = rdd_world(RDDWorldConfig(n=2000, seed=6))
     x = df["X"].to_numpy()
     clean = density_test(x, 0.0, 0.3)

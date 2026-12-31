@@ -10,19 +10,19 @@ drawn into it; equal weights have an effective size equal to their count.
 import sys
 from dataclasses import replace
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from estimators.did import WEBB_WEIGHTS, estimate_did, wild_cluster_bootstrap_p
-from estimators.its import estimate_its, newey_west_lags
-from estimators.matching import estimate_matching, kish_ess
-from robustness_engine.method_stress import run_method_stress_test
-from simulation_engine.dgp import VirtualWorldConfig, generate
-from simulation_engine.method_worlds import ITSWorldConfig, MatchingWorldConfig, its_world, matching_world
-from utils.i18n import LocalizedError
+from causal_lab.estimators.did import WEBB_WEIGHTS, estimate_did, wild_cluster_bootstrap_p
+from causal_lab.estimators.its import estimate_its, newey_west_lags
+from causal_lab.estimators.matching import estimate_matching, kish_ess
+from causal_lab.robustness_engine.method_stress import run_method_stress_test
+from causal_lab.simulation_engine.dgp import VirtualWorldConfig, generate
+from causal_lab.simulation_engine.method_worlds import ITSWorldConfig, MatchingWorldConfig, its_world, matching_world
+from causal_lab.utils.i18n import LocalizedError
 
 FEW = VirtualWorldConfig(n_units=12, n_periods=6, treatment_period=3, share_treated=0.25, true_att=0.0)
 

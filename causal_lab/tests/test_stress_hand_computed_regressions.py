@@ -35,12 +35,12 @@ import itertools
 import sys
 from math import erfc, sqrt
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import numpy as np
 import pandas as pd
 
-from robustness_engine.stress_test import (NOT_APPLICABLE, PASS, WARNING, _check_anticipation,
+from causal_lab.robustness_engine.stress_test import (NOT_APPLICABLE, PASS, WARNING, _check_anticipation,
                                            _check_parallel_trends, _check_spillovers)
 
 CLUSTER_VAR = 28 / 15         # HC0 of 1, times the cluster factor in (c)

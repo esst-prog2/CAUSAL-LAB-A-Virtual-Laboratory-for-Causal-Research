@@ -14,9 +14,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
-from estimators.iv_bounds import (
+from causal_lab.estimators.iv_bounds import (
     BinaryIVWorldConfig,
     _program,
     binary_iv_world,
@@ -29,7 +29,7 @@ from estimators.iv_bounds import (
     probabilities,
     wald,
 )
-from utils.i18n import LocalizedError
+from causal_lab.utils.i18n import LocalizedError
 
 _, A, _, EFFECT = _program(np.zeros((2, 2, 2)), False)
 

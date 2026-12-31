@@ -5,12 +5,12 @@ stored in tests/external_reference/expected.json for 60 random games."""
 import json
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import numpy as np
 
-from theory_engine.finite_games import BimatrixGame, logit_qre, matrix_catalogue, nash_equilibria
-from utils.i18n import LocalizedError
+from causal_lab.theory_engine.finite_games import BimatrixGame, logit_qre, matrix_catalogue, nash_equilibria
+from causal_lab.utils.i18n import LocalizedError
 
 EXPECTED = json.loads((Path(__file__).resolve().parent / "external_reference" / "expected.json").read_text())
 APP = str(Path(__file__).resolve().parent.parent / "app.py")

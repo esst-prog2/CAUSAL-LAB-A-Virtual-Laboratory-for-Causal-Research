@@ -30,7 +30,7 @@ import pandas as pd
 import statsmodels.formula.api as smf
 from scipy import stats
 
-from estimators.did import _nested_factor, drop_singletons, nested_fe_factor, twfe_cluster_block
+from causal_lab.estimators.did import _nested_factor, drop_singletons, nested_fe_factor, twfe_cluster_block
 
 
 @dataclass

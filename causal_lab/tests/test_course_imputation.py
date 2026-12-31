@@ -10,16 +10,16 @@ controls, and the period-by-period formula of slide 20 by hand.
 """
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from estimators.did import estimate_did
-from estimators.imputation_did import did_m, imputation_did
-from estimators.staggered_did import estimate_staggered_did
-from simulation_engine.dgp import VirtualWorldConfig, generate
+from causal_lab.estimators.did import estimate_did
+from causal_lab.estimators.imputation_did import did_m, imputation_did
+from causal_lab.estimators.staggered_did import estimate_staggered_did
+from causal_lab.simulation_engine.dgp import VirtualWorldConfig, generate
 
 R_FIXEST = {1: -0.9169235397, 2: -0.7149156364, 3: -0.7452652919}
 
@@ -73,7 +73,7 @@ def test_did_m_by_hand():
 
 def test_the_staggered_tab_shows_them():
     from streamlit.testing.v1 import AppTest
-    from utils.i18n import t
+    from causal_lab.utils.i18n import t
     at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=300).run()
     at.sidebar.radio(key="page").set_value("virtual_lab").run()
     at.checkbox(key="world_staggered").check().run()

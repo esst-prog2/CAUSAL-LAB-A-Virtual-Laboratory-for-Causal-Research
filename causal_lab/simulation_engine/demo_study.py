@@ -41,9 +41,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from estimators.did import estimate_did
-from robustness_engine.stress_test import _check_parallel_trends
-from simulation_engine.dgp import VirtualWorldConfig, generate
+from causal_lab.estimators.did import estimate_did
+from causal_lab.robustness_engine.stress_test import _check_parallel_trends
+from causal_lab.simulation_engine.dgp import VirtualWorldConfig, generate
 
 LEVELS = ("none", "low", "medium", "high", "severe")
 # Threat -> the Virtual World field its level sets, and other fields it fixes.

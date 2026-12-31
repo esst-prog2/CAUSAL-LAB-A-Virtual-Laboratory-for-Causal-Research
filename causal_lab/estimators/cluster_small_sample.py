@@ -41,7 +41,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from utils.i18n import LocalizedError
+from causal_lab.utils.i18n import LocalizedError
 
 WEBB = np.array([-np.sqrt(1.5), -1.0, -np.sqrt(0.5), np.sqrt(0.5), 1.0, np.sqrt(1.5)])
 METHODS = ("iid", "cr1_normal", "cr1_t", "cr2_bm", "wcr_rademacher", "wcr_webb")

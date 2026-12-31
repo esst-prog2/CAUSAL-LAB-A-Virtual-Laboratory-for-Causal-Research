@@ -18,15 +18,15 @@ panels, not from the program's output:
 """
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import numpy as np
 import pytest
 import statsmodels.formula.api as smf
 
-from estimators import bacon_att as ba
-from estimators.bacon import bacon_decomposition
-from utils.i18n import LocalizedError
+from causal_lab.estimators import bacon_att as ba
+from causal_lab.estimators.bacon import bacon_decomposition
+from causal_lab.utils.i18n import LocalizedError
 
 
 @pytest.mark.parametrize("change", [{}, {"growth": 0.5}, {"trend_gap": 0.2, "late_ratio": 2.0},
@@ -93,7 +93,7 @@ def test_the_scenario_table_and_bad_inputs():
 
 def test_the_estimation_page_shows_the_decomposition():
     from streamlit.testing.v1 import AppTest
-    from utils.i18n import t
+    from causal_lab.utils.i18n import t
     at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=300).run()
     at.sidebar.radio(key="page").set_value("virtual_lab").run()
     at.checkbox(key="world_staggered").check().run()

@@ -7,9 +7,9 @@ import pandas as pd
 import pytest
 import statsmodels.formula.api as smf
 
-from estimators import did_power as P
-from utils.i18n import LocalizedError
-from utils.references import METHOD_REFERENCES, REFERENCES
+from causal_lab.estimators import did_power as P
+from causal_lab.utils.i18n import LocalizedError
+from causal_lab.utils.references import METHOD_REFERENCES, REFERENCES
 
 LOCALES = Path(__file__).resolve().parents[1] / "locales"
 
@@ -92,7 +92,7 @@ def test_locale_keys_and_references():
 
 def test_section_on_the_did_page():
     from streamlit.testing.v1 import AppTest
-    from utils.i18n import t
+    from causal_lab.utils.i18n import t
     at = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py"), default_timeout=300).run()
     at.sidebar.radio(key="page").set_value("virtual_lab").run()
     next(b for b in at.button if b.label == t("virtual.generate", "en")).click().run()

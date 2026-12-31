@@ -28,7 +28,7 @@ from __future__ import annotations
 import numpy as np
 from scipy import stats
 
-from utils.i18n import LocalizedError
+from causal_lab.utils.i18n import LocalizedError
 
 
 def multiplier(alpha: float = 0.05, power: float = 0.8) -> float:

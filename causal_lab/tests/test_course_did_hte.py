@@ -6,9 +6,9 @@ import numpy as np
 import pytest
 from scipy import stats
 
-from estimators import did_lp_etwfe as E
-from utils.i18n import LocalizedError
-from utils.references import METHOD_REFERENCES, REFERENCES
+from causal_lab.estimators import did_lp_etwfe as E
+from causal_lab.utils.i18n import LocalizedError
+from causal_lab.utils.references import METHOD_REFERENCES, REFERENCES
 
 LOCALES = Path(__file__).resolve().parents[1] / "locales"
 
@@ -60,7 +60,7 @@ def test_locale_keys_and_references():
 
 def test_the_did_page_shows_the_test():
     from streamlit.testing.v1 import AppTest
-    from utils.i18n import t
+    from causal_lab.utils.i18n import t
     at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=300).run()
     at.sidebar.radio(key="page").set_value("virtual_lab").run()
     at.checkbox(key="world_staggered").check().run()

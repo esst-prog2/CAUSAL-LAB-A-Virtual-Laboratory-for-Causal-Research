@@ -59,7 +59,7 @@ import pandas as pd
 from scipy import optimize, special
 from scipy.linalg import null_space
 
-from utils.i18n import LocalizedError
+from causal_lab.utils.i18n import LocalizedError
 
 ALPHA = 0.05
 

@@ -27,12 +27,12 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "causal_lab"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from estimators.registry import WORLDS, run_method, virtual_options     # noqa: E402
-from estimators.staggered_did import estimate_staggered_did              # noqa: E402
-from simulation_engine.dgp import VirtualWorldConfig, generate           # noqa: E402
-from utils.i18n import LocalizedError                                    # noqa: E402
+from causal_lab.estimators.registry import WORLDS, run_method, virtual_options     # noqa: E402
+from causal_lab.estimators.staggered_did import estimate_staggered_did              # noqa: E402
+from causal_lab.simulation_engine.dgp import VirtualWorldConfig, generate           # noqa: E402
+from causal_lab.utils.i18n import LocalizedError                                    # noqa: E402
 
 warnings.filterwarnings("ignore")
 

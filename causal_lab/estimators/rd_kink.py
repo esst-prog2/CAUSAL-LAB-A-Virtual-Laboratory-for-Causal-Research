@@ -39,9 +39,9 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from estimators.common import estimate_row
-from estimators.rdd import MIN_OBS_PER_SIDE, rd_fit
-from utils.i18n import LocalizedError, Msg
+from causal_lab.estimators.common import estimate_row
+from causal_lab.estimators.rdd import MIN_OBS_PER_SIDE, rd_fit
+from causal_lab.utils.i18n import LocalizedError, Msg
 
 C_TRIANGULAR_PILOT = 2.576          # rdbwselect's C_c for the triangular kernel
 ORDERS = (1, 2)

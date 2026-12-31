@@ -38,12 +38,12 @@ import sys
 import warnings
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "causal_lab"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from statsmodels.tools.sm_exceptions import SingularMatrixWarning
 
-from simulation_engine.dgp import VirtualWorldConfig, generate
-from robustness_engine.stress_test import identification_strength, run_stress_test
+from causal_lab.simulation_engine.dgp import VirtualWorldConfig, generate
+from causal_lab.robustness_engine.stress_test import identification_strength, run_stress_test
 
 N_REPS = 200
 

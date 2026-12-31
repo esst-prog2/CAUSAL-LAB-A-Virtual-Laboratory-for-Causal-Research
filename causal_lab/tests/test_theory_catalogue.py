@@ -1,9 +1,9 @@
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
-from theory_engine.catalogue import CATALOGUE, build
-from theory_engine.game import solve_equilibrium
+from causal_lab.theory_engine.catalogue import CATALOGUE, build
+from causal_lab.theory_engine.game import solve_equilibrium
 
 
 def _closed(game, values=None):

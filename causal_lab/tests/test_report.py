@@ -5,19 +5,19 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
-from causal_engine.diagnosis import ResearchDesignInput, diagnose
-from causal_engine.recommendation import recommend
-from estimators.did import estimate_did
-from estimators.matching import estimate_matching
-from report_engine.builder import Code, Heading, Paragraph, Table, build_report
-from report_engine.render import latex_escape, pdf_safe, render_report, to_latex, to_markdown
-from robustness_engine.stress_test import run_stress_test
-from simulation_engine.dgp import VirtualWorldConfig, generate
-from simulation_engine.method_worlds import MatchingWorldConfig, matching_world
-from utils.i18n import t
-from utils.real_data import load_card_krueger
+from causal_lab.causal_engine.diagnosis import ResearchDesignInput, diagnose
+from causal_lab.causal_engine.recommendation import recommend
+from causal_lab.estimators.did import estimate_did
+from causal_lab.estimators.matching import estimate_matching
+from causal_lab.report_engine.builder import Code, Heading, Paragraph, Table, build_report
+from causal_lab.report_engine.render import latex_escape, pdf_safe, render_report, to_latex, to_markdown
+from causal_lab.robustness_engine.stress_test import run_stress_test
+from causal_lab.simulation_engine.dgp import VirtualWorldConfig, generate
+from causal_lab.simulation_engine.method_worlds import MatchingWorldConfig, matching_world
+from causal_lab.utils.i18n import t
+from causal_lab.utils.real_data import load_card_krueger
 
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
 

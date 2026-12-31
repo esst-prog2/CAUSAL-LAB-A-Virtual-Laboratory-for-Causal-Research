@@ -36,9 +36,9 @@ import numpy as np
 import pandas as pd
 from scipy import sparse, stats
 
-from estimators.did import _column_rank, well_conditioned
-from estimators.staggered_did import _wide
-from utils.i18n import LocalizedError
+from causal_lab.estimators.did import _column_rank, well_conditioned
+from causal_lab.estimators.staggered_did import _wide
+from causal_lab.utils.i18n import LocalizedError
 
 POOL = 4                       # pooled LP-DiD: horizons 0..POOL
 

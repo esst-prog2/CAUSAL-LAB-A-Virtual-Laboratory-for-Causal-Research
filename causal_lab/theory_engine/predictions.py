@@ -17,9 +17,9 @@ from dataclasses import dataclass
 
 import pandas as pd
 
-from theory_engine.calibration import CalibrationError, ParameterSource, compute_parameter
-from theory_engine.game import Equilibrium, Game, comparative_statics, solve_equilibrium
-from utils.i18n import LocalizedError
+from causal_lab.theory_engine.calibration import CalibrationError, ParameterSource, compute_parameter
+from causal_lab.theory_engine.game import Equilibrium, Game, comparative_statics, solve_equilibrium
+from causal_lab.utils.i18n import LocalizedError
 
 
 @dataclass

@@ -1,9 +1,9 @@
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
-from estimators.iv import estimate_iv
-from simulation_engine.method_worlds import IVWorldConfig, iv_world
+from causal_lab.estimators.iv import estimate_iv
+from causal_lab.simulation_engine.method_worlds import IVWorldConfig, iv_world
 
 
 def test_2sls_recovers_effect_ols_is_biased():

@@ -9,7 +9,7 @@ Comments follow the interface language (locale keys gen.m.*).
 """
 from __future__ import annotations
 
-from utils.i18n import DEFAULT_LANGUAGE, t, tf
+from causal_lab.utils.i18n import DEFAULT_LANGUAGE, t, tf
 
 PACKAGES = {      # method: (Python, R, Stata) reference
     "rct": ("statsmodels (HC2)", "estimatr", "regress, vce(hc2)"),

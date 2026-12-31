@@ -2,19 +2,19 @@
 be checked by hand or against a theorem, and what must stay as it was."""
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import numpy as np
 import pandas as pd
 from scipy import stats
 
-from causal_engine.diagnosis import ResearchDesignInput, diagnose
-from causal_engine.recommendation import recommend
-from estimators.did import estimate_did
-from estimators.event_study import estimate_event_study
-from estimators.staggered_did import estimate_staggered_did
-from simulation_engine.dgp import VirtualWorldConfig, generate
-from utils.i18n import LocalizedError
+from causal_lab.causal_engine.diagnosis import ResearchDesignInput, diagnose
+from causal_lab.causal_engine.recommendation import recommend
+from causal_lab.estimators.did import estimate_did
+from causal_lab.estimators.event_study import estimate_event_study
+from causal_lab.estimators.staggered_did import estimate_staggered_did
+from causal_lab.simulation_engine.dgp import VirtualWorldConfig, generate
+from causal_lab.utils.i18n import LocalizedError
 
 
 def _keys(result):

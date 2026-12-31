@@ -11,8 +11,8 @@ from __future__ import annotations
 
 import streamlit as st
 
-from utils.i18n import DEFAULT_LANGUAGE, LocalizedError, render as render_message, tf
-from utils.references import METHOD_REFERENCES, cite
+from causal_lab.utils.i18n import DEFAULT_LANGUAGE, LocalizedError, render as render_message, tf
+from causal_lab.utils.references import METHOD_REFERENCES, cite
 
 
 def lang() -> str:

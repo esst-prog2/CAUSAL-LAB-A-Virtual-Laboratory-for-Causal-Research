@@ -52,9 +52,9 @@ import pandas as pd
 import statsmodels.api as sm
 from scipy import optimize, stats
 
-from estimators.common import Z_95
-from estimators.matching import _mahalanobis_coordinates
-from utils.i18n import LocalizedError, Msg
+from causal_lab.estimators.common import Z_95
+from causal_lab.estimators.matching import _mahalanobis_coordinates
+from causal_lab.utils.i18n import LocalizedError, Msg
 
 TIE_TOLERANCE = 1e-5          # R Matching's distance.tolerance
 METRICS = ("mahalanobis", "pscore", "genetic")

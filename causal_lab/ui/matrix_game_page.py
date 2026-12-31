@@ -11,11 +11,11 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from theory_engine.finite_games import MAX_ACTIONS, BimatrixGame, logit_qre, matrix_catalogue, nash_equilibria
-from theory_engine.optimization import mangasarian_stone, zero_sum_solution
-from ui.page_text import F, R, error_text, references_caption
-from utils.i18n import LocalizedError
-from utils.references import cite
+from causal_lab.theory_engine.finite_games import MAX_ACTIONS, BimatrixGame, logit_qre, matrix_catalogue, nash_equilibria
+from causal_lab.theory_engine.optimization import mangasarian_stone, zero_sum_solution
+from causal_lab.ui.page_text import F, R, error_text, references_caption
+from causal_lab.utils.i18n import LocalizedError
+from causal_lab.utils.references import cite
 
 
 def _labels(text: str, fallback: str) -> list[str]:
@@ -135,5 +135,5 @@ def render(L) -> None:
     st.plotly_chart(fig, width="stretch")
     st.caption(L("matrix.qre_branch_note"))
 
-    from ui.estimation_page import render_qre_estimation
+    from causal_lab.ui.estimation_page import render_qre_estimation
     render_qre_estimation(game, L)

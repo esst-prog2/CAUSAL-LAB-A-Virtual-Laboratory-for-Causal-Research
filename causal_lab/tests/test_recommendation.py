@@ -5,10 +5,10 @@ import itertools
 import json
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
-from causal_engine.diagnosis import ResearchDesignInput, diagnose, Level
-from causal_engine.recommendation import (METHOD_KEYS, NEEDS_INFO, NOT_SUPPORTED, SUPPORTED, recommend,
+from causal_lab.causal_engine.diagnosis import ResearchDesignInput, diagnose, Level
+from causal_lab.causal_engine.recommendation import (METHOD_KEYS, NEEDS_INFO, NOT_SUPPORTED, SUPPORTED, recommend,
                                           recommended)
 
 LOCALES = Path(__file__).resolve().parent.parent / "locales"

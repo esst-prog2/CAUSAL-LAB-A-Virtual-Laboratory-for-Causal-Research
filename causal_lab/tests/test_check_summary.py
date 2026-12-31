@@ -1,10 +1,10 @@
 """The qualitative summary of the Break My Design checks, which replaced the score."""
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
-from robustness_engine.method_stress import CHECKS, IDENTIFYING_CHECKS
-from robustness_engine.stress_test import (CHECK_SLUGS, IDENTIFYING_CHECKS as DID_IDENTIFYING, INSUFFICIENT, NO_WARNING,
+from causal_lab.robustness_engine.method_stress import CHECKS, IDENTIFYING_CHECKS
+from causal_lab.robustness_engine.stress_test import (CHECK_SLUGS, IDENTIFYING_CHECKS as DID_IDENTIFYING, INSUFFICIENT, NO_WARNING,
                                            NOT_APPLICABLE, PASS, WARNING, WARNING_RAISED, summary_of_checks)
 
 

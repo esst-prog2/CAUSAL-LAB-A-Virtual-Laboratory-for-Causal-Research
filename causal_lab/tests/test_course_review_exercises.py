@@ -19,14 +19,14 @@ pre-period gap to the control mean of period 3: 6 + 2.25 = 8.25 and
 """
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import numpy as np
 import pytest
 
-from estimators import factor_models as fm
-from estimators import sc_refinements as scr
-from utils.i18n import LocalizedError
+from causal_lab.estimators import factor_models as fm
+from causal_lab.estimators import sc_refinements as scr
+from causal_lab.utils.i18n import LocalizedError
 
 DONORS = np.array([[1, 5, 10], [2, 8, 11], [3, 11, 12], [4, 14, 13], [5, 17, 14]], float)  # 4 pre + 1 post
 

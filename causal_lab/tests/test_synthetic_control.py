@@ -1,9 +1,9 @@
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
-from estimators.synthetic_control import estimate_synthetic_control
-from simulation_engine.method_worlds import SyntheticControlWorldConfig, synthetic_control_world
+from causal_lab.estimators.synthetic_control import estimate_synthetic_control
+from causal_lab.simulation_engine.method_worlds import SyntheticControlWorldConfig, synthetic_control_world
 
 
 def test_synthetic_control_recovers_effect():

@@ -36,9 +36,9 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from estimators.bacon import KINDS, _did, _within, comparison_specs
-from estimators.staggered_did import _wide
-from utils.i18n import LocalizedError
+from causal_lab.estimators.bacon import KINDS, _did, _within, comparison_specs
+from causal_lab.estimators.staggered_did import _wide
+from causal_lab.utils.i18n import LocalizedError
 
 PARTS = ("vwatt", "vwct", "delta_att")
 

@@ -23,11 +23,11 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "causal_lab"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 warnings.filterwarnings("ignore")
 
-from estimators.rdd import estimate_rdd  # noqa: E402
-from simulation_engine.method_worlds import RDDWorldConfig, rdd_world  # noqa: E402
+from causal_lab.estimators.rdd import estimate_rdd  # noqa: E402
+from causal_lab.simulation_engine.method_worlds import RDDWorldConfig, rdd_world  # noqa: E402
 from rddensity import rddensity  # noqa: E402
 
 N_WORLDS = 500

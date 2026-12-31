@@ -8,10 +8,10 @@ method, French wording, and questions that contradict the form.
 """
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
-from causal_engine.diagnosis import ResearchDesignInput, diagnose
-from causal_engine.recommendation import NEEDS_INFO, recommend, recommended
+from causal_lab.causal_engine.diagnosis import ResearchDesignInput, diagnose
+from causal_lab.causal_engine.recommendation import NEEDS_INFO, recommend, recommended
 
 NO_PRE = dict(has_pre_treatment_periods=False, n_pre_periods=0)
 CROSS = dict(data_structure="cross_section", **NO_PRE)

@@ -1,10 +1,10 @@
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import pandas as pd
 
-from utils.validation import REQUIRED_COLUMNS, missing_required_columns
+from causal_lab.utils.validation import REQUIRED_COLUMNS, missing_required_columns
 
 
 def test_no_missing_columns_when_all_present():

@@ -10,14 +10,14 @@ from __future__ import annotations
 
 import streamlit as st
 
-from data_connectors.acled import access_token, aggregate_events, fetch_acled_events
-from data_connectors.common import new_session
-from data_connectors.dhs import COMMON_INDICATORS, fetch_dhs_indicators
-from data_connectors.worldpop import LEVELS, YEARS, fetch_worldpop_population
-from estimators.registry import METHOD_KEYS
-from ui.page_text import F, error_text
-from utils import deployment
-from utils.i18n import LocalizedError
+from causal_lab.data_connectors.acled import access_token, aggregate_events, fetch_acled_events
+from causal_lab.data_connectors.common import new_session
+from causal_lab.data_connectors.dhs import COMMON_INDICATORS, fetch_dhs_indicators
+from causal_lab.data_connectors.worldpop import LEVELS, YEARS, fetch_worldpop_population
+from causal_lab.estimators.registry import METHOD_KEYS
+from causal_lab.ui.page_text import F, error_text
+from causal_lab.utils import deployment
+from causal_lab.utils.i18n import LocalizedError
 
 SECONDS_PER_WORLDPOP_REQUEST = 6        # measured: 10 requests, 4 at a time, 58 s
 

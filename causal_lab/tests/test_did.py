@@ -1,10 +1,10 @@
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
-from simulation_engine.dgp import VirtualWorldConfig, generate
-from estimators.did import estimate_did
-from estimators.event_study import estimate_event_study
+from causal_lab.simulation_engine.dgp import VirtualWorldConfig, generate
+from causal_lab.estimators.did import estimate_did
+from causal_lab.estimators.event_study import estimate_event_study
 
 
 def test_did_recovers_true_att_no_threats():

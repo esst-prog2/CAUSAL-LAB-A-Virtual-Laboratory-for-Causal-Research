@@ -15,11 +15,11 @@ import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "causal_lab"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from demo_study import _versions  # noqa: E402
-from simulation_engine.demo_study import (LEVELS, SEED_BASE, SUPPLEMENT, SUPPLEMENT_FILE, run_level,  # noqa: E402
+from causal_lab.simulation_engine.demo_study import (LEVELS, SEED_BASE, SUPPLEMENT, SUPPLEMENT_FILE, run_level,  # noqa: E402
                                           save_study, summarize)
 
 

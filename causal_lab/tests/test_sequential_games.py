@@ -2,14 +2,14 @@
 import math
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import sympy as sp
 
-from theory_engine.bargaining import nash_bargaining, rubinstein_finite, rubinstein_share
-from theory_engine.catalogue import build
-from theory_engine.sequential import solve_stackelberg
-from utils.i18n import LocalizedError
+from causal_lab.theory_engine.bargaining import nash_bargaining, rubinstein_finite, rubinstein_share
+from causal_lab.theory_engine.catalogue import build
+from causal_lab.theory_engine.sequential import solve_stackelberg
+from causal_lab.utils.i18n import LocalizedError
 
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
 

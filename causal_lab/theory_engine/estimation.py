@@ -37,9 +37,9 @@ from scipy.optimize import brentq, least_squares, minimize_scalar
 from scipy.special import xlogy
 from scipy.stats import chi2, norm
 
-from theory_engine.finite_games import BimatrixGame, logit_branch, qre_profile
-from theory_engine.game import Game, first_order_conditions
-from utils.i18n import LocalizedError
+from causal_lab.theory_engine.finite_games import BimatrixGame, logit_branch, qre_profile
+from causal_lab.theory_engine.game import Game, first_order_conditions
+from causal_lab.utils.i18n import LocalizedError
 
 LAMBDA_MAX = 200.0               # largest lambda traced, times 1 / (largest absolute payoff)
 LEVEL = 0.95

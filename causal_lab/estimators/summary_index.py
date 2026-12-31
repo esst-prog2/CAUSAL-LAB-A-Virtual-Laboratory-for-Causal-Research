@@ -44,7 +44,7 @@ import numpy as np
 import pandas as pd
 from scipy import optimize, stats
 
-from utils.i18n import LocalizedError
+from causal_lab.utils.i18n import LocalizedError
 
 BOOT_DRAWS = 500
 PERMUTATIONS = 1000

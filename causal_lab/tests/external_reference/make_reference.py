@@ -125,8 +125,8 @@ def make_datasets() -> None:
     pd.DataFrame(dict(Y=y, X=x, D=d)).to_csv(HERE / "rdd_fuzzy.csv", index=False)
 
     # Synthetic control with three covariates: Causal Lab's own world, seed 5.
-    sys.path.insert(0, str(HERE.parent.parent))
-    from simulation_engine.method_worlds import SyntheticControlWorldConfig, synthetic_control_world
+    sys.path.insert(0, str(HERE.parent.parent.parent))
+    from causal_lab.simulation_engine.method_worlds import SyntheticControlWorldConfig, synthetic_control_world
     sc_cov, _ = synthetic_control_world(SyntheticControlWorldConfig(seed=5, n_covariates=3))
     sc_cov.to_csv(HERE / "sc_cov.csv", index=False)
 

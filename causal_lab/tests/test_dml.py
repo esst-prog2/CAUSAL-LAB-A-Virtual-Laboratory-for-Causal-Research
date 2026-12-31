@@ -1,9 +1,9 @@
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
-from estimators.dml import estimate_dml
-from simulation_engine.method_worlds import DMLWorldConfig, dml_world
+from causal_lab.estimators.dml import estimate_dml
+from causal_lab.simulation_engine.method_worlds import DMLWorldConfig, dml_world
 
 
 def test_dml_recovers_theta_and_beats_naive_ols():

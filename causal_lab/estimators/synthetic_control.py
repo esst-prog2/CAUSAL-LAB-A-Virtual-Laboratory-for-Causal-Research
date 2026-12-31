@@ -35,10 +35,10 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import minimize, nnls
 
-from estimators import factor_models as fm
-from estimators.common import MethodResult, estimate_row, format_summary
-from estimators.sdid import did_estimate, placebo_se, sdid_estimate
-from utils.i18n import LocalizedError, Msg
+from causal_lab.estimators import factor_models as fm
+from causal_lab.estimators.common import MethodResult, estimate_row, format_summary
+from causal_lab.estimators.sdid import did_estimate, placebo_se, sdid_estimate
+from causal_lab.utils.i18n import LocalizedError, Msg
 
 
 def _fit_weights(y1_pre: np.ndarray, y0_pre: np.ndarray) -> tuple[np.ndarray, bool]:

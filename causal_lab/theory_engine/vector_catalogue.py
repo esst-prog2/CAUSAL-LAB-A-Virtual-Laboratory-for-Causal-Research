@@ -16,8 +16,8 @@ from typing import Callable
 
 import sympy as sp
 
-from theory_engine.multidim import VectorAgent, VectorGame
-from utils.i18n import LocalizedError, Msg
+from causal_lab.theory_engine.multidim import VectorAgent, VectorGame
+from causal_lab.utils.i18n import LocalizedError, Msg
 
 
 def _syms(*names: str) -> list[sp.Symbol]:

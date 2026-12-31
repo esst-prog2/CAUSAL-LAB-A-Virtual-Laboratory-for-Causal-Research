@@ -20,7 +20,7 @@ import sys
 import tempfile
 from pathlib import Path
 from unittest.mock import patch
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # the script's own imports
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))   # the script's own imports
 
 SCRIPT = Path(__file__).resolve().parent.parent.parent / "spike" / "stress_test_calibration.py"
 HISTORICAL = "stress_test_calibration_results.md"

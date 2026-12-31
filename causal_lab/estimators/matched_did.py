@@ -28,7 +28,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from utils.i18n import LocalizedError
+from causal_lab.utils.i18n import LocalizedError
 
 MATCH_ON = ("none", "covariate", "pre_outcome", "both")
 

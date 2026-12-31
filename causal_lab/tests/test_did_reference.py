@@ -11,15 +11,15 @@ count the period dummies, hence the 2% tolerance. The exact convention is
 checked separately against a CR1 sandwich written out by hand."""
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import numpy as np
 import pandas as pd
 from linearmodels.panel import PanelOLS
 from scipy import stats
 
-from estimators.did import estimate_did
-from simulation_engine.dgp import VirtualWorldConfig, generate
+from causal_lab.estimators.did import estimate_did
+from causal_lab.simulation_engine.dgp import VirtualWorldConfig, generate
 
 
 def _reference(df):
@@ -66,7 +66,7 @@ def test_card_krueger_equals_r_fixest():
     # R 4.6.1, fixest 0.14.2: feols(Y ~ D | unit + period, cluster = ~unit),
     # on the app's Card & Krueger panel (spike/did_fixest_check.py). fixest
     # drops the 26 stores observed in one wave only; the app does the same.
-    from utils.real_data import load_card_krueger
+    from causal_lab.utils.real_data import load_card_krueger
     ours = estimate_did(load_card_krueger())
     assert abs(ours.att - 2.7499999999999720) < 1e-10
     assert abs(ours.se - 1.3377230281804726) < 1e-10
@@ -77,7 +77,7 @@ def test_card_krueger_equals_r_fixest():
 
 
 def test_singletons_change_nothing_on_a_balanced_panel():
-    from estimators.did import drop_singletons
+    from causal_lab.estimators.did import drop_singletons
     df, _ = generate(VirtualWorldConfig(seed=4))
     assert len(drop_singletons(df, "unit", "period")) == len(df)
     extra = df.iloc[[0]].assign(unit=10_000)   # a unit seen once

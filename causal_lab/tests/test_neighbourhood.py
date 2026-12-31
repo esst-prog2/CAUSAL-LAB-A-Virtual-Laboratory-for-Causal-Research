@@ -5,13 +5,13 @@ generator; outside it, neither feature uses it (user decisions, PLANNING_LOG
 """
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import pandas as pd
 
-from robustness_engine.neighbourhood import adjacent_control_ids
-from robustness_engine.robustness import run_robustness_battery
-from simulation_engine.dgp import VirtualWorldConfig, generate
+from causal_lab.robustness_engine.neighbourhood import adjacent_control_ids
+from causal_lab.robustness_engine.robustness import run_robustness_battery
+from causal_lab.simulation_engine.dgp import VirtualWorldConfig, generate
 
 
 def test_adjacent_controls_are_controls_next_to_a_treated_id():

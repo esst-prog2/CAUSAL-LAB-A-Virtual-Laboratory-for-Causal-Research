@@ -1,11 +1,11 @@
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import numpy as np
 
-from estimators.rct import estimate_rct
-from simulation_engine.method_worlds import RCTWorldConfig, rct_world
+from causal_lab.estimators.rct import estimate_rct
+from causal_lab.simulation_engine.method_worlds import RCTWorldConfig, rct_world
 
 
 def test_rct_recovers_ate_and_adjustment_helps():

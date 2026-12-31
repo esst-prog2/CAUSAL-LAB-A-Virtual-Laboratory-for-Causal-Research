@@ -10,7 +10,7 @@ matching formula of slide 8 computed by hand, and R MatchIt 4.8.1 (method =
 """
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import numpy as np
 import pandas as pd
@@ -18,9 +18,9 @@ import pytest
 import statsmodels.api as sm
 from scipy import optimize
 
-from estimators.matching import estimate_matching
-from estimators.weighting import ato, cem_att, coarsen, entropy_weights, overlap_weights, sturges_bins
-from simulation_engine.method_worlds import MatchingWorldConfig, matching_world
+from causal_lab.estimators.matching import estimate_matching
+from causal_lab.estimators.weighting import ato, cem_att, coarsen, entropy_weights, overlap_weights, sturges_bins
+from causal_lab.simulation_engine.method_worlds import MatchingWorldConfig, matching_world
 
 COVS = ["X1", "X2", "X3"]
 

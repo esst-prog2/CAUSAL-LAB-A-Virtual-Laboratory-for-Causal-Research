@@ -1,11 +1,11 @@
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import numpy as np
 import pandas as pd
 
-from utils.column_mapping import prepare_mapped_frame, validate_mapping
+from causal_lab.utils.column_mapping import prepare_mapped_frame, validate_mapping
 
 DF = pd.DataFrame({
     "y": [1.0, 2.0, np.nan, 4.0],

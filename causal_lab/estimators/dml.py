@@ -41,8 +41,8 @@ import statsmodels.api as sm
 from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
 from sklearn.model_selection import KFold
 
-from estimators.common import MethodResult, estimate_row, format_summary, normal_inference
-from utils.i18n import LocalizedError, Msg
+from causal_lab.estimators.common import MethodResult, estimate_row, format_summary, normal_inference
+from causal_lab.utils.i18n import LocalizedError, Msg
 
 
 PROPENSITY_CLIP = 0.01

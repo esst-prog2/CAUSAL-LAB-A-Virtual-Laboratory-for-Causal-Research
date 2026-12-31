@@ -13,11 +13,11 @@ import numpy as np
 import pandas as pd
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
-from estimators import summary_index as si
-from simulation_engine.method_worlds import RCTWorldConfig, rct_world
-from utils.i18n import LocalizedError
+from causal_lab.estimators import summary_index as si
+from causal_lab.simulation_engine.method_worlds import RCTWorldConfig, rct_world
+from causal_lab.utils.i18n import LocalizedError
 
 DATA = Path(__file__).resolve().parent / "data" / "latent_reference.csv"
 R_LAVAAN = (0.5079077555, 0.1172396327)
@@ -87,7 +87,7 @@ def test_inverse_regression_wald_and_randomization_p_value():
 
 
 def test_rct_result_carries_the_indices():
-    from estimators.rct import estimate_rct
+    from causal_lab.estimators.rct import estimate_rct
     df, truth = rct_world(RCTWorldConfig(other_outcomes=3))
     result = estimate_rct(df, "Y", "D", other_outcome_cols=["Y2", "Y3", "Y4"])
     index = result.details["summary_indices"]

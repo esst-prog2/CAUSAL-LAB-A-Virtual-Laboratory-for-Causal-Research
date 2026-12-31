@@ -16,8 +16,8 @@ from typing import Callable
 
 import numpy as np
 
-from estimators.registry import WORLDS, run_method, virtual_options
-from utils.i18n import LocalizedError
+from causal_lab.estimators.registry import WORLDS, run_method, virtual_options
+from causal_lab.utils.i18n import LocalizedError
 
 
 @dataclass

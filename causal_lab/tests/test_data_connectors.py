@@ -6,15 +6,15 @@ import json
 import os
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import pandas as pd
 
-import data_connectors.acled as acled
-from data_connectors.common import parse_json
-from data_connectors.dhs import fetch_dhs_indicators
-from data_connectors.worldpop import fetch_worldpop_population
-from utils.i18n import LocalizedError
+import causal_lab.data_connectors.acled as acled
+from causal_lab.data_connectors.common import parse_json
+from causal_lab.data_connectors.dhs import fetch_dhs_indicators
+from causal_lab.data_connectors.worldpop import fetch_worldpop_population
+from causal_lab.utils.i18n import LocalizedError
 
 FIXTURES = Path(__file__).resolve().parent / "connector_fixtures"
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
@@ -192,8 +192,8 @@ def test_the_page_is_off_by_default_and_sends_nothing():
     from streamlit.testing.v1 import AppTest
     import requests
 
-    import data_connectors.common as common
-    import ui.data_sources_page as page
+    import causal_lab.data_connectors.common as common
+    import causal_lab.ui.data_sources_page as page
     called = []
 
     def forbidden(*args, **kwargs):
@@ -255,7 +255,7 @@ def test_live_public_services_when_asked():
     if os.environ.get("CAUSAL_LAB_LIVE") != "1":
         print("CAUSAL_LAB_LIVE not set: live requests skipped")
         return
-    from data_connectors.common import new_session
+    from causal_lab.data_connectors.common import new_session
     panel = fetch_dhs_indicators(new_session(), ["CD"], ["CM_ECMR_C_U5M"])
     assert (panel["period"] == 2007).any() and len(panel) >= 3
     pop = fetch_worldpop_population(new_session(), "RWA", [2020], "ADM1")

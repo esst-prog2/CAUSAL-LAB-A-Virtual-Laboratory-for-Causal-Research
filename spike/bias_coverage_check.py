@@ -29,11 +29,11 @@ import numpy as np
 from scipy.stats import norm, t as student_t
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "causal_lab"))
+sys.path.insert(0, str(ROOT))
 
-from estimators.did import estimate_did  # noqa: E402
-from simulation_engine.demo_study import SEED_BASE  # noqa: E402
-from simulation_engine.dgp import VirtualWorldConfig, generate  # noqa: E402
+from causal_lab.estimators.did import estimate_did  # noqa: E402
+from causal_lab.simulation_engine.demo_study import SEED_BASE  # noqa: E402
+from causal_lab.simulation_engine.dgp import VirtualWorldConfig, generate  # noqa: E402
 
 N_REPS = 1000
 SIZES = (100, 400)

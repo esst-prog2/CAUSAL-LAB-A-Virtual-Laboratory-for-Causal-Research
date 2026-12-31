@@ -38,8 +38,8 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from estimators.common import Z_95
-from utils.i18n import LocalizedError
+from causal_lab.estimators.common import Z_95
+from causal_lab.utils.i18n import LocalizedError
 
 BOOT = 200
 OUTCOME_METHODS = ("complete_case", "complete_case_lin", "ipw", "imputation", "aipw")

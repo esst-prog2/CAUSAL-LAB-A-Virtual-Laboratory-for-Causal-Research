@@ -32,8 +32,8 @@ import statsmodels.api as sm
 from scipy import optimize, stats
 from linearmodels.iv import IV2SLS, IVLIML
 
-from estimators.common import MethodResult, estimate_row, format_summary
-from utils.i18n import LocalizedError, Msg
+from causal_lab.estimators.common import MethodResult, estimate_row, format_summary
+from causal_lab.utils.i18n import LocalizedError, Msg
 
 WEAK_INSTRUMENT_F = 10.0
 # One instrument: below this F the 5% t-test over-rejects (Lee et al. 2022, Table 1).

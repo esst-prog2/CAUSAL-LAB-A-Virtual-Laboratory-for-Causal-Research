@@ -17,7 +17,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from utils.i18n import LocalizedError, Msg
+from causal_lab.utils.i18n import LocalizedError, Msg
 
 
 def _sigmoid(x):

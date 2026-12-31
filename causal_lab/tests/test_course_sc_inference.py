@@ -6,10 +6,10 @@ import numpy as np
 import pytest
 from scipy import stats
 
-from estimators import sc_inference as S
-from estimators.synthetic_control import _simplex_weights
-from utils.i18n import LocalizedError
-from utils.references import METHOD_REFERENCES, REFERENCES
+from causal_lab.estimators import sc_inference as S
+from causal_lab.estimators.synthetic_control import _simplex_weights
+from causal_lab.utils.i18n import LocalizedError
+from causal_lab.utils.references import METHOD_REFERENCES, REFERENCES
 
 LOCALES = Path(__file__).resolve().parents[1] / "locales"
 

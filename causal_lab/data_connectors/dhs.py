@@ -12,8 +12,8 @@ from __future__ import annotations
 
 import pandas as pd
 
-from data_connectors.common import get_json
-from utils.i18n import LocalizedError
+from causal_lab.data_connectors.common import get_json
+from causal_lab.utils.i18n import LocalizedError
 
 URL = "https://api.dhsprogram.com/rest/dhs/data"
 SERVICE = "DHS Program"

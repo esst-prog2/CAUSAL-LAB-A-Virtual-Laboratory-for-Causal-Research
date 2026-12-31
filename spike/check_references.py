@@ -22,9 +22,9 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "causal_lab"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from utils.references import REFERENCES  # noqa: E402
+from causal_lab.utils.references import REFERENCES  # noqa: E402
 
 API = "https://api.crossref.org/works"
 # Known, deliberate differences from the Crossref record.

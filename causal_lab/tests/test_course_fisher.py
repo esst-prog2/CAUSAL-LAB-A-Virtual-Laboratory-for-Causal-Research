@@ -9,14 +9,14 @@ scipy.stats.permutation_test, which enumerates the same assignments.
 """
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import numpy as np
 import pandas as pd
 import pytest
 from scipy import stats
 
-from estimators.rct import FISHER_DRAWS, estimate_rct, fisher_exact_test
+from causal_lab.estimators.rct import FISHER_DRAWS, estimate_rct, fisher_exact_test
 
 
 def test_the_lecture_exercise():

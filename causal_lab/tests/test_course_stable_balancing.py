@@ -6,9 +6,9 @@ import numpy as np
 import pytest
 from scipy import optimize
 
-from estimators import stable_balancing as B
-from utils.i18n import LocalizedError
-from utils.references import METHOD_REFERENCES, REFERENCES
+from causal_lab.estimators import stable_balancing as B
+from causal_lab.utils.i18n import LocalizedError
+from causal_lab.utils.references import METHOD_REFERENCES, REFERENCES
 
 LOCALES = Path(__file__).resolve().parents[1] / "locales"
 

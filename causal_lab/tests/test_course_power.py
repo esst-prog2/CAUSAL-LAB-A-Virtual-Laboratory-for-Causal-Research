@@ -8,13 +8,13 @@ about 80% of the time.
 """
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import numpy as np
 import pytest
 from statsmodels.stats.power import NormalIndPower
 
-from estimators import power
+from causal_lab.estimators import power
 
 
 def test_the_lecture_example():

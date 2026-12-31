@@ -12,11 +12,11 @@ import numpy as np
 import pandas as pd
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
-from estimators.mediation import acme_at_rho, mediation, sobel
-from simulation_engine.method_worlds import MediationWorldConfig, mediation_world
-from utils.i18n import LocalizedError
+from causal_lab.estimators.mediation import acme_at_rho, mediation, sobel
+from causal_lab.simulation_engine.method_worlds import MediationWorldConfig, mediation_world
+from causal_lab.utils.i18n import LocalizedError
 
 DATA = Path(__file__).resolve().parent / "data" / "mediation_reference.csv"
 R_LAVAAN = (0.430643705892, 0.059060405161)          # ab estimate and its delta-method SE

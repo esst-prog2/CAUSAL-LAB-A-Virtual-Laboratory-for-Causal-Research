@@ -25,7 +25,7 @@ from itertools import combinations
 
 import numpy as np
 
-from utils.i18n import LocalizedError, Msg
+from causal_lab.utils.i18n import LocalizedError, Msg
 
 MAX_ACTIONS = 6
 TOLERANCE = 1e-9

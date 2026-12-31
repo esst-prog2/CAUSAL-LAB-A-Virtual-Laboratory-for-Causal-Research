@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import re
 
-from utils.i18n import LocalizedError
+from causal_lab.utils.i18n import LocalizedError
 
 TIMEOUT_SECONDS = 120
 USER_AGENT = "CausalLab/0.1 (research software; data connectors)"

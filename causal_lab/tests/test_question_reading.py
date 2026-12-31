@@ -3,13 +3,13 @@ These wordings were written to develop the reader: they are not the frozen
 evaluation set in docs/evaluation, which is never used to tune it."""
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
-from causal_engine.diagnosis import ResearchDesignInput, diagnose
-from causal_engine.question_analysis import INFERRED, STATED, UNCERTAIN, UNKNOWN, analyze
-from causal_engine.question_reading import (AMBIGUOUS, CAUSAL, DESCRIPTIVE, PREDICTIVE, THRESHOLD_ASSIGNMENT,
+from causal_lab.causal_engine.diagnosis import ResearchDesignInput, diagnose
+from causal_lab.causal_engine.question_analysis import INFERRED, STATED, UNCERTAIN, UNKNOWN, analyze
+from causal_lab.causal_engine.question_reading import (AMBIGUOUS, CAUSAL, DESCRIPTIVE, PREDICTIVE, THRESHOLD_ASSIGNMENT,
                                             THRESHOLD_ORDINARY, THRESHOLD_UNCLEAR, read_question, threshold_kind)
-from causal_engine.recommendation import recommend, recommended
+from causal_lab.causal_engine.recommendation import recommend, recommended
 
 
 def _intent(question):

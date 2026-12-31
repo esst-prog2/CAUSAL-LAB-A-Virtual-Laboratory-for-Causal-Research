@@ -8,16 +8,16 @@
 """
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import numpy as np
 from streamlit.testing.v1 import AppTest
 
-from simulation_engine import demo_study
-from simulation_engine.demo_study import (CARD_KRUEGER_TABLE3, LEVELS, SEED_BASE, THREATS, Replication,
+from causal_lab.simulation_engine import demo_study
+from causal_lab.simulation_engine.demo_study import (CARD_KRUEGER_TABLE3, LEVELS, SEED_BASE, THREATS, Replication,
                                           largest_acceptable, load_study, replicate, replicate_card_krueger, same,
                                           summarize)
-from utils.real_data import load_card_krueger
+from causal_lab.utils.real_data import load_card_krueger
 
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
 
@@ -68,7 +68,7 @@ def test_the_stored_study_is_what_the_code_computes():
 
 
 def test_the_stored_supplement_is_what_the_code_computes():
-    from simulation_engine.demo_study import SUPPLEMENT, SUPPLEMENT_FILE
+    from causal_lab.simulation_engine.demo_study import SUPPLEMENT, SUPPLEMENT_FILE
     stored = load_study(SUPPLEMENT_FILE)
     assert stored is not None, "run python spike/demo_study_supplement.py"
     meta, study = stored
@@ -151,7 +151,7 @@ def test_the_demo_page_renders_in_both_languages():
         text = " ".join(str(m.value) for m in at.markdown)
         assert ("17 of 18" if lang == "en" else "17 sur 18") in text
         # one world, overview, one table per threat, the supplement's table, replication
-        from simulation_engine.demo_study import SUPPLEMENT
+        from causal_lab.simulation_engine.demo_study import SUPPLEMENT
         assert len(at.dataframe) == 3 + len(THREATS) + len(SUPPLEMENT)
         title = "Supplement: effects that differ across units" if lang == "en" else             "Supplément : un effet qui diffère d'une unité à l'autre"
         assert title in [h.value for h in at.subheader]

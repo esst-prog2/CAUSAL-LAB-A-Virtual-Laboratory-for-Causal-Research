@@ -7,7 +7,7 @@ import re
 import string
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 ROOT = Path(__file__).resolve().parent.parent
 EN = json.loads((ROOT / "locales" / "en.json").read_text(encoding="utf-8"))
@@ -41,12 +41,12 @@ def test_every_static_key_in_code_exists():
 
 
 def test_dynamic_key_families_exist():
-    from causal_engine.diagnosis import ResearchDesignInput, diagnose
-    from causal_engine.recommendation import recommend
-    from robustness_engine.stress_test import CHECK_SLUGS
-    from simulation_engine.dgp import VirtualWorldConfig
-    from theory_engine.calibration import STATISTICS
-    from ui.methods_page import METHODS
+    from causal_lab.causal_engine.diagnosis import ResearchDesignInput, diagnose
+    from causal_lab.causal_engine.recommendation import recommend
+    from causal_lab.robustness_engine.stress_test import CHECK_SLUGS
+    from causal_lab.simulation_engine.dgp import VirtualWorldConfig
+    from causal_lab.theory_engine.calibration import STATISTICS
+    from causal_lab.ui.methods_page import METHODS
 
     expected = set()
     pages = ["dashboard", "research_question", "diagnosis", "recommendation", "virtual_lab", "estimation",
@@ -105,11 +105,11 @@ def test_dynamic_key_families_exist():
 
 
 def test_engine_messages_render_in_french():
-    from causal_engine.diagnosis import ResearchDesignInput, diagnose
-    from causal_engine.recommendation import recommend
-    from robustness_engine.stress_test import run_stress_test
-    from simulation_engine.dgp import VirtualWorldConfig, generate
-    from theory_engine.catalogue import CATALOGUE, build
+    from causal_lab.causal_engine.diagnosis import ResearchDesignInput, diagnose
+    from causal_lab.causal_engine.recommendation import recommend
+    from causal_lab.robustness_engine.stress_test import run_stress_test
+    from causal_lab.simulation_engine.dgp import VirtualWorldConfig, generate
+    from causal_lab.theory_engine.catalogue import CATALOGUE, build
 
     df, _ = generate(VirtualWorldConfig(n_units=60, seed=1, spillovers="high"))
     report = run_stress_test(df, treatment_period=10, ids_encode_neighbourhood=True)
@@ -130,9 +130,9 @@ def test_engine_messages_render_in_french():
 
 
 def test_generated_scripts_and_summaries_follow_language():
-    from code_generator.generator import CodeGenParams, generate_all
-    from estimators.rct import estimate_rct
-    from simulation_engine.method_worlds import RCTWorldConfig, rct_world
+    from causal_lab.code_generator.generator import CodeGenParams, generate_all
+    from causal_lab.estimators.rct import estimate_rct
+    from causal_lab.simulation_engine.method_worlds import RCTWorldConfig, rct_world
 
     en, fr = generate_all(CodeGenParams(), "en"), generate_all(CodeGenParams(), "fr")
     for language in ("python", "r", "stata"):

@@ -12,10 +12,10 @@ data are the authors' public file (data/card_krueger_1994/SOURCE.md).
 """
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
-from estimators.did import estimate_did
-from utils.real_data import load_card_krueger
+from causal_lab.estimators.did import estimate_did
+from causal_lab.utils.real_data import load_card_krueger
 
 PUBLISHED_DID = 2.76      # Card & Krueger (1994), Table 3 — chosen by the user, not computed here
 TOLERANCE = 0.1           # rounding + sample definition, chosen by the user

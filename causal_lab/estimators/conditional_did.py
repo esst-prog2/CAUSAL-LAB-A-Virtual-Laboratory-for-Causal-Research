@@ -38,8 +38,8 @@ import numpy as np
 import pandas as pd
 import statsmodels.api as sm
 
-from estimators.common import estimate_row
-from utils.i18n import LocalizedError, Msg
+from causal_lab.estimators.common import estimate_row
+from causal_lab.utils.i18n import LocalizedError, Msg
 
 PS_CAP = 1 - 1e-6
 EXCLUDED = ("unit", "period", "D", "Y", "Y0", "Y1", "treated_unit", "treated_now", "post")

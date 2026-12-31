@@ -14,7 +14,7 @@ from dataclasses import dataclass
 
 import pandas as pd
 
-from utils.i18n import Msg
+from causal_lab.utils.i18n import Msg
 
 
 @dataclass(frozen=True)

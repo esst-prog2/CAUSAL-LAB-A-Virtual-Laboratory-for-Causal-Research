@@ -53,8 +53,8 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from estimators.cluster_small_sample import WEBB
-from utils.i18n import LocalizedError
+from causal_lab.estimators.cluster_small_sample import WEBB
+from causal_lab.utils.i18n import LocalizedError
 
 Z95 = float(stats.norm.ppf(0.975))
 METHODS = ("naive", "cluster_normal", "cluster_t", "pairs_percentile", "pairs_t", "wild_t")

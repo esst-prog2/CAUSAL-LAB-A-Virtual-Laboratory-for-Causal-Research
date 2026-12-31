@@ -27,10 +27,10 @@ from datetime import datetime, timezone
 import numpy as np
 import pandas as pd
 
-from causal_engine.diagnosis import ResearchDesignInput
-from simulation_engine.dgp import VirtualWorldConfig
-from utils.i18n import LocalizedError, Msg
-from utils.validation import drop_incomplete_rows, invalid_required_columns, missing_required_columns
+from causal_lab.causal_engine.diagnosis import ResearchDesignInput
+from causal_lab.simulation_engine.dgp import VirtualWorldConfig
+from causal_lab.utils.i18n import LocalizedError, Msg
+from causal_lab.utils.validation import drop_incomplete_rows, invalid_required_columns, missing_required_columns
 
 FORMAT = "causal-lab-project"
 VERSION = 1
@@ -219,8 +219,8 @@ def apply_project(session, state: dict) -> None:
     """Replace the session's project by an opened one (`state` from
     load_project), recomputing the diagnosis and recommendations if the saved
     project had them. Everything else in the session (widget states) stays."""
-    from causal_engine.diagnosis import diagnose
-    from causal_engine.recommendation import recommend
+    from causal_lab.causal_engine.diagnosis import diagnose
+    from causal_lab.causal_engine.recommendation import recommend
 
     state = dict(state)
     diagnosed = state.pop("diagnosed")

@@ -3,14 +3,14 @@ with the existing exact or verified solvers: vertex enumeration for matrix
 games, closed forms and best-response iteration for continuous games."""
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import numpy as np
 
-from theory_engine.catalogue import CATALOGUE, build
-from theory_engine.finite_games import BimatrixGame, _gain, matrix_catalogue, nash_equilibria
-from theory_engine.game import _NumericGame, solve_equilibrium
-from theory_engine.optimization import (GAP_METHOD, mangasarian_stone, nikaido_isoda_gap, solve_by_gap_minimisation,
+from causal_lab.theory_engine.catalogue import CATALOGUE, build
+from causal_lab.theory_engine.finite_games import BimatrixGame, _gain, matrix_catalogue, nash_equilibria
+from causal_lab.theory_engine.game import _NumericGame, solve_equilibrium
+from causal_lab.theory_engine.optimization import (GAP_METHOD, mangasarian_stone, nikaido_isoda_gap, solve_by_gap_minimisation,
                                         zero_sum_solution)
 
 

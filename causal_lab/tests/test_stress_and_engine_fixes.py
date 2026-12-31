@@ -1,15 +1,15 @@
 import sys
 import warnings
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
-from causal_engine.diagnosis import ResearchDesignInput, diagnose, Level
-from code_generator.generator import CodeGenParams, generate_stata_code
-from estimators.event_study import estimate_event_study
-from robustness_engine.robustness import run_robustness_battery
-from robustness_engine.stress_test import run_stress_test
-from simulation_engine.dgp import VirtualWorldConfig, generate
-from simulation_engine.monte_carlo import run_monte_carlo
+from causal_lab.causal_engine.diagnosis import ResearchDesignInput, diagnose, Level
+from causal_lab.code_generator.generator import CodeGenParams, generate_stata_code
+from causal_lab.estimators.event_study import estimate_event_study
+from causal_lab.robustness_engine.robustness import run_robustness_battery
+from causal_lab.robustness_engine.stress_test import run_stress_test
+from causal_lab.simulation_engine.dgp import VirtualWorldConfig, generate
+from causal_lab.simulation_engine.monte_carlo import run_monte_carlo
 
 
 def _verdicts(**threats):
@@ -105,7 +105,7 @@ def test_clean_world_parallel_trends_plausible():
 
 
 def test_assessment_thresholds():
-    from robustness_engine.stress_test import parallel_trends_assessment
+    from causal_lab.robustness_engine.stress_test import parallel_trends_assessment
     assert parallel_trends_assessment(0.5) == "plausible"
     assert parallel_trends_assessment(0.05) == "questionable"
     assert parallel_trends_assessment(0.001) == "violated"

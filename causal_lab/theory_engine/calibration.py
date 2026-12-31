@@ -23,8 +23,8 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from theory_engine.game import Game, solve_equilibrium
-from utils.i18n import LocalizedError, Msg
+from causal_lab.theory_engine.game import Game, solve_equilibrium
+from causal_lab.utils.i18n import LocalizedError, Msg
 
 STATISTICS = ("mean", "median", "sd", "min", "max", "sum", "count")
 

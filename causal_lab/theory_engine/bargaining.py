@@ -27,8 +27,8 @@ import numpy as np
 import sympy as sp
 from scipy.optimize import minimize_scalar
 
-from theory_engine.game import parse_expression
-from utils.i18n import LocalizedError
+from causal_lab.theory_engine.game import parse_expression
+from causal_lab.utils.i18n import LocalizedError
 
 MONEY = sp.Symbol("m", real=True)
 

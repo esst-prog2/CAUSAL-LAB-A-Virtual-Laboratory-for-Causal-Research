@@ -12,10 +12,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from estimators import match_options as mo
-from estimators.matching import _mahalanobis_coordinates
-from simulation_engine import method_worlds as mw
-from utils.i18n import LocalizedError
+from causal_lab.estimators import match_options as mo
+from causal_lab.estimators.matching import _mahalanobis_coordinates
+from causal_lab.simulation_engine import method_worlds as mw
+from causal_lab.utils.i18n import LocalizedError
 
 warnings.filterwarnings("ignore")
 LOCALES = Path(__file__).resolve().parents[1] / "locales"

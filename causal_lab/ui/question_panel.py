@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import streamlit as st
 
-from causal_engine.question_analysis import ELEMENTS, QuestionAnalysis
-from causal_engine.question_reading import CAUSAL
-from ui.page_text import F, R
+from causal_lab.causal_engine.question_analysis import ELEMENTS, QuestionAnalysis
+from causal_lab.causal_engine.question_reading import CAUSAL
+from causal_lab.ui.page_text import F, R
 
 # Fields of the form the question can imply, with how their value is shown.
 IMPLIED_FIELDS = {"assignment_mechanism": "wizard.assignment_mechanism", "treatment_timing": "wizard.treatment_timing",

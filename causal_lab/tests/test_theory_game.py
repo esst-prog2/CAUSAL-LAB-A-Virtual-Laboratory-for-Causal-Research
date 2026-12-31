@@ -1,11 +1,11 @@
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import sympy as sp
 
-from theory_engine.catalogue import build
-from theory_engine.game import best_responses, build_custom_game, comparative_statics, solve_equilibrium
+from causal_lab.theory_engine.catalogue import build
+from causal_lab.theory_engine.game import best_responses, build_custom_game, comparative_statics, solve_equilibrium
 
 TULLOCK_AGENTS = [
     dict(name="A", strategy="x1", lower="0", upper="V", utility="V*x1/(x1+x2) - x1"),

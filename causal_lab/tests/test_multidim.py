@@ -1,13 +1,13 @@
 """Games with multidimensional strategies, against closed forms and sympy."""
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import sympy as sp
 
-from theory_engine.multidim import build_vector_game, closed_form_values, solve_vector_equilibrium
-from theory_engine.vector_catalogue import build_vector
-from utils.i18n import LocalizedError
+from causal_lab.theory_engine.multidim import build_vector_game, closed_form_values, solve_vector_equilibrium
+from causal_lab.theory_engine.vector_catalogue import build_vector
+from causal_lab.utils.i18n import LocalizedError
 
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
 

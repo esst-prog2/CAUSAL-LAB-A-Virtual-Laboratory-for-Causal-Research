@@ -10,11 +10,11 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from theory_engine.bargaining import nash_bargaining, rubinstein_finite, rubinstein_share
-from theory_engine.catalogue import CATALOGUE, build
-from theory_engine.sequential import solve_stackelberg
-from ui.page_text import F, R, error_text, references_caption
-from utils.i18n import LocalizedError
+from causal_lab.theory_engine.bargaining import nash_bargaining, rubinstein_finite, rubinstein_share
+from causal_lab.theory_engine.catalogue import CATALOGUE, build
+from causal_lab.theory_engine.sequential import solve_stackelberg
+from causal_lab.ui.page_text import F, R, error_text, references_caption
+from causal_lab.utils.i18n import LocalizedError
 
 # Models with at least two agents and smooth payoffs: leadership is meaningful there.
 STACKELBERG_MODELS = ("cournot", "bertrand", "tullock", "public_good", "probabilistic_voting")

@@ -6,18 +6,18 @@ it runs as a plain script and needs no test framework (hw6 review 6).
 import sys
 from pathlib import Path
 from unittest.mock import patch
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import numpy as np
 
-import robustness_engine.robustness as robustness
-import robustness_engine.stress_test as stress
-from estimators.did import estimate_did
-from estimators.matching import N_BOOTSTRAP, estimate_matching
-from simulation_engine import method_worlds as mw
-from simulation_engine.dgp import VirtualWorldConfig, generate
-from utils.i18n import LocalizedError
-from utils.validation import invalid_required_columns
+import causal_lab.robustness_engine.robustness as robustness
+import causal_lab.robustness_engine.stress_test as stress
+from causal_lab.estimators.did import estimate_did
+from causal_lab.estimators.matching import N_BOOTSTRAP, estimate_matching
+from causal_lab.simulation_engine import method_worlds as mw
+from causal_lab.simulation_engine.dgp import VirtualWorldConfig, generate
+from causal_lab.utils.i18n import LocalizedError
+from causal_lab.utils.validation import invalid_required_columns
 
 
 def _world():

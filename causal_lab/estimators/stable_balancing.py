@@ -39,8 +39,8 @@ import numpy as np
 import pandas as pd
 from scipy import optimize, stats
 
-from estimators.weighting import entropy_weights
-from utils.i18n import LocalizedError
+from causal_lab.estimators.weighting import entropy_weights
+from causal_lab.utils.i18n import LocalizedError
 
 Z95 = float(stats.norm.ppf(0.975))
 FEASIBILITY_TOL = 1e-5

@@ -38,8 +38,8 @@ import numpy as np
 import pandas as pd
 import statsmodels.api as sm
 
-from estimators.common import Z_95
-from utils.i18n import LocalizedError
+from causal_lab.estimators.common import Z_95
+from causal_lab.utils.i18n import LocalizedError
 
 
 @dataclass(frozen=True)

@@ -16,11 +16,11 @@ from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "causal_lab"))
+sys.path.insert(0, str(ROOT))
 
-from causal_engine.diagnosis import ResearchDesignInput, diagnose  # noqa: E402
-from causal_engine.question_analysis import STATED, analyze  # noqa: E402
-from causal_engine.recommendation import recommend, recommended  # noqa: E402
+from causal_lab.causal_engine.diagnosis import ResearchDesignInput, diagnose  # noqa: E402
+from causal_lab.causal_engine.question_analysis import STATED, analyze  # noqa: E402
+from causal_lab.causal_engine.recommendation import recommend, recommended  # noqa: E402
 
 INTENTS = ("causal", "predictive", "descriptive", "ambiguous")
 NO_PRE = dict(has_pre_treatment_periods=False, n_pre_periods=0)

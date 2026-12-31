@@ -38,12 +38,12 @@ import pandas as pd
 import statsmodels.api as sm
 from scipy import stats
 
-from estimators.common import (MethodResult, estimate_row, format_summary, normal_inference,
+from causal_lab.estimators.common import (MethodResult, estimate_row, format_summary, normal_inference,
                                require_binary, standardized_difference)
-from estimators.bounds import lee_bounds
-from estimators.multiple_testing import family_table
-from estimators.summary_index import summary_indices
-from utils.i18n import LocalizedError, Msg
+from causal_lab.estimators.bounds import lee_bounds
+from causal_lab.estimators.multiple_testing import family_table
+from causal_lab.estimators.summary_index import summary_indices
+from causal_lab.utils.i18n import LocalizedError, Msg
 
 IMBALANCE_THRESHOLD = 0.1
 MAX_EXACT = 200_000           # assignments enumerated exactly up to this count

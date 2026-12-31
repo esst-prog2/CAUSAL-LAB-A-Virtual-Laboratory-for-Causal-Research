@@ -36,8 +36,8 @@ import pandas as pd
 import statsmodels.api as sm
 from scipy import stats
 
-from estimators.common import estimate_row
-from utils.i18n import LocalizedError, Msg
+from causal_lab.estimators.common import estimate_row
+from causal_lab.utils.i18n import LocalizedError, Msg
 
 
 def _collapse(df: pd.DataFrame, treatment_period: int, outcome_col: str, unit_col: str, time_col: str,

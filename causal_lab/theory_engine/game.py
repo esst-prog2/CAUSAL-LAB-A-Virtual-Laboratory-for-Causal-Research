@@ -28,7 +28,7 @@ import sympy as sp
 from scipy.optimize import minimize_scalar
 from sympy.parsing.sympy_parser import convert_xor, parse_expr, standard_transformations
 
-from utils.i18n import LocalizedError, Msg
+from causal_lab.utils.i18n import LocalizedError, Msg
 
 PENALTY = -1e300                 # stands in for -inf / undefined utility values
 GRID_BR = 64                     # grid points for a best response

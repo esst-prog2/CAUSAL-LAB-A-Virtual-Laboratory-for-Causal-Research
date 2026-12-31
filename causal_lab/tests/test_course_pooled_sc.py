@@ -5,11 +5,11 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from estimators import pooled_sc as P
-from estimators.sdid import project_simplex
-from estimators.staggered_did import _wide
-from utils.i18n import LocalizedError
-from utils.references import METHOD_REFERENCES, REFERENCES
+from causal_lab.estimators import pooled_sc as P
+from causal_lab.estimators.sdid import project_simplex
+from causal_lab.estimators.staggered_did import _wide
+from causal_lab.utils.i18n import LocalizedError
+from causal_lab.utils.references import METHOD_REFERENCES, REFERENCES
 
 LOCALES = Path(__file__).resolve().parents[1] / "locales"
 
@@ -93,7 +93,7 @@ def test_locale_keys_and_references():
 
 def test_the_did_page_computes_on_demand():
     from streamlit.testing.v1 import AppTest
-    from utils.i18n import t
+    from causal_lab.utils.i18n import t
     at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=600).run()
     at.sidebar.radio(key="page").set_value("virtual_lab").run()
     at.checkbox(key="world_staggered").check().run()

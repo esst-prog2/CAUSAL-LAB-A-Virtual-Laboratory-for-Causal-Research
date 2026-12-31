@@ -23,12 +23,12 @@ import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "causal_lab"))
+sys.path.insert(0, str(ROOT))
 
-from estimators.did import estimate_did  # noqa: E402
-from estimators.event_study import estimate_event_study  # noqa: E402
-from simulation_engine.dgp import VirtualWorldConfig, generate  # noqa: E402
-from utils.real_data import load_card_krueger  # noqa: E402
+from causal_lab.estimators.did import estimate_did  # noqa: E402
+from causal_lab.estimators.event_study import estimate_event_study  # noqa: E402
+from causal_lab.simulation_engine.dgp import VirtualWorldConfig, generate  # noqa: E402
+from causal_lab.utils.real_data import load_card_krueger  # noqa: E402
 
 RSCRIPT = os.environ.get("RSCRIPT", r"C:\Program Files\R\R-4.6.1\bin\Rscript.exe")
 

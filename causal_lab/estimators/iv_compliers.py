@@ -43,8 +43,8 @@ import statsmodels.api as sm
 from linearmodels.iv import IV2SLS
 from scipy import stats
 
-from estimators.common import Z_95
-from utils.i18n import LocalizedError
+from causal_lab.estimators.common import Z_95
+from causal_lab.utils.i18n import LocalizedError
 
 DRAWS = 500
 SEED = 0

@@ -42,12 +42,12 @@ import statsmodels.api as sm
 from sklearn.neighbors import NearestNeighbors
 from statsmodels.tools.sm_exceptions import PerfectSeparationError
 
-from estimators.common import (MethodResult, estimate_row, format_summary, normal_inference,
+from causal_lab.estimators.common import (MethodResult, estimate_row, format_summary, normal_inference,
                                require_binary, require_non_redundant, standardized_difference)
-from estimators.bounds import manski_bounds
-from estimators.dml import aipw
-from estimators.weighting import ato as overlap_ato, cem_att, cem_weights, entropy_att, overlap_weights
-from utils.i18n import LocalizedError, Msg
+from causal_lab.estimators.bounds import manski_bounds
+from causal_lab.estimators.dml import aipw
+from causal_lab.estimators.weighting import ato as overlap_ato, cem_att, cem_weights, entropy_att, overlap_weights
+from causal_lab.utils.i18n import LocalizedError, Msg
 
 N_BOOTSTRAP = 200
 

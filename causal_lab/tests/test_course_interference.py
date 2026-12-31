@@ -15,21 +15,21 @@ import numpy as np
 import pandas as pd
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
-from estimators.interference import (
+from causal_lab.estimators.interference import (
     exposure,
     exposure_probabilities,
     network_experiment,
     two_stage,
 )
-from simulation_engine.method_worlds import (
+from causal_lab.simulation_engine.method_worlds import (
     NetworkWorldConfig,
     TwoStageWorldConfig,
     network_world,
     two_stage_world,
 )
-from utils.i18n import LocalizedError
+from causal_lab.utils.i18n import LocalizedError
 
 
 def _exact_design(adjacency, m):

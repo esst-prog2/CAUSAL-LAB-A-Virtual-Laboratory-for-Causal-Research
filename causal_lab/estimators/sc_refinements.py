@@ -45,7 +45,7 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import minimize
 
-from utils.i18n import LocalizedError
+from causal_lab.utils.i18n import LocalizedError
 
 LAMBDAS = (0.0, 0.01, 0.03, 0.1, 0.3, 1.0, 3.0, np.inf)
 WEIGHT_FLOOR = 0.01
